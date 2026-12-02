@@ -45,7 +45,7 @@ export class V1PublicClient {
   private ensureCsrfCookie(): Promise<void> {
     if (!this.csrfBootstrap) {
       this.csrfBootstrap = axios
-        .get(`${config.api.v1.baseUrl}_allauth/browser/v1/config`, {
+        .get(`${config.api.v1.baseUrl}accounts/config/`, {
           withCredentials: true,
         })
         .then(() => {
