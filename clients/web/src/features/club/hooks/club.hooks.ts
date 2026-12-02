@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { club } from "../services/clubs";
-import { queryClient } from "@/config/query-client";
+import { getClientQueryClient } from "@/config/query-client";
 import type { ClubJoinErrorResponse } from "@/features/club/types/club-join";
 import type {
   ClubCreateRequestWritable,
@@ -23,7 +23,7 @@ export const useInvite = (code: string) => {
   const acceptInvite = (clubId: string) => useMutation({
     mutationFn: (invite_code: string) => club.acceptInvite(clubId, invite_code),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", clubId, "invites"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", clubId, "invites"] });
 
     },
     onError: (error: AppError<APIError>) => {
@@ -47,7 +47,7 @@ export const useClubInvites = (id: string, enabled = true) => {
   const createInvite = useMutation({
     mutationFn: () => club.createInvite(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", id, "invites"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", id, "invites"] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error creating invite:", error.response.data.detail);
@@ -57,7 +57,7 @@ export const useClubInvites = (id: string, enabled = true) => {
   const acceptInvite = useMutation({
     mutationFn: (invite_code: string) => club.acceptInvite(id, invite_code),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", id, "invites"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", id, "invites"] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error accepting invite:", error.response.data.detail);
@@ -67,7 +67,7 @@ export const useClubInvites = (id: string, enabled = true) => {
   const removeInvite = useMutation({
     mutationFn: (invite_code: string) => club.removeInvite(id, invite_code),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", id, "invites"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", id, "invites"] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error removing invite:", error.response.data.detail);
@@ -136,7 +136,7 @@ export const useClubInfo = (slug: string) => {
   const createRole = (clubId: string, enabled?: boolean) => useMutation({
     mutationFn: async (data: ClubRoleCreateSchemaType) => await club.create_role(clubId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug, "roles"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug, "roles"] });
     },
   })
 
@@ -153,8 +153,8 @@ export const useUpdateRole = (clubId: string, roleId: string, slug: string) =>
     mutationFn: (data: ClubRoleUpdatePayload) =>
       club.update_role(clubId, roleId, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [clubId, roleId] });
-      queryClient.invalidateQueries({ queryKey: ["club", slug, "roles"] });
+      getClientQueryClient().invalidateQueries({ queryKey: [clubId, roleId] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug, "roles"] });
     },
   });
 
@@ -172,7 +172,7 @@ export const useUpdateClub = (slug: string) => {
       return response;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error updating club:", error.response.data);
@@ -184,7 +184,7 @@ export const useUpdateClub = (slug: string) => {
       return club.updatePrivacy(id, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error updating club privacy:", error.response.data);
@@ -196,7 +196,7 @@ export const useUpdateClub = (slug: string) => {
       return club.updateScope(id, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error updating club scope:", error.response.data);
@@ -208,7 +208,7 @@ export const useUpdateClub = (slug: string) => {
       return club.leave(id);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error leaving club:", error.response.data.detail);
@@ -225,7 +225,7 @@ export const useJoin = (id: string, slug: string) => {
       return response;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error) => {
       console.log("Error joining club:", error.response.data.detail);
@@ -238,9 +238,9 @@ export const useApplyToClub = (id: string, slug: string) => {
     mutationFn: (data: ApplicationCreateRequest) => {
       const response = club.apply(id, data);
       return response;
-    },
+    },      
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: ClubJoinErrorResponse) => {
       console.log("Error applying to club:", error.detail);
@@ -259,7 +259,7 @@ export const useWithdraw = (
       return response;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: ClubJoinErrorResponse) => {
       console.log("Error withdrawing application:", error.detail);
@@ -275,8 +275,8 @@ export const useClubs = () => {
       return club.create(data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["clubs"] });
-      queryClient.invalidateQueries({ queryKey: ["me"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["clubs"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["me"] });
     },
     onError: (error: AppError<APIError>) => {
       console.log("Error creating club:", error.response.data.detail);

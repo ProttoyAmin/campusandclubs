@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { posts } from "../services/post.service";
 import type { PostCreateInput } from "validation/post";
-import { queryClient } from "@/config/query-client";
+import { getClientQueryClient } from "@/config/query-client";
 
 export const usePosts = (params?: Record<string, unknown>) => {
   const list = useQuery({
@@ -22,7 +22,7 @@ export const usePosts = (params?: Record<string, unknown>) => {
   const create = useMutation({
     mutationFn: (data: PostCreateInput) => posts.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["posts"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["posts"] });
     },
   });
 
@@ -55,14 +55,14 @@ export const usePost = (id: string) => {
   const postComments = useMutation({
     mutationFn: (data: any) => posts.postComment(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["posts", id, "comments"] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["posts", id, "comments"] });
     },
   });
 
   const toggleLike = useMutation({
     mutationFn: () => posts.toggleLike(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["posts", id] });
+      getClientQueryClient().invalidateQueries({ queryKey: ["posts", id] });
     },
   });
 

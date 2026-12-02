@@ -21,6 +21,7 @@ import { extractDehydratedState } from "./config/dehydration";
 import { AppProviders } from "./providers/app-providers";
 import { ThemeProvider } from "./providers/theme-provider";
 import { createAppRoutes, resolveInitialLazyRoutes } from "./router";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 async function boot() {
     const state = extractDehydratedState();
@@ -36,6 +37,7 @@ async function boot() {
         <AppProviders queryClient={queryClient}>
             <StrictMode>
                 <ThemeProvider>
+            <ReactQueryDevtools initialIsOpen={false} position="top" buttonPosition="top-right" />
                     <RouterProvider router={router} />
                 </ThemeProvider>
             </StrictMode>

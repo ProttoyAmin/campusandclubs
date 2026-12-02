@@ -190,8 +190,8 @@ const PostCard = ({
                 <DropdownMenuItem className={"p-4 cursor-pointer"}>
                   Not interested
                 </DropdownMenuItem>
-                {session?.meta?.is_authenticated &&
-                  post.author.id === session?.data.user.id && (
+                {session && session.data && session.data.authenticated &&
+                  post.author.id === session.data.user.id && (
                     <DropdownMenuItem
                       variant="destructive"
                       className={"p-4 cursor-pointer"}

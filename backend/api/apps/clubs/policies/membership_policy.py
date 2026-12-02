@@ -7,11 +7,11 @@ from core.policies.base import ActorT, Policy, RecordT
 from abc import ABC, abstractmethod
 
 
-class MembershipStrategy(ABC):
+# class MembershipStrategy(ABC):
 
-    @abstractmethod
-    def can_join(self, user: User, club: Club) -> bool:
-        pass
+#     @abstractmethod
+#     def can_join(self, user: User, club: Club) -> bool:
+#         pass
 
 # class PublicMembership(MembershipStrategy):
 
@@ -19,7 +19,7 @@ class MembershipStrategy(ABC):
 #         ...
 
 
-class MembershipAwarePolicy(Policy[ActorT, RecordT], MembershipStrategy):
+class MembershipAwarePolicy(Policy[ActorT, RecordT]):
     """Mixin for policies whose authorization depends on the actor's
     club membership. Subclasses must implement `get_club()` to say
     which Club the membership check applies to. 

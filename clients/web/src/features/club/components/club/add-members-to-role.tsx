@@ -50,7 +50,7 @@ const AddMembersToRole = ({ clubId }: { clubId: string }) => {
         <div className="flex flex-col gap-3">
             <MembersSearchInput clubId={clubId} onChange={(memberIds) => setSelected(new Set(memberIds))} />
 
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
+            {/* <div className="flex items-center justify-between text-sm text-muted-foreground">
                 <label className="flex items-center gap-2.5 cursor-pointer">
                     <Checkbox
                         checked={allInViewSelected}
@@ -81,7 +81,7 @@ const AddMembersToRole = ({ clubId }: { clubId: string }) => {
                         </li>
                     ))
                 )}
-            </ul>
+            </ul> */}
         </div>
     );
 };

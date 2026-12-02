@@ -13,13 +13,10 @@ from .membership_policy import MembershipAwarePolicy
 from .strategies.scopes.registry import MembershipScopeRegistry
 
 
-
-
-
 class ClubPolicy(MembershipAwarePolicy[User, Club]):
 
     # strategies = {
-    #     "PUBLIC" : 
+    #     "PUBLIC" :
     # }
 
     def get_membership(self) -> Membership | None:
@@ -35,7 +32,6 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         )
 
         strategy.evaluate(self.actor, self.record)
-
 
         if club.scope == MembershipScope.OPEN:
             return True, ""
@@ -64,7 +60,7 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
             return False
 
         return bool(membership.user_permissions())
-    
+
     def can_view(self) -> Decision:
         club = self.record
 
@@ -73,32 +69,30 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
 
         if self.actor == club.owner:
             return Decision(True, "")
-        
+
         if self._is_member():
             return Decision(True, "")
 
         # if not self.actor.is_authenticated:
         #     return Decision(False, "You must be logged in to view this club.")
-        
-        
-        if club.privacy == Visibility.PUBLIC: return Decision(True, "")
+
+        if club.privacy == Visibility.PUBLIC:
+            return Decision(True, "")
 
         if club.privacy == Visibility.PRIVATE:
             return Decision(self._is_member(), "This is a private club and you are not a member.")
-        
 
         return Decision(False, "You do not have permission to view this club.")
 
-
     # only owner can edit/delete for now
-     
+
     def can_edit(self) -> Decision:
         return Decision(self.actor == self.record.owner, "Only club owners can edit the club")
 
     def can_edit_roles(self) -> Decision:
         if self.actor == self.record.owner:
             return Decision(True, "")
-        
+
         if self._is_member():
             if self.has_permission(PermissionCodename.MANAGE_ROLES):
                 return Decision(True, "")
@@ -107,7 +101,7 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
     def can_manage_member(self) -> Decision:
         if self.actor == self.record.owner:
             return Decision(True, "")
-        
+
         if self._is_member():
             if self.has_permission(PermissionCodename.MANAGE_MEMBERS):
                 return Decision(True, "")
@@ -137,7 +131,6 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         if club.join_mode == JoinMode.APPLICATION:
             return JoinDecision(True, True, "This club is taking submissions to join. Submit an application from the url below to apply for membership.")
 
-
         return JoinDecision(False, False, "Joining is not currently available for this club.")
 
     def can_leave(self) -> LeaveDecision:
@@ -159,7 +152,6 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
                 "message": "You cannot leave with roles assigned to this club. Ask the owner to remove the assigned roles."
             })
 
-        
         return LeaveDecision(True, {})
 
     def can_review_application(self) -> Decision:
@@ -171,7 +163,9 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
             return Decision(allowed=False, reason="You are not a member of this club.")
 
         membership = self.get_membership()
-        if membership and membership.has_permission("manage_applications"):
+        print(membership)
+        if membership and membership.has_permission(PermissionCodename.MANAGE_APPLICATIONS):
+            print("has permission")
             return Decision(allowed=True, reason="")
         return Decision(allowed=False, reason="You don't have permission to review applications.")
 
@@ -201,10 +195,9 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
             return Decision(allowed=True, reason="")
 
         membership = self.get_membership()
-        if membership and membership.has_permission("manage_members"):
+        if membership and membership.has_permission(PermissionCodename.MANAGE_MEMBERS):
             return Decision(allowed=True, reason="")
         return Decision(allowed=False, reason="You don't have permission to create applications.")
-        
 
     def can_withdraw(self, application: MembershipApplication, user: User) -> Decision:
         from apps.clubs.models.membership.form.enums import ApplicationStatus
@@ -213,5 +206,3 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         if application.status != ApplicationStatus.PENDING:
             return Decision(allowed=False, reason="Only a pending application can be withdrawn.")
         return Decision(allowed=True, reason="")
-
-

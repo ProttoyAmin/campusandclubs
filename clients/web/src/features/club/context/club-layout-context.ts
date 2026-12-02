@@ -6,6 +6,10 @@ import type { ClubDetailExtended, ClubRolesResponse, Role } from "../http/club.h
 
 type ClubOutletContext = {
   club: ClubDetailExtended | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  isPending: boolean;
+  
   clubError: AppError<unknown>;
 };
 

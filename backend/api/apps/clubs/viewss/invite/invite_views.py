@@ -57,7 +57,7 @@ class ListInvitesAPIView(generics.GenericAPIView[Invite], PolicyMixin[ClubPolicy
     def get(self, request: Request, pk: str) -> Response:
         club = self.get_club()
 
-        policy = self.get_policy(request, club).can_manage_member()
+        policy = self.get_policy(request, club).can_create_invite()
 
         if not policy.allowed:
             return Response(status=status.HTTP_403_FORBIDDEN, data={'detail': f'{policy.reason}'})

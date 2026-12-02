@@ -201,7 +201,7 @@ export class ClubClient extends BaseClient<
     data: ApplicationCreateRequest,
   ): Promise<AxiosResponse> {
     const response = await this.client.post<MembershipApplicationCreateRequest>(
-      `${this.endpoint}${clubId}/applications/`,
+      `${this.endpoint}${clubId}/apply/`,
       data,
     );
     return response;

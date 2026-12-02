@@ -8,8 +8,12 @@ import defaultBanner from "@/assets/4578-dragon-ball-z.png";
 import BottomBar from "@/components/bottom-bar";
 
 const ClubPage: React.FC = () => {
-  const { club } = useClubOutlet();
+  const { club, isLoading, isError } = useClubOutlet();
   const { slug } = useParams();
+
+  if (isLoading) {
+    return <div>Loading.......</div>;
+  }
 
   if (!club) {
     return (

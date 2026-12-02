@@ -17,15 +17,38 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
 import GokuImage from "@/assets/570b6554a692c0e846848347ac0c3db6.jpg";
 import type { ClubDetailExtended } from "../../http/club.http";
+import { Skeleton } from "design/components/ui/skeleton";
+
+export function ClubLayoutHeaderSkeleton() {
+  return (
+    <div className="flex items-center justify-between w-full md:p-2 p-1">
+      <div className="flex gap-2.5 items-center">
+        <Skeleton className="h-12 w-12 rounded-full" />
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-25" />
+          <Skeleton className="h-4 w-12.5" />
+        </div>
+      </div>
+      <div className="flex gap-2 items-center">
+        <Skeleton className="h-8 w-18 rounded-md" />
+        <Skeleton className="h-8 w-8 rounded-full" />
+        <Skeleton className="h-8 w-8 rounded-full" />
+      </div>
+    </div>
+  );
+}
 
 const ClubLayoutHeader = ({
   club,
+  isLoading,
+
   headerTitle,
   slug,
   handleJoin,
   isJoinPending,
 }: {
   club: ClubDetailExtended;
+  isLoading: boolean;
   slug: string;
   handleJoin: () => void;
   isJoinPending: boolean;
@@ -64,6 +87,10 @@ const ClubLayoutHeader = ({
       },
     });
   };
+
+  if (isLoading) {
+    return <ClubLayoutHeaderSkeleton />;
+  }
 
   const getJoinLabel = () => {
     if (isJoinPending) return "Joining";
@@ -122,10 +149,10 @@ const ClubLayoutHeader = ({
                     club?.is_member
                       ? "ghost"
                       : club?.application &&
-                        //@ts-ignore
-                        club?.application?.status === "pending"
+                          //@ts-ignore
+                          club?.application?.status === "pending"
                         ? "secondary"
-                        : "outline"
+                        : "default"
                   }
                   disabled={isJoinPending}
                   onClick={() => handleJoin()}

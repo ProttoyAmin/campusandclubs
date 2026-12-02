@@ -22,8 +22,10 @@ from apps.clubs.serializer import MembershipApplicationCreateSerializer
 # COME BACK TO THIS LATER
 # TODO: think about moving this view to membership generics
 
+
 class MA_ListCreateAPIView(
-    ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club], generics.ListAPIView
+    ServiceMixin[ClubService], PolicyMixin[ClubPolicy,
+                                           Club], generics.ListAPIView
 ):
     """GET  /clubs/<pk>/applications/              -> list (admins only)
     POST /clubs/<pk>/applications/              -> submit application
@@ -52,7 +54,8 @@ class MA_ListCreateAPIView(
 
 
 class MA_RetreiveAPIView(
-    ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club], generics.RetrieveAPIView
+    ServiceMixin[ClubService], PolicyMixin[ClubPolicy,
+                                           Club], generics.RetrieveAPIView
 ):
     policy_class = ClubPolicy
     service_class = ClubService
@@ -75,7 +78,8 @@ class MA_RetreiveAPIView(
 
 
 class ApplyForMembershipAPIView(
-    ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club], generics.GenericAPIView
+    ServiceMixin[ClubService], PolicyMixin[ClubPolicy,
+                                           Club], generics.GenericAPIView
 ):
     """GET  /clubs/<pk>/applications/              -> list (admins only)
     POST /clubs/<pk>/applications/              -> submit application
@@ -113,7 +117,6 @@ class ApplyForMembershipAPIView(
     def post(self, request: Request, *args, **kwargs) -> Response:
         club = generics.get_object_or_404(Club, pk=self.kwargs.get("pk"))
         decision = self.get_policy(request, club).can_join()
-
 
         if not decision.allowed:
             return Response({"detail": decision.reason}, status=status.HTTP_403_FORBIDDEN)
@@ -162,7 +165,8 @@ class MA_ApproveAPIView(ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club]
         application = self.get_service(request).membership_application_repository.get_application(
             club_id=club.pk, application_id=self.kwargs["application_pk"]
         )
-        application = self.get_service(request).approve_application(application, current_user(request))
+        application = self.get_service(request).approve_application(
+            application, current_user(request))
 
         serializer = self.get_serializer(application)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -191,7 +195,8 @@ class MA_BulkApproveAPIView(
         if request.user.id != club.owner.id:
             return Response({"detail": "Only club owners can approve or reject applications"}, status=status.HTTP_403_FORBIDDEN)
 
-        applications = club.applications.filter(id__in=serializer.validated_data["application_ids"])
+        applications = club.applications.filter(
+            id__in=serializer.validated_data["application_ids"])
 
         if not applications.exists():
             return Response({"detail": "No applications found."}, status=status.HTTP_404_NOT_FOUND)
@@ -202,7 +207,7 @@ class MA_BulkApproveAPIView(
         for application in applications:
             m = svc.approve_application(application, request.user)
             memberships.append(m)
-        
+
         return Response({
             "detail": f"Successfully approved {len(memberships)} applications.",
             "updated_count": len(memberships)
@@ -228,7 +233,8 @@ class MA_RejectAPIView(ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club],
         application = self.get_service(request).membership_application_repository.get_application(
             club_id=club.pk, application_id=self.kwargs["application_pk"]
         )
-        application = self.get_service(request).reject_application(application, current_user(request))
+        application = self.get_service(request).reject_application(
+            application, current_user(request))
 
         serializer = self.get_serializer(application)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -255,7 +261,8 @@ class MA_BulkRejectAPIView(
         if request.user.id != club.owner.id:
             return Response({"detail": "Only club owners can approve or reject applications"}, status=status.HTTP_403_FORBIDDEN)
 
-        applications = club.applications.filter(id__in=serializer.validated_data["application_ids"])
+        applications = club.applications.filter(
+            id__in=serializer.validated_data["application_ids"])
 
         if not applications.exists():
             return Response({"detail": "No applications found."}, status=status.HTTP_404_NOT_FOUND)
@@ -266,13 +273,14 @@ class MA_BulkRejectAPIView(
         updated_count = applications.update(
             status=ApplicationStatus.REJECTED,
             reviewed_by=request.user,
-            reviewed_at=now 
+            reviewed_at=now
         )
-        
+
         return Response({
             "detail": f"Successfully rejected {updated_count} applications.",
             "updated_count": updated_count
         }, status=status.HTTP_200_OK)
+
 
 class MA_WithdrawAPIView(ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club], generics.GenericAPIView):
     policy_class = ClubPolicy
@@ -289,11 +297,13 @@ class MA_WithdrawAPIView(ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club
             club_id=club.pk, application_id=self.kwargs["application_pk"]
         )
 
-        decision = self.get_policy(request, club).can_withdraw(application, current_user(request))
+        decision = self.get_policy(request, club).can_withdraw(
+            application, current_user(request))
         if not decision.allowed:
             return Response({"detail": decision.reason}, status=status.HTTP_403_FORBIDDEN)
 
-        application = self.get_service(request).withdraw_application(application)
+        application = self.get_service(
+            request).withdraw_application(application)
         serializer = self.get_serializer(application)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
@@ -305,7 +315,8 @@ class MA_ApplicationResponses(generics.ListCreateAPIView):
     lookup_url_kwarg = "application_pk"
 
     def get_queryset(self) -> QuerySet[MembershipApplication]:
-        application = generics.get_object_or_404(MembershipApplication, pk=self.kwargs["application_pk"])
+        application = generics.get_object_or_404(
+            MembershipApplication, pk=self.kwargs["application_pk"])
         return MembershipApplication.objects.filter(application=application)
 
     def list(self, request: Request, *args, **kwargs) -> Response:

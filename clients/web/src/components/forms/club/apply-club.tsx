@@ -37,7 +37,7 @@ const ClubApplicationForm = (props: ClubApplicationProps) => {
   });
 
   return (
-    <form id="apply-club-form" onSubmit={form.handleSubmit(props.onSubmit)}>
+    <form id="apply-club-form" onSubmit={form.handleSubmit(props.onSubmit)} className="p-4 space-y-6">
       {/* {
         question: "what is your name ?",
         type: "short_text",
@@ -49,7 +49,7 @@ const ClubApplicationForm = (props: ClubApplicationProps) => {
         props.questions.map((q: Question) => {
           return (
             <>
-              <Field key={q.id}>
+              <Field key={q.id} className="">
                 <FieldLabel htmlFor={`question_${q.id}`}>
                   {q.question}
                 </FieldLabel>
@@ -80,7 +80,7 @@ const ClubApplicationForm = (props: ClubApplicationProps) => {
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
                 <FieldLabel htmlFor="apply-club-form-message">
-                  Message
+                  Message <span className="text-muted-foreground text-xs">(optional)</span>
                 </FieldLabel>
                 <Textarea
                   {...field}
@@ -96,7 +96,7 @@ const ClubApplicationForm = (props: ClubApplicationProps) => {
             )}
           />
         </div>
-        <Button type="submit" variant="glass" className={'rounded-full'} size="lg">
+        <Button type="submit" variant="outline" className={'rounded-full'} size="lg">
           {form.formState.isSubmitting ? "Submitting..." : "Submit"}
         </Button>
       </FieldGroup>

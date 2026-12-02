@@ -36,7 +36,8 @@ class ClubJoinView(ServiceMixin[ClubService], PolicyMixin[ClubPolicy, Club], gen
 
     def post(self, request: Request, *args: Any, **kwargs: Any) -> Response:
 
-        club: Club = self.get_object()
+        club: Club = self.get_service(self.request).repository.get(pk=self.kwargs["pk"])
+        print(club)
         serializer = self.get_serializer(data=request.data)
 
         if not serializer.is_valid():

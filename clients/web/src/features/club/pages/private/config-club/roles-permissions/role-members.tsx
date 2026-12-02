@@ -17,7 +17,7 @@ import AddMembersToRole from "../../../../components/club/add-members-to-role";
 const RoleMembers = () => {
     const { role, club } = useRoleLayoutOutlet();
     const [search, setSearch] = useState("");
-    const [open, setOpen] = useState(false)
+    const [open, setOpen] = useState(false);
 
     const filteredMemberships =
         role?.memberships.filter((m) =>

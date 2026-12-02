@@ -23,10 +23,13 @@ class PermissionCodename(models.TextChoices):
     CREATE_FORMS = "create_forms", "Can create forms"
     CREATE_EVENT = "create_event", "Can create event"
     CREATE_INVITES = "create_invites", "Can create invites"
+    CREATE_APPLICATIONS = "create_applications", "Can create applications"
+    
 
 
 
     MANAGE_APPLICATIONS = "manage_applications", "Can manage applications"
+    MANAGE_INVITES = "manage_invites", "Can manage invites"
     MANAGE_POSTS = "manage_posts", "Can manage posts"
     MANAGE_MEMBERS = "manage_members", "Can manage members"
     MANAGE_ROLES = "manage_roles", "Can manage roles"

@@ -33,7 +33,7 @@ import { clubProfileMenu } from "@/config/menu/club/club-menu";
 const ClubShellLayout: React.FC = () => {
     const { slug } = useParams();
     const pageHeader = usePageHeader();
-    const { data: club } = useClub(slug);
+    const { data: club, isLoading: isClubLoading, isPending: isClubPending, isError: isClubError } = useClub(slug);
     const { mutate: joinClub, isPending: isJoinPending } = useJoin(club?.id, slug);
     const [joinDialogData, setJoinDialogData] = React.useState<{
         detail: string;
@@ -87,6 +87,7 @@ const ClubShellLayout: React.FC = () => {
                 {pageHeader.actions ?? (
                     <>
                         <ClubLayoutHeader
+                            isLoading={isClubLoading}
                             club={club}
                             slug={slug}
                             handleJoin={handleJoin}
@@ -124,7 +125,7 @@ const ClubShellLayout: React.FC = () => {
                     />
                 </div> */}
                 <div className="min-h-[calc(100vh-8rem)]">
-                    <Outlet context={{ club }} />
+                    <Outlet context={{ club, isClubLoading, isClubError }} />
                 </div>
                 {/* <div className="md:hidden fixed bottom-0 w-full z-50 h-12 bg-background">
                     <BottomBar />
