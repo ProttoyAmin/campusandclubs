@@ -11,11 +11,11 @@ export function getTimeAgo(dateString: string): string {
   const diffYears = Math.floor(diffDays / 365);
 
   if (diffSec < 60) return "Just now";
-  if (diffMin < 60) return `${diffMin} minute${diffMin > 1 ? "s" : ""}`;
-  if (diffHrs < 24) return `${diffHrs} hour${diffHrs > 1 ? "s" : ""}`;
+  if (diffMin < 60) return `${diffMin} minute${diffMin > 1 ? "s" : ""} ago`;
+  if (diffHrs < 24) return `${diffHrs} hour${diffHrs > 1 ? "s" : ""} ago`;
   if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? "s" : ""}`;
-  if (diffWeeks < 4) return `${diffWeeks} week${diffWeeks > 1 ? "s" : ""}`;
-  if (diffMonths < 12) return `${diffMonths} month${diffMonths > 1 ? "s" : ""}`;
-  return `${diffYears} year${diffYears > 1 ? "s" : ""}`;
+  if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? "s" : ""} ago`;
+  if (diffWeeks < 4) return `${diffWeeks} week${diffWeeks > 1 ? "s" : ""} ago`;
+  if (diffMonths < 12) return `${diffMonths} month${diffMonths > 1 ? "s" : ""} ago`;
+  return `${diffYears} year${diffYears > 1 ? "s" : ""} ago`;
 }

@@ -4,8 +4,8 @@ import { useSession } from "@/features/auth/hooks";
 import { socket } from "@/library/socket";
 
 export function SocketProvider({ children }: { children: React.ReactNode }) {
-    const { data } = useSession();
-    const isAuthenticated = data?.meta?.is_authenticated;
+    const { data: session } = useSession();
+    const isAuthenticated = session?.data?.authenticated;
 
     useEffect(() => {
         if (isAuthenticated) {

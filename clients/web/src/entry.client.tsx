@@ -37,7 +37,7 @@ async function boot() {
         <AppProviders queryClient={queryClient}>
             <StrictMode>
                 <ThemeProvider>
-            <ReactQueryDevtools initialIsOpen={false} position="top" buttonPosition="top-right" />
+                    {/* <ReactQueryDevtools initialIsOpen={false} position="top" buttonPosition="top-right" /> */}
                     <RouterProvider router={router} />
                 </ThemeProvider>
             </StrictMode>

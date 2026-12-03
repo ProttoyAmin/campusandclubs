@@ -35,7 +35,7 @@ const MainLayout: React.FC = () => {
           <p className="text-xs text-muted-foreground">{data?.content}</p>
         </div>
       </div>,
-      timeout: 5000,
+      timeout: 5000
     })
   })
 

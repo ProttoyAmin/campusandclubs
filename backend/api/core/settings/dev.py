@@ -1,3 +1,4 @@
+from redis.maint_notifications import MaintNotificationsConfig
 from .base import *  # noqa: F401,F403
 from .base import BASE_DIR, INSTALLED_APPS, MIDDLEWARE
 from os import getenv
@@ -77,11 +78,9 @@ REST_FRAMEWORK = {
 }
 
 
-
 # --------------------------------------------------------------------------
 # Caches / Channels / Redis
 # --------------------------------------------------------------------------
-from redis.maint_notifications import MaintNotificationsConfig
 DISABLED_MAINT_NOTIFICATIONS = MaintNotificationsConfig(enabled=False)
 
 CACHES = {
@@ -91,7 +90,7 @@ CACHES = {
         "KEY_PREFIX": "myapp",
         "TIMEOUT": 300,                 # default 5 minutes
         "OPTIONS": {
-            "maint_notifications_config" : DISABLED_MAINT_NOTIFICATIONS
+            "maint_notifications_config": DISABLED_MAINT_NOTIFICATIONS
         }
     }
 }
@@ -100,21 +99,21 @@ CACHES = {
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels.layers.InMemoryChannelLayer",
-        "CONFIG": {
-            "hosts": [
-                {
-                    "host": getenv("REDIS_HOST", "127.0.0.1"),
-                    "port": int(getenv("REDIS_PORT", 6379)),
-                    "socket_keepalive": True,
-                    "socket_connect_timeout": 5,
-                    "socket_timeout": 30,
-                    "retry_on_timeout": True,
-                    "maint_notifications_config" : DISABLED_MAINT_NOTIFICATIONS
-                }
-            ],
-            "capacity": 1500,
-            "expiry": 10,
-        },
+        # "CONFIG": {
+        #     "hosts": [
+        #         {
+        #             "host": getenv("REDIS_HOST", "127.0.0.1"),
+        #             "port": int(getenv("REDIS_PORT", 6379)),
+        #             "socket_keepalive": True,
+        #             "socket_connect_timeout": 5,
+        #             "socket_timeout": 30,
+        #             "retry_on_timeout": True,
+        #             "maint_notifications_config" : DISABLED_MAINT_NOTIFICATIONS
+        #         }
+        #     ],
+        #     "capacity": 1500,
+        #     "expiry": 10,
+        # },
     },
 }
 
@@ -126,8 +125,6 @@ CHANNEL_LAYERS = {
 # CELERY_TIMEZONE = "UTC"
 
 
-
-
 # --------------------------------------------------------------------------
 # Storage / Media
 # --------------------------------------------------------------------------
@@ -135,14 +132,14 @@ MEDIA_STORAGE_BACKEND = "local"
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
-        "OPTIONS" : {
-            "location" : BASE_DIR / "storage",
-            "base_url" : "http://localhost:8000/storage/"
+        "OPTIONS": {
+            "location": BASE_DIR / "storage",
+            "base_url": "http://localhost:8000/storage/"
         }
     },
     "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
-        },
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
 }
 MEDIA_URL = "/storage/"
 MEDIA_ROOT = BASE_DIR / "storage"

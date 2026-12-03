@@ -147,9 +147,9 @@ export function useTypingIndicator(chatId: string | undefined, currentUserId: st
      */
     const typingLabel = (() => {
         if (typingNames.length === 0) return "";
-        if (typingNames.length === 1) return `${typingNames[0]} is typing…`;
-        if (typingNames.length === 2) return `${typingNames.join(" and ")} are typing…`;
-        return `${typingNames.length} people are typing…`;
+        if (typingNames.length === 1) return `${typingNames[0]} is typing`;
+        if (typingNames.length === 2) return `${typingNames.join(" and ")} are typing`;
+        return `${typingNames.length} people are typing`;
     })();
 
     return {

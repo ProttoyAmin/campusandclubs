@@ -10,6 +10,7 @@ export const userBranch: RouteNode[] = [
         page: () => import("@/features/user/pages/public/Profile"),
         meta: ({ params }) => ({
             title: pageTitle(`@${params.username ?? "profile"}`),
+            description: `${params.bio ?? ""}`,
         }),
         children: [
             {
@@ -41,6 +42,7 @@ export const userBranch: RouteNode[] = [
         page: () => import("@/features/user/pages/private/posts/post-detail"),
         meta: ({ params }) => ({
             title: pageTitle(`Post by @${params.username ?? ""}`),
+            description: `View @${params.username ?? ""}'s post.`,
         }),
     },
 ];

@@ -14,7 +14,7 @@ import type { RouteNode } from "../types";
 export const chatBranch: RouteNode[] = [
     {
         id: "chat-root-no-slash",
-        path: "/@/chats",
+        path: "/chats",
         loader: () => redirect(routes.chat.chats),
     },
     {

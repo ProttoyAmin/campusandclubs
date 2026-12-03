@@ -6,8 +6,24 @@ import { useNavigate } from "react-router-dom";
 import { routes } from "@/settings/routes";
 import { useChatOutlet } from "../context/use-chat-outlet";
 import ChatList from "../components/chat-list";
-import { Spinner } from "design/components/ui/spinner";
 import type { ChatResponse } from "../http/chat.http";
+import { Skeleton } from "design/components/ui/skeleton"
+
+export function ChatsLoadingSkeleton() {
+    return (
+        <div className="flex items-center gap-4 w-full">
+            <Skeleton className="h-14 w-18 rounded-full" />
+            <div className="space-y-2 w-full">
+                <div className="flex items-center justify-between">
+                    <Skeleton className="h-4 w-12.5" />
+                    <Skeleton className="h-4 w-12.5" />
+                </div>
+                <Skeleton className="h-4 w-40" />
+            </div>
+        </div>
+    )
+}
+
 
 type ChatsProps = {
     chats?: ChatResponse[];
@@ -54,8 +70,8 @@ const Chats = ({ chats: propChats, isLoading: propIsLoading }: ChatsProps) => {
 
             <div className="flex-1 overflow-y-auto">
                 {isLoading ? (
-                    <div className="flex items-center justify-center p-8">
-                        <Spinner />
+                    <div className="flex items-center p-8">
+                        <ChatsLoadingSkeleton />
                     </div>
                 ) : chats && chats.length > 0 ? (
                     <div className="mt-2">

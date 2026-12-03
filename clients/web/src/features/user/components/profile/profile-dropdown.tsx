@@ -38,7 +38,7 @@ const ProfileDropdown = (props: DropDownProps) => {
   return (
     <>
       <ResponsiveDropDownMenu trigger={props.trigger}>
-        <DropdownMenuGroup className={"w-40 flex flex-col gap-2"}>
+        <DropdownMenuGroup className={"flex flex-col gap-2"}>
           {props.menu &&
             props.menu().map((item: MenuItemType) => (
               <DropdownMenuItem

@@ -29,6 +29,7 @@ const ChatLayout = () => {
                     <ChatLayoutHeader
                         chat={chatDetail.data?.data}
                         currentUserId={currentUserId}
+                        isLoading={chatDetail.isLoading}
                     />
                 </div>
                 <div className="flex-1 overflow-hidden min-h-0">
