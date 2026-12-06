@@ -7,10 +7,14 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ThemeProvider } from "./providers/theme-provider";
 import { StrictMode, type ReactElement } from "react";
 import { routes } from "./routes";
+import { registerRouteHierarchy } from "./router/hierarchy";
+import { trackRouterHistory } from "./router/history";
 import { MetaUpdater } from "./meta/updater";
 import { extractDehydratedState } from "./config/dehydration";
 
+registerRouteHierarchy(routes);
 const router = createBrowserRouter(routes);
+trackRouterHistory(router);
 // const dehydratedState = extractDehydratedState();
 
 // export function createClientApp(routes: RouteObject[], dehydratedState: unknown): ReactElement {

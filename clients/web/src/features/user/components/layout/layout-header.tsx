@@ -72,7 +72,7 @@ const ProfileLayoutHeader = ({
     <>
       {user && (
         <div className="w-full flex items-center gap-2">
-          <header className="flex items-center justify-between w-full md:p-2 p-1 md:rounded-full bg-background/5 backdrop-blur-xl hover:bg-background transition-colors duration-300">
+          <header className="flex items-center justify-between w-full md:p-2 p-1 md:rounded-full bg-background/5 backdrop-blur-xl transition-colors duration-300">
             <div className="flex gap-2 items-center p-2">
               <div>
                 {currentUser?.data.user.id !== user.id && (

@@ -19,7 +19,7 @@ class RoleSerializer(rest_serializers.ModelSerializer):
     class Meta:
         model = models.Role
         fields = [
-            'id', 'name', 'permissions', 'is_default',
+            'id', 'name', 'permissions', 'is_default', 'is_everyone',
             'color', 'user_count'
         ]
         read_only_fields = ['id']
@@ -85,13 +85,8 @@ class EventSerializer(rest_serializers.ModelSerializer):
             return True
         membership = models.Membership.objects.filter(
             user=request.user, club=obj.club
-        ).prefetch_related('roles').first()
-        if membership:
-            # Check any role for the permission
-            for role in membership.roles.all():
-                if role.has_permission('can_manage_events'):
-                    return True
-        return False
+        ).select_related('club').first()
+        return bool(membership and membership.has_permission('manage_events'))
 
 
 # ============= NEW SERIALIZERS =============
@@ -107,6 +102,9 @@ class RoleCreateUpdateSerializer(rest_serializers.ModelSerializer):
     def validate_name(self, value):
         """Ensure role name is unique within club"""
         club = self.context.get('club')
+        if value and value.strip().lower() == models.Role.EVERYONE_ROLE_NAME and not getattr(self.instance, "is_everyone", False):
+            raise rest_serializers.ValidationError(
+                f'"{models.Role.EVERYONE_ROLE_NAME}" is reserved.')
         if club and value:
 
             if not value or value.strip() == '':

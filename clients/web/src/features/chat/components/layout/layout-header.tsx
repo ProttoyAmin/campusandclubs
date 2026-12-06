@@ -7,17 +7,34 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { EllipsisIcon } from '@hugeicons/core-free-icons';
 import { Button } from 'design/components/ui/button';
 import { useNavigate } from 'react-router-dom';
+import { Skeleton } from 'design/components/ui/skeleton';
 
 type ChatLayoutHeaderProps = {
     chat: ChatResponse;
+    isLoading: boolean;
     currentUserId: string
 }
 
+export const ChatLayoutHeaderSkeleton = () => {
+    return (
+        <div className="flex w-full justify-between items-center">
+            <div className='flex gap-2.5 items-center'>
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <Skeleton className="h-4 w-20" />
+            </div>
+            <Skeleton className="h-6 w-10 rounded-md" />
+        </div>
+    )
+}
+
+
 const MAX_VISIBLE = 2;
 
-const ChatLayoutHeader = ({ chat, currentUserId }: ChatLayoutHeaderProps) => {
+const ChatLayoutHeader = ({ chat, currentUserId, isLoading }: ChatLayoutHeaderProps) => {
     const navigate = useNavigate();
     const participants = chat?.participants?.filter((p) => p.user.id !== currentUserId)
+
+    if (isLoading) return <ChatLayoutHeaderSkeleton />
 
 
     const getChatLabel = () => {

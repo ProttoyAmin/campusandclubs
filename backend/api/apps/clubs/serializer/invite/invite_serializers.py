@@ -136,12 +136,12 @@ class InviteSerializer(serializers.ModelSerializer):
                 )
 
             if invite_type == 'club':
-                if not membership.has_permission('can_manage_members'):
+                if not membership.has_permission('invites.create'):
                     raise serializers.ValidationError(
                         "You don't have permission to invite members to this club"
                     )
             elif invite_type == 'event':
-                if not membership.has_permission('can_manage_events'):
+                if not membership.has_permission('events.create'):
                     raise serializers.ValidationError(
                         "You don't have permission to send event invitations"
                     )

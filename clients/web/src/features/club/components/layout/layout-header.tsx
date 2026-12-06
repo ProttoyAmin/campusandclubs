@@ -18,6 +18,7 @@ import { Search01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
 import GokuImage from "@/assets/570b6554a692c0e846848347ac0c3db6.jpg";
 import type { ClubDetailExtended } from "../../http/club.http";
 import { Skeleton } from "design/components/ui/skeleton";
+import { useClubAccess } from "../../access";
 
 export function ClubLayoutHeaderSkeleton() {
   return (
@@ -58,6 +59,7 @@ const ClubLayoutHeader = ({
   const leaveClub = leave(club?.id || "");
   const navigate = useNavigate();
   const location = useLocation();
+  const { canOpenConfig } = useClubAccess();
 
   const handleLeave = () => {
     if (club.preferences?.leave_application === true) {
@@ -109,11 +111,7 @@ const ClubLayoutHeader = ({
     <>
       {club && (
         <>
-          <div>
-            {location.pathname.includes("config") && (
-              <NavigateButtons hideForward />
-            )}
-          </div>
+          <NavigateButtons hideForward />
           <div className="flex items-center w-full justify-between md:border md:rounded-full bg-background/5 backdrop-blur-xl hover:bg-background transition-colors duration-300">
             {/* <pre>{JSON.stringify(club, null, 3)}</pre> */}
             <div className="flex gap-2 items-center p-2">
@@ -170,7 +168,7 @@ const ClubLayoutHeader = ({
               </Button>
 
               {/* <pre>{JSON.stringify(club, null, 2)}</pre> */}
-              {club.me_permissions && club.me_permissions.length > 0 && (
+              {canOpenConfig && (
                 <Button
                   variant={"ghost"}
                   className={"rounded-full group"}

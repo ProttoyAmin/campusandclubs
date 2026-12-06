@@ -44,8 +44,11 @@ class ClubRepository(BaseRepository[Club]):
 
     def update_club_privacy_join_mode(self, club: Club, dto: ClubPrivacyJoinModeDTO) -> Club:
         club.privacy = dto.privacy
-        club.join_mode = dto.join_mode
-        club.save(update_fields=["privacy", "join_mode"])
+        club.access = dto.access
+        # Joining (ClubPolicy.can_join) still reads join_mode until the rename
+        # to `access` is finished, so keep both in step.
+        club.join_mode = dto.access
+        club.save(update_fields=["privacy", "access", "join_mode"])
         return club
 
     def update_club_scope(self, club: Club, scope: MembershipScope) -> Club:

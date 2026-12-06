@@ -12,7 +12,6 @@ import { useChats } from "../hooks/chat.hooks";
 import type { ChatStartDTO } from "../http/chat.http";
 import { useNavigate, useLocation } from "react-router-dom";
 import { paths, routes } from "@/settings/routes";
-import { useSocketEvent } from "@/shared/hooks/use-socket-event";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserSearch01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "design/components/ui/button";
@@ -26,10 +25,6 @@ const NewChat = () => {
     const [message, setMessage] = useState("");
     const { startChat } = useChats();
     const navigate = useNavigate();
-
-    useSocketEvent("chat:message", (data: unknown) => {
-        console.log("data from websocket event chat:message", data);
-    });
 
     const handleSend = () => {
         if (!selectedUsers.length) return;

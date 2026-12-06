@@ -1,53 +1,37 @@
-import { paths } from "@/settings/routes";
-import { type MenuItemType } from "./main-menu";
+import type { ReactNode } from "react";
 import { isRouteActive } from "@/utils/route";
-import {
-  Avatar,
-  AvatarImage,
-  AvatarFallback,
-} from "design/components/ui/avatar";
-import dummyImage from "@/assets/Manga.jpeg";
-import { generateRouteFromPath } from "@/settings/routes/utils";
+import type { MenuItemType } from "./types";
 
-export const clubMenu: (
-  id: string,
-  icon: string,
-  slug: string,
-  name: string
-) => MenuItemType[] = (id: string, icon: string, slug: string, name: string) => {
-  const clubPath = paths.public.club.slug(slug);
-  return [
-    {
-      id: id,
-      label: name,
-      icon: (
-        <Avatar size="sm" className="shrink-0 rounded-md">
-          <AvatarImage src={icon || dummyImage} alt={name} />
-          <AvatarFallback className="rounded-md text-[8px]">
-            {name.charAt(0)}
-          </AvatarFallback>
-        </Avatar>
-      ),
-      link: () => clubPath,
-      isActive: (currentPath) => isRouteActive(clubPath, currentPath, false),
-    },
-  ];
+export type DynamicMenuOptions = {
+    id: string | number;
+    label: string;
+    /** Concrete URL, already built with its params (e.g. via `paths.*`). */
+    path: string;
+    icon?: ReactNode;
+    iconActive?: ReactNode;
+    description?: string;
+    /**
+     * Whether only the exact path counts as active. Default false, so the
+     * item stays highlighted on its nested pages too.
+     */
+    end?: boolean;
 };
 
-
-export const DynamicMenu = (id: string, name: string, route: string, icon?: string, slug?: string): MenuItemType[] => {
-  const path = generateRouteFromPath(route, {
-              slug: slug || "",
-              roleId: id
-            })
-
-  return [
-    {
-      id: id,
-      label: name,
-      icon: icon,
-      link: () => path,
-      isActive: (currentPath) => isRouteActive(path, currentPath, false),
-    }
-  ]
+/**
+ * The single builder for menus generated from data (the user's clubs in the
+ * sidebar, a club's roles, ...). Static menus are declared in the files next
+ * to this one instead.
+ */
+export function dynamicMenu({ id, label, path, icon, iconActive, description, end = false }: DynamicMenuOptions): MenuItemType[] {
+    return [
+        {
+            id,
+            label,
+            icon,
+            iconActive,
+            description,
+            link: () => path,
+            isActive: (currentPath) => isRouteActive(path, currentPath, end),
+        },
+    ];
 }

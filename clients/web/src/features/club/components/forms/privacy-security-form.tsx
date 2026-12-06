@@ -1,11 +1,4 @@
-import {
-    clubPrivacySecuritySchema,
-    type ClubSettingsRequest,
-    type ClubPrivacySecurityRequestInput,
-    PrivacyOptions,
-    JoinModeOptions,
-} from "validation/club";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { PrivacyOptions, JoinModeOptions, ALLOWED_ACCESS_BY_PRIVACY } from "validation/club";
 import {
     Field,
     FieldContent,
@@ -15,78 +8,47 @@ import {
     FieldLabel,
     FieldTitle,
 } from "design/components/ui/field";
-import { Controller, useForm } from "react-hook-form";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { Controller, type UseFormReturn } from "react-hook-form";
 import { formatLabel } from "@/utils/format-label";
 import { useComponentId } from "@/shared/hooks/id";
-import { RadioGroup, RadioGroupItem } from "design/components/ui/radio-group"
-import { useEffect, useImperativeHandle, type Ref } from "react";
+import { RadioGroup, RadioGroupItem } from "design/components/ui/radio-group";
+import type { ClubPrivacyUpdate } from "@/features/club/http/club.http";
 
-export type PrivacySecurityFormHandle = {
-    submit: () => void;
-    reset: () => void;
-};
+export type PrivacySecurityValues = ClubPrivacyUpdate;
 
 type PrivacySecurityFormProps = {
-    onSubmit: (data: ClubPrivacySecurityRequestInput) => void;
-    pending: boolean;
-    onDirtyChange?: (isDirty: boolean) => void;
-    formRef?: Ref<PrivacySecurityFormHandle>;
+    /** Owned by the page, so it can reset, submit and set server errors. */
+    form: UseFormReturn<PrivacySecurityValues>;
+    onSubmit: (data: PrivacySecurityValues) => void;
+    disabled?: boolean;
 };
 
-const PrivacySecurityForm = (props: PrivacySecurityFormProps) => {
-    const { club } = useClubOutlet();
+const ACCESS_DESCRIPTIONS: Record<PrivacySecurityValues["access"], string> = {
+    instant: "Anyone can join this club.",
+    application: "Anyone can apply to join this club.",
+    invite_only: "Only invited members can join this club.",
+};
+
+const PRIVACY_DESCRIPTIONS: Record<PrivacySecurityValues["privacy"], string> = {
+    public: "Anyone can see this club and join this club.",
+    private: "Anyone can see this club, but cannot join directly without a membership application",
+    secret: "Secret clubs cannot be found by searching.",
+};
+
+const PrivacySecurityForm = ({ form, onSubmit, disabled }: PrivacySecurityFormProps) => {
     const formId = useComponentId("settings-form");
-
-    const form = useForm<Pick<ClubSettingsRequest, "privacy" | "join_mode">>({
-        resolver: zodResolver(clubPrivacySecuritySchema),
-        mode: "all",
-        values: {
-            join_mode: club.join_mode,
-            privacy: club.privacy,
-        },
-    });
-
     const {
         control,
         handleSubmit,
-        reset,
-        formState: { errors, isDirty },
+        watch,
+        getValues,
+        setValue,
+        formState: { errors },
     } = form;
-
-    useEffect(() => {
-        props.onDirtyChange?.(isDirty);
-    }, [isDirty]);
-
-    useImperativeHandle(props.formRef, () => ({
-        submit: () => handleSubmit(props.onSubmit)(),
-        reset: () => reset(),
-    }), [handleSubmit, props.onSubmit, reset]);
-
-    const getJoinDescriptions = (join_mode: string) => {
-        switch (join_mode) {
-            case "instant":
-                return "Anyone can join this club.";
-            case "application":
-                return "Anyone can apply to join this club.";
-            case "invite_only":
-                return "Only invited members can join this club.";
-        }
-    };
-
-    const getPrivacyDescriptions = (privacy: string) => {
-        switch (privacy) {
-            case "public":
-                return "Anyone can see this club and join this club.";
-            case "private":
-                return "Anyone can see this club, but cannot join directly without a membership application";
-            case "secret":
-                return "Secret clubs cannot be found by searching.";
-        }
-    };
+    const privacy = watch("privacy");
 
     return (
-        <form id={formId} onSubmit={handleSubmit(props.onSubmit)}>
+        <form id={formId} onSubmit={handleSubmit(onSubmit)}>
             <FieldGroup>
                 <Controller
                     name="privacy"
@@ -97,62 +59,86 @@ const PrivacySecurityForm = (props: PrivacySecurityFormProps) => {
                             <FieldDescription>
                                 Your club privacy is how we manage the visibility of your club.
                             </FieldDescription>
-                            <RadioGroup value={field.value} onValueChange={field.onChange} aria-labelledby={field.name}>
-                                {PrivacyOptions.map((privacy) => (
-                                    <>
-                                        <FieldLabel htmlFor={privacy}>
-                                            <Field key={privacy} orientation="horizontal" className={'rounded-xl'} >
-                                                <FieldContent>
-                                                    <FieldTitle>{formatLabel(privacy)}</FieldTitle>
-                                                    <FieldDescription>
-                                                        {getPrivacyDescriptions(privacy)}
-                                                    </FieldDescription>
-                                                </FieldContent>
-                                                <RadioGroupItem value={privacy} id={privacy} />
-                                            </Field></FieldLabel>
-                                    </>
+                            <RadioGroup
+                                value={field.value}
+                                onValueChange={(next) => {
+                                    field.onChange(next);
+                                    // Keep access valid: switch to the first one this privacy allows.
+                                    const allowed: readonly string[] | undefined =
+                                        ALLOWED_ACCESS_BY_PRIVACY[next as PrivacySecurityValues["privacy"]];
+                                    if (allowed && !allowed.includes(getValues("access"))) {
+                                        setValue("access", allowed[0] as PrivacySecurityValues["access"], {
+                                            shouldDirty: true,
+                                            shouldValidate: true,
+                                        });
+                                    }
+                                }}
+                                aria-labelledby={field.name}
+                                disabled={disabled}
+                            >
+                                {PrivacyOptions.map((option) => (
+                                    <FieldLabel key={option} htmlFor={`privacy-${option}`}>
+                                        <Field orientation="horizontal" className={"rounded-xl"}>
+                                            <FieldContent>
+                                                <FieldTitle>{formatLabel(option)}</FieldTitle>
+                                                <FieldDescription>{PRIVACY_DESCRIPTIONS[option]}</FieldDescription>
+                                            </FieldContent>
+                                            <RadioGroupItem value={option} id={`privacy-${option}`} />
+                                        </Field>
+                                    </FieldLabel>
                                 ))}
                             </RadioGroup>
-                            {errors.privacy && (
-                                <FieldError errors={[errors.privacy]} />
-                            )}
+                            {errors.privacy && <FieldError errors={[errors.privacy]} />}
                         </>
                     )}
                 />
 
-
                 <Controller
-                    name="join_mode"
+                    name="access"
                     control={control}
                     render={({ field }) => (
                         <>
-                            <FieldLabel className="">Access</FieldLabel>
+                            <FieldLabel>Access</FieldLabel>
                             <FieldDescription>
-                                Access depends on how your privacy settings are. For example, if your club is private, then people join the club through application or invitation. Secret clubs should always be invite only.
+                                Access depends on your privacy. Public clubs allow instant or application
+                                access, private clubs application or invite only, and secret clubs are always
+                                invite only.
                             </FieldDescription>
-                            <RadioGroup value={field.value} onValueChange={field.onChange} aria-labelledby={field.name}>
-                                {JoinModeOptions.map((join_mode) => (
-                                    <>
-                                        <FieldLabel htmlFor={join_mode}>
-                                            <Field key={join_mode} orientation="horizontal" className={'rounded-xl'}>
+                            <RadioGroup
+                                value={field.value}
+                                onValueChange={field.onChange}
+                                aria-labelledby={field.name}
+                                disabled={disabled}
+                            >
+                                {JoinModeOptions.map((option) => {
+                                    const allowedForPrivacy: readonly string[] | undefined = ALLOWED_ACCESS_BY_PRIVACY[privacy];
+                                    const allowed = allowedForPrivacy?.includes(option) ?? true;
+                                    return (
+                                        <FieldLabel key={option} htmlFor={`access-${option}`}>
+                                            <Field
+                                                orientation="horizontal"
+                                                className={`rounded-xl ${allowed ? "" : "opacity-50"}`}
+                                            >
                                                 <FieldContent>
-                                                    <FieldTitle>{formatLabel(join_mode)}</FieldTitle>
-                                                    <FieldDescription>
-                                                        {getJoinDescriptions(join_mode)}
-                                                    </FieldDescription>
+                                                    <FieldTitle>{formatLabel(option)}</FieldTitle>
+                                                    <FieldDescription>{ACCESS_DESCRIPTIONS[option]}</FieldDescription>
                                                 </FieldContent>
-                                                <RadioGroupItem value={join_mode} id={join_mode} />
-                                            </Field></FieldLabel>
-                                    </>
-                                ))}
+                                                <RadioGroupItem
+                                                    value={option}
+                                                    id={`access-${option}`}
+                                                    disabled={!allowed}
+                                                />
+                                            </Field>
+                                        </FieldLabel>
+                                    );
+                                })}
                             </RadioGroup>
-                            {errors.join_mode && (
-                                <FieldError errors={[errors.join_mode]} />
-                            )}
+                            {errors.access && <FieldError errors={[errors.access]} />}
                         </>
                     )}
                 />
 
+                {errors.root?.server && <FieldError errors={[errors.root.server]} />}
             </FieldGroup>
         </form>
     );

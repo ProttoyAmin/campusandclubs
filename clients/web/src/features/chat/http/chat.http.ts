@@ -18,6 +18,13 @@ export type ChatResponse = {
     last_message: Message
 }
 
+export type MessageStatusEntry = {
+    id: string
+    message: string
+    user: UserMinimal
+    status: "sent" | "delivered" | "seen" | string
+}
+
 export type Message = {
     id: string
     chat: string
@@ -27,6 +34,7 @@ export type Message = {
     created_at: string
     edited_at: string | null
     has_user_seen: boolean
+    statuses?: MessageStatusEntry[]
 }
 
 export type MessageListResponse = {

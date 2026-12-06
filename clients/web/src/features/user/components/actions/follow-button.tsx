@@ -1,4 +1,4 @@
-import { queryClient } from "@/config/query-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useConnections } from "@/features/activities/hooks/activity.hook";
 import { Button } from "design/components/ui/button";
 import { Spinner } from "design/components/ui/spinner";
@@ -15,6 +15,7 @@ type Props = {
 
 const ToggleFollowButton = ({ userId, username, followStatus }: Props) => {
     const [unfollowAlertOpen, setUnfollowAlertOpen] = React.useState(false);
+    const queryClient = useQueryClient();
     const { toggleFollow } = useConnections();
     const { mutateAsync: followUser, isPending: isFollowPending } =
         toggleFollow(userId);

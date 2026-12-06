@@ -1,0 +1,40 @@
+/**
+ * Every query key the club feature reads.
+ *
+ * These match the keys the current `useQuery` calls in `hooks/` already use,
+ * byte for byte, so invalidating through these hits the live caches. When a
+ * key changes, change it here and in the query that reads it.
+ *
+ * Note the mix that exists today: the club detail is keyed by slug, but
+ * invites by club id, and a single role by `[clubId, roleId]` with no prefix.
+ * Unifying them is a later cleanup (it must change reads and writes together).
+ */
+export const clubKeys = {
+    /** useGetClubs */
+    list: () => ["clubs"] as const,
+    /** useClub(slug); also the prefix of posts and roles for that slug */
+    detail: (slug: string) => ["club", slug] as const,
+    /** useClubInfo(slug).getRoles */
+    roles: (slug: string) => ["club", slug, "roles"] as const,
+    /** useRole(clubId, roleId) */
+    role: (clubId: string, roleId: string) => [clubId, roleId] as const,
+    /** useClubInvites(clubId) */
+    invites: (clubId: string) => ["club", clubId, "invites"] as const,
+    /** useInvite(code) */
+    invite: (code: string) => ["invite", code] as const,
+    /** useApplications(clubId) */
+    applications: (clubId: string) => ["applications", clubId] as const,
+    /** useApplication(clubId).application(applicationId) */
+    application: (clubId: string, applicationId: string) =>
+        ["application", clubId, applicationId] as const,
+    /** useApplication(clubId).applicationForms */
+    applicationForms: (clubId: string) => ["application_forms", clubId] as const,
+    /** useMembers(clubId) */
+    members: (clubId: string) => ["members", clubId] as const,
+};
+
+/** Keys owned by other features that club writes affect. */
+export const externalKeys = {
+    /** Current user; a prefix of ["me", "clubs"], so their clubs list refreshes too. */
+    me: () => ["me"] as const,
+};

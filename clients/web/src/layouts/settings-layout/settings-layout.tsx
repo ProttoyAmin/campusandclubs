@@ -1,8 +1,8 @@
+import { userSettingsMenu } from "@/config/menu";
 import { Outlet, useLocation } from "react-router-dom";
 import SideBar from "@/components/sidebar";
 import { Card, CardContent } from "design/components/ui/card";
 import { useMe } from "@/features/user/hooks/user.hooks";
-import { SettingsMenu } from "@/config/menu/settings-menu";
 import { usePageHeader } from "@/shared/hooks/use-page-header";
 import React from "react";
 import type { UserProfile } from "@campus/api";
@@ -48,7 +48,7 @@ const SettingsLayout = () => {
               )}
             </div>
             <div className="p-2">
-              <Menu items={SettingsMenu()} />
+              <Menu items={userSettingsMenu()} />
             </div>
             <div className="md:hidden fixed bottom-0 w-full z-50 h-10 bg-background">
               <BottomBar />
@@ -90,7 +90,7 @@ const SettingsLayout = () => {
             )}
           </div>
           <div className="p-2">
-            <Menu items={SettingsMenu()} />
+            <Menu items={userSettingsMenu()} />
           </div>
         </section>
       ) : (
@@ -102,7 +102,7 @@ const SettingsLayout = () => {
             <div className="relative bg-background overflow-y-auto max-h-[calc(100vh-5rem)]">
               <div className="flex flex-col md:flex-row gap-4">
                 <div className="relative w-full md:w-2/6 pr-4 md:border-r h-screen max-h-[calc(100vh-5rem)]">
-                  {<SideBar menu={SettingsMenu} className="sticky top-0 left-0" />}
+                  {<SideBar menu={userSettingsMenu} className="sticky top-0 left-0" />}
                 </div>
                 <div className="w-full overflow-hidden px-4">
                   <Outlet context={{ me }} />

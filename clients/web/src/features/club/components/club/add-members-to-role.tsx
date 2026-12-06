@@ -4,8 +4,16 @@ import { Checkbox } from "design/components/ui/checkbox";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced";
 import MembersSearchInput from "./member-search-input";
 import { Button } from "design/components/ui/button";
+import type { Member } from "../../http/membership.http";
 
-const AddMembersToRole = ({ clubId }: { clubId: string }) => {
+const AddMembersToRole = ({
+    clubId,
+    onChange,
+}: {
+    clubId: string;
+    /** Called with the selected members whenever the selection changes. */
+    onChange?: (members: Member[]) => void;
+}) => {
     const { data } = useMembers(clubId);
     const [selected, setSelected] = React.useState<Set<string>>(new Set());
     const [query, setQuery] = React.useState("");
@@ -48,7 +56,10 @@ const AddMembersToRole = ({ clubId }: { clubId: string }) => {
 
     return (
         <div className="flex flex-col gap-3">
-            <MembersSearchInput clubId={clubId} onChange={(memberIds) => setSelected(new Set(memberIds))} />
+            <MembersSearchInput clubId={clubId} onChange={(memberIds, members) => {
+                setSelected(new Set(memberIds));
+                onChange?.(members);
+            }} />
 
             {/* <div className="flex items-center justify-between text-sm text-muted-foreground">
                 <label className="flex items-center gap-2.5 cursor-pointer">

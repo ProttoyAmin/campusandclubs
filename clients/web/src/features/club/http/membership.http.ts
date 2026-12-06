@@ -3,6 +3,7 @@ import type {
 } from "@campus/api";
 import { BaseClient } from "@/settings/api";
 import { config } from "@/settings/app";
+import type { MemberDetailResponse } from "../types/member-detail";
 
 export interface RolePermissions {
   "manage:members": boolean;
@@ -73,6 +74,13 @@ export class MembershipClient extends BaseClient<
   public async memberDetails(clubId: string, memberId: string) {
     return this.client.get<ClubMembershipResponse>(
       `${this.endpoint}${clubId}/members/${memberId}/`,
+    );
+  }
+
+  /** Member details by username. */
+  public async memberDetail(clubId: string, username: string) {
+    return this.client.get<MemberDetailResponse>(
+      `${this.endpoint}${clubId}/members/${encodeURIComponent(username)}/`,
     );
   }
 

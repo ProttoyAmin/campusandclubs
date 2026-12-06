@@ -14,6 +14,7 @@
  * header (profile tabs on the public page, sidebar+content on config
  * pages, mobile menu pages, etc.).
  */
+import { clubProfileMenu } from "@/config/menu";
 import { ClubApplicationDialog } from "@/features/club/components/club/club-apply-dialog";
 import { ClubApplicationWithdrawDialog } from "@/features/club/components/club/club-withdraw-dialog";
 import { useClub, useJoin } from "@/features/club/hooks/club.hooks";
@@ -28,7 +29,7 @@ import { Outlet, useLocation, useParams } from "react-router-dom";
 import type { ClubDetailExtended } from "@/features/club/http/club.http";
 import BottomBar from "@/components/bottom-bar";
 import NavTabs from "@/components/nav-tabs";
-import { clubProfileMenu } from "@/config/menu/club/club-menu";
+import { ClubAccessProvider } from "@/features/club/access";
 
 const ClubShellLayout: React.FC = () => {
     const { slug } = useParams();
@@ -78,9 +79,12 @@ const ClubShellLayout: React.FC = () => {
     //     document.title = `${slug ? slug + " - Clubs" : "Clubs"}`;
     // }, [slug]);
 
+    const sectionId = useSectionId();
+
     return (
+        <ClubAccessProvider club={club}>
         <section
-            id={useSectionId()}
+            id={sectionId}
             className="flex flex-col gap-4"
         >
             <div className="flex max-w-5xl self-center w-full xl:w-5xl justify-between items-center sticky top-0 z-50">
@@ -132,6 +136,7 @@ const ClubShellLayout: React.FC = () => {
                 </div> */}
             </div>
         </section>
+        </ClubAccessProvider>
     );
 };
 

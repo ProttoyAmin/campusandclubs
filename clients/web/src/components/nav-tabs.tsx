@@ -1,5 +1,5 @@
+import { type MenuItemType } from "@/config/menu";
 import { NavLink, useLocation } from "react-router-dom";
-import type { MenuItemType } from "@/config/menu/main-menu";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -117,7 +117,7 @@ const NavTabs = ({
               <SidebarMenuItem
                 key={unLink(item.link)}
                 className={`${classes(variant)} ${active && !onlyIcon
-                  ? `text-secondary-foreground bg-secondary`
+                  ? `text-secondary-foreground bg-sidebar-accent`
                   : "text-muted-foreground"
                   } ${itemsClassName}`}
               >

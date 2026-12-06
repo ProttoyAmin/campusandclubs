@@ -7,7 +7,7 @@ import { useSession } from "@/features/auth/hooks";
 import { UserService } from "./user.service";
 import { authentication, type AppSession, type AuthSession } from "@/features/auth/services/authentication";
 import type { ChangePasswordSchemaType } from "validation/auth";
-import { queryClient } from "@/config/query-client";
+
 
 class AccountService {
   private userClient = userClient;
@@ -46,8 +46,8 @@ class AccountService {
     return await authentication.resend_email_verification();
   }
 
-  async password_change(data: ChangePasswordSchemaType) {
-    const session: AppSession = queryClient.getQueryData(["auth", "session"])
+  /** `session` comes from the caller's QueryClient (the service never reaches for one). */
+  async password_change(data: ChangePasswordSchemaType, session?: AppSession) {
 
     let payload: Partial<SetPasswordRequest>;
 

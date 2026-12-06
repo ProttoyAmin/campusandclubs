@@ -4,7 +4,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { Button } from 'design/components/ui/button';
 import React from 'react'
 import type { PostExtended } from '@/features/posts/components/post-card';
-import { queryClient } from '@/config/query-client';
+import { useQueryClient } from '@tanstack/react-query';
 
 type Props = {
     post: PostExtended
@@ -15,6 +15,7 @@ const Like = ({ post, onLike }: Props) => {
     const [liked, setLiked] = React.useState<boolean>(!!post.is_liked);
     const [count, setCount] = React.useState<number>(Number(post.like_count))
     const { toggleLike } = usePost(post.id);
+    const queryClient = useQueryClient();
 
     return (
         <div onClick={(e: React.MouseEvent) => {

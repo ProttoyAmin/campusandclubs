@@ -19,6 +19,7 @@ from apps.clubs.serializer.club.club_details import ClubDetailSerializer
 from rest_framework import serializers
 from apps.clubs.models import ClubPermission
 
+
 class ClubPermissionsSerializer(serializers.ModelSerializer):
     class Meta:
         model = ClubPermission
@@ -40,9 +41,13 @@ class ClubPermissionsSerializer(serializers.ModelSerializer):
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def list_permissions(request: Request) -> response.Response:
-    return response.Response(ClubPermissionsSerializer(ClubPermission.objects.all(), many=True, context={ 'request ' : request}).data, status=status.HTTP_200_OK)
+    """
+    List all club permissions
+    """
+    return response.Response(ClubPermissionsSerializer(ClubPermission.objects.all(), many=True, context={'request ': request}).data, status=status.HTTP_200_OK)
 
 # # ==================== POST VIEWS ====================
+
 
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])

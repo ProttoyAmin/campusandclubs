@@ -1,5 +1,5 @@
+import { userAccountSettingsMenu } from "@/config/menu";
 import NavTabs from "@/components/nav-tabs";
-import { AccountsMenu } from "@/config/menu/account-menu";
 import { usePageHeader } from "@/shared/hooks/use-page-header";
 import React from "react";
 import NavigateButtons from "@/shared/components/navigate-buttons";
@@ -25,9 +25,9 @@ const UserAccountPage = () => {
 
   return (
     <>
-    <Menu items={AccountsMenu()} />
+    <Menu items={userAccountSettingsMenu()} />
       {/* <NavTabs
-        menu={AccountsMenu()}
+        menu={userAccountSettingsMenu()}
         className="flex flex-col"
       /> */}
     </>

@@ -8,6 +8,8 @@ export const userBranch: RouteNode[] = [
         id: "user-profile",
         path: routes.user.public.profile,
         page: () => import("@/features/user/pages/public/Profile"),
+        // Not a section of its own: show back whenever the user came from another page.
+        handle: { parent: "history" },
         meta: ({ params }) => ({
             title: pageTitle(`@${params.username ?? "profile"}`),
         }),

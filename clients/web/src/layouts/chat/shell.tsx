@@ -1,24 +1,10 @@
-import { useSocketEvent } from "@/shared/hooks/use-socket-event";
 import ChatsLayout from "./chats-layout";
-import { queryClient } from "@/config/query-client";
 
+// Chat socket events (chat:message, chat:start, chat:message:seen) are handled
+// globally in src/realtime/use-global-socket-events.ts so they also arrive
+// when the user is on another page.
 const ChatsShell = () => {
-    useSocketEvent("chat:message", (data) => {
-        console.log("data from socket event", data);
-        queryClient.invalidateQueries({
-            queryKey: ["chats"],
-        });
-    });
-
-    useSocketEvent("chat:start", (data) => {
-        console.log("data from socket event chat:start", data);
-        queryClient.invalidateQueries({
-            queryKey: ["chats"],
-        });
-    });
-
     return <ChatsLayout />;
 };
-
 
 export default ChatsShell

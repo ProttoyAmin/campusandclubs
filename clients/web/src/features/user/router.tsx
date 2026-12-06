@@ -50,6 +50,8 @@ export const userRoutes = [
     id: "user-profile",
     path: routes.user.public.profile,
     element: <Profile />,
+    // Not a section of its own: show back whenever the user came from another page.
+    handle: { parent: "history" },
     children: [
       {
         id: "user-profile-posts",

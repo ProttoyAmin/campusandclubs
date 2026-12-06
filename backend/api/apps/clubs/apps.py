@@ -3,14 +3,17 @@ from django.db.models.signals import post_migrate
 
 
 def sync_permissions(sender, **kwargs):
+    """Make the ClubPermission table match the permission registry."""
     from apps.clubs.models import ClubPermission
-    from apps.clubs.models.permission import PermissionCodename
+    from apps.clubs.permission_registry import REGISTRY
 
-    for choice in PermissionCodename:
+    for codename, definition in REGISTRY.items():
         ClubPermission.objects.update_or_create(
-            codename=choice.value,
-            defaults={"name": choice.label},
+            codename=codename,
+            defaults={"name": definition.label, "weight": definition.weight},
         )
+    # Permissions removed from the registry are dropped (and unlinked from roles)
+    ClubPermission.objects.exclude(codename__in=list(REGISTRY)).delete()
 
 
 class ClubsConfig(AppConfig):

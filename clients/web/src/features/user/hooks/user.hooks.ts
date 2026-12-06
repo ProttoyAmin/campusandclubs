@@ -1,10 +1,9 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accounts } from "../services/account.service";
 import type {
   PatchedUserProfileRequest,
   UserEmail,
 } from "@campus/api";
-import { queryClient } from "@/config/query-client";
 import type { AppError } from "@/settings/app/error";
 import type { AllauthError } from "@/features/auth/api/auth.client";
 import type { PaginaatedClubPostsResponse } from "@/features/club/http/club.http";
@@ -23,6 +22,7 @@ export const useUsers = () => {
 };
 
 export const useAccount = () => {
+  const queryClient = useQueryClient();
   const addEmail = useMutation<UserEmailList, AppError<AllauthError>, string>({
     mutationFn: (email: string) => {
       return accounts.add_email(email);
@@ -99,7 +99,10 @@ export const useAccount = () => {
     ChangePasswordSchemaType
   >({
     mutationFn: (data) => {
-      return accounts.password_change(data);
+      return accounts.password_change(
+        data,
+        queryClient.getQueryData<AppSession>(["auth", "session"]),
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
@@ -136,6 +139,7 @@ export const useAffiliations = () => {
 };
 
 export const useProfile = (username?: string) => {
+  const queryClient = useQueryClient();
   const emails = useEmails();
   const affiliations = useAffiliations();
   const me = useMe();
@@ -234,6 +238,7 @@ export const useRevokeOtherSessions = () => {
 };
 
 export const useUpdateProfile = (username: string) => {
+  const queryClient = useQueryClient();
   console.log(username);
   return useMutation({
     mutationFn: (data: PatchedUserProfileRequest) => {

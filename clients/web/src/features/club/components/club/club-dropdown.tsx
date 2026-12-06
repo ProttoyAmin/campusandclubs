@@ -1,4 +1,4 @@
-import type { MenuItemType } from "@/config/menu/main-menu";
+import { type MenuItemType } from "@/config/menu";
 import { unLink } from "@/utils/link";
 import {
   DropdownMenuGroup,

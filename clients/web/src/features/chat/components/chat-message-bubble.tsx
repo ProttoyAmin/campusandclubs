@@ -30,11 +30,33 @@ const ChatMessageGroup = ({ messages, isOwn }: ChatMessageGroupProps) => {
                     {[...messages].reverse().map((message) => (
                         <div
                             key={message.id}
+                            id={`chat-message-${message.id}`}
                             className={cn(
                                 "group/message-row relative flex items-center gap-1.5",
                                 isOwn ? "flex-row-reverse self-end" : "flex-row self-start"
                             )}
                         >
+                            {message.reply_to && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        document
+                                            .getElementById(`chat-message-${message.reply_to!.id}`)
+                                            ?.scrollIntoView({
+                                                behavior: "smooth",
+                                                block: "center",
+                                            });
+                                    }}
+                                    className={cn(
+                                        "max-w-full rounded-md border-l-2 border-primary/50 bg-accent/50 px-2 py-1 text-xs text-muted-foreground text-left hover:bg-accent transition-colors cursor-pointer",
+                                        isOwn ? "self-end" : "self-start"
+                                    )}
+                                >
+                                    <p className="line-clamp-2 wrap-break-words">
+                                        {message.reply_to.content}
+                                    </p>
+                                </button>
+                            )}
                             {message.content ? (
                                 <Bubble variant={isOwn ? "tinted" : "outline"} className="relative">
                                     <BubbleContent>

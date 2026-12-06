@@ -1,10 +1,9 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ClaimAffiliateRequest } from "@campus/api";
 import { institute } from "../services/institute.service";
 import type { AppError } from "@/settings/app/error";
 import type { AffiliationClaimInput } from "validation/institute";
 import type { ServerError } from "@/settings/api";
-import { queryClient } from "@/config/query-client";
 
 export const useInstitutes = (fields?: string) => {
   const institutes = useQuery({
@@ -15,6 +14,7 @@ export const useInstitutes = (fields?: string) => {
 };
 
 export const useAffiliation = () => {
+  const queryClient = useQueryClient();
   const claim = useMutation<
     AffiliationClaimInput,
     AppError<ServerError>,

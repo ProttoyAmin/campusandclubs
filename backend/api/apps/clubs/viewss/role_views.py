@@ -53,17 +53,14 @@ class ListCreateRoleAPIView(generics.ListCreateAPIView, PolicyMixin[ClubPolicy, 
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        roles = club.roles.all().order_by('name')
+        roles = self.get_service(request).list_roles(club_pk=str(club.pk))
 
-        # Filter by user_id if provided
+        # Filter by user_id if provided: roles assigned to that member, plus @everyone
         user_id = request.query_params.get('user_id')
         if user_id:
-            # Get roles assigned to specific user
-            user_roles = []
-            for role in roles:
-                if role.users.filter(id=user_id).exists():
-                    user_roles.append(role)
-            roles = user_roles
+            roles = roles.filter(
+                Q(memberships__user_id=user_id, memberships__left_at__isnull=True) | Q(is_everyone=True)
+            ).distinct()
 
         serializer = RoleSerializer(
             roles,
@@ -74,7 +71,7 @@ class ListCreateRoleAPIView(generics.ListCreateAPIView, PolicyMixin[ClubPolicy, 
         return Response({
             'club_id': club.id,
             'club_name': club.name,
-            'total_roles': roles.count(),
+            'total_roles': len(serializer.data),
             'roles': serializer.data
         })
 
@@ -87,37 +84,22 @@ class ListCreateRoleAPIView(generics.ListCreateAPIView, PolicyMixin[ClubPolicy, 
         club = get_object_or_404(Club, pk=pk, deleted_at__isnull=True)
         svc = self.get_service(request)
 
-        membership = self.get_service(request).membership_repo.get_membership(club, current_user(request))
+        # Fail fast on permission before validating the body
+        svc.ensure_can_manage_roles(svc.actor_membership(club))
 
-        if not membership: return Response({'detail': 'Not a member.'}, status=status.HTTP_403_FORBIDDEN) 
-        is_owner = club.owner == request.user
-
-        if not (membership.has_permission('manage_roles') or is_owner):
-            return Response(
-                {'detail': 'You must have manage_roles permission to create a role.'},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
-        serializer = self.get_serializer(
+        serializer = RoleCreateUpdateSerializer(
             data=request.data,
-            context={'request': request}
+            context={'request': request, 'club': club}
         )
+        serializer.is_valid(raise_exception=True)
 
-        if not serializer.is_valid():
-            return Response(
-                serializer.errors,
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        data = serializer.validated_data
-        role  = svc.role_repository.create(name=data['name'], club=club, color=data['color'])
-        role.permissions.set(data['permissions'])
+        role = svc.create_role(club, serializer.validated_data)
 
         return Response({
             'club_id': club.id,
             'club_name': club.name,
-            'role': serializer.data
-        })
+            'role': RoleSerializer(role, context={'request': request}).data
+        }, status=status.HTTP_201_CREATED)
 
 
 class AssignRoleAPIView(generics.GenericAPIView, ServiceMixin[RoleService]):
@@ -138,13 +120,15 @@ class AssignRoleAPIView(generics.GenericAPIView, ServiceMixin[RoleService]):
 
     def post(self, request: Request, pk: str, role_id: str, *args, **kwargs) -> Response:
         club = get_object_or_404(Club, pk=pk, deleted_at__isnull=True)
-        role = get_object_or_404(Role, pk=role_id)
-
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        svc = self.get_service(request).assign_role(serializer.validated_data['member_ids'], role_id)
-        return Response(serializer.validated_data)
+        result = self.get_service(request).assign_role(
+            club_pk=str(club.pk),
+            role_id=str(role_id),
+            member_ids=serializer.validated_data['member_ids'],
+        )
+        return ApiResponse(result, message='Role assigned.')
 
 class RetreiveRoleAPIView(APIView, ServiceMixin[RoleService], PolicyMixin[ClubPolicy, Club]):
     service_class = RoleService
@@ -183,7 +167,7 @@ class RetreiveRoleAPIView(APIView, ServiceMixin[RoleService], PolicyMixin[ClubPo
             context={'request': request, 'club': role.club}
         )
         update_serializer.is_valid(raise_exception=True)
-        updated_role = update_serializer.save()
+        updated_role = self.get_service(request).update_role(role, update_serializer.validated_data)
         detail_serializer = self.serializer_class(
             updated_role,
             context={'request': request}

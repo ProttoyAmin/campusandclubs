@@ -25,13 +25,14 @@ import type { PostCreateInput } from "validation/post";
 import { usePosts } from "@/features/posts/hooks/posts.hooks";
 import { toast } from "design/components/ui/toast";
 import { Spinner } from "design/components/ui/spinner";
-import { queryClient } from "@/config/query-client";
+import { useQueryClient } from "@tanstack/react-query";
 
 type CreateProps = {
   variant: "default" | "icon";
 };
 
 const Create = () => {
+  const queryClient = useQueryClient();
   const { data: user } = useMe();
   const { clubs } = useProfile();
   const { create } = usePosts();

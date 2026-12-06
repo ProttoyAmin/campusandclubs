@@ -11,6 +11,7 @@ from rest_framework import permissions, response, status
 
 from core import pagination
 from core.policies.utils import current_user
+from apps.clubs.permission_registry import PermissionCodename, grouped as permission_groups
 from apps.clubs.models import Club, Membership, Visibility, ClubStatus
 from apps.clubs.services.club.club_service import ClubService
 from apps.clubs.serializer.membership.m_serializers import MembershipSerializer
@@ -139,7 +140,7 @@ def member_detail(request: Request, pk: str, user_id: str) -> Response:
         'permissions': role_permissions,
         'is_owner': club.owner == user,
         # Will be populated based on requester's permissions
-        'can_manage': (membership.has_permission('manage_club'))
+        'can_manage': membership.has_permission(PermissionCodename.CLUB_ADMIN)
     })
 
 
@@ -151,10 +152,11 @@ def search_members(request: Request, pk: str) -> response.Response:
     """
     club = get_object_or_404(Club, pk=pk, deleted_at__isnull=True)
 
-    if not club: return Response(
-        {'detail': 'Club not found.'},
-        status=status.HTTP_404_NOT_FOUND
-    )
+    if not club:
+        return Response(
+            {'detail': 'Club not found.'},
+            status=status.HTTP_404_NOT_FOUND
+        )
 
     # Check if user can view members
     is_member = Membership.objects.filter(
@@ -198,6 +200,7 @@ def search_members(request: Request, pk: str) -> response.Response:
         'members': serializer.data
     })
 
+
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def get_club_permissions(request: Request, pk: str):
@@ -207,8 +210,7 @@ def get_club_permissions(request: Request, pk: str):
     from apps.clubs.models.permission import ClubPermission
     from django.shortcuts import get_object_or_404
 
-
-    permissions = ClubPermission.objects.all().order_by('codename')
+    permissions = ClubPermission.objects.all().order_by('weight', 'codename')
 
     club = get_object_or_404(Club, pk=pk, deleted_at__isnull=True)
 
@@ -239,5 +241,12 @@ def get_club_permissions(request: Request, pk: str):
         'club_name': club.name,
         'total_permissions': permissions.count(),
         # 'all_permissions': all_permissions,
-        'permissions': [p.codename for p in permissions]
+        'permissions': [p.codename for p in permissions],
+        'details': [
+            {'id': p.id, 'codename': p.codename,
+                'name': p.name, 'weight': p.weight}
+            for p in permissions
+        ],
+        # Tier -> permissions, with descriptions and what each implies (for the role editor)
+        'groups': permission_groups(),
     })

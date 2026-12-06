@@ -1,3 +1,6 @@
+import { dynamicMenu, mainMenu, settingsShortcutMenu } from "@/config/menu";
+import { ClubMenuAvatar } from "@/features/club/components/club/club-menu-avatar";
+import { paths } from "@/settings/routes";
 import NavTabs from "@/components/nav-tabs";
 import {
   Sidebar,
@@ -11,7 +14,6 @@ import {
 } from "design/components/ui/sidebar";
 import ResponsiveDialog from "./responsive-dialog";
 import ClubCreateForm from "@/features/club/forms/create-club-form";
-import { userMenu } from "@/config/menu/main-menu";
 import type { ClubCreateRequestWritable, ClubDetail } from "@campus/api";
 import {
   useClubs,
@@ -20,9 +22,7 @@ import {
 import { useAffiliations, useMe } from "@/features/user/hooks/user.hooks";
 import React from "react";
 import { toast } from "design/components/ui/toast";
-import { clubMenu } from "@/config/menu/dynamic-menu";
 import SidebarDropDown from "@/components/sidebar-dropdown";
-import { SettingsDropdownMenu } from "@/config/menu/settings-menu";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MenuTwoLineIcon, PlusIcon } from "@hugeicons/core-free-icons";
 import { Button } from "design/components/ui/button";
@@ -113,7 +113,7 @@ export function AppSidebar() {
             <>
               <div className="flex flex-col gap-2 truncate">
                 <NavTabs
-                  menu={userMenu(currentUser?.username || "")}
+                  menu={mainMenu(currentUser?.username || "")}
                   className="flex flex-row md:flex-col gap-2"
                   showToolTip
                 />
@@ -160,7 +160,12 @@ export function AppSidebar() {
                 clubs.map((club: any) => (
                   <NavTabs
                     key={club?.id}
-                    menu={clubMenu(club?.id, club.avatar, club.slug, club.name)}
+                    menu={dynamicMenu({
+                  id: club?.id,
+                  label: club.name,
+                  path: paths.public.club.slug(club.slug),
+                  icon: <ClubMenuAvatar name={club.name} src={club.avatar} />,
+                })}
                     className=""
                     showToolTip
                   />
@@ -179,7 +184,7 @@ export function AppSidebar() {
         children={
           <div className="">
             <SidebarDropDown
-              menu={SettingsDropdownMenu}
+              menu={settingsShortcutMenu}
               trigger={
                 <Button
                   variant="ghost"

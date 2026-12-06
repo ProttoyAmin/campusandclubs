@@ -14,6 +14,15 @@ class AffiliateRepository(BaseRepository[InstituteAffiliate]):
     def get_queryset(self) -> QuerySet[InstituteAffiliate]:
         return super().get_queryset().filter(removed_at__isnull=True)
 
+    def verified(self) -> QuerySet[InstituteAffiliate]:
+        """Verified, not removed affiliations with their institute and academic profile."""
+        return (
+            self.get_queryset()
+            .filter(status=AffiliationStatus.VERIFIED)
+            .select_related("institute", "academic_profile", "academic_profile__department")
+            .order_by("-is_active", "-verified_at")
+        )
+
     def create_affiliation(self, institute_id: uuid.UUID, user_id: uuid.UUID, role: str) -> InstituteAffiliate:
         return self.create(
             institute_id=institute_id,

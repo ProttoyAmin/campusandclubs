@@ -8,9 +8,11 @@ import {
     FieldTitle,
 } from "design/components/ui/field";
 import { Switch } from "design/components/ui/switch";
+import { useClubAccess } from "@/features/club/access";
 
 const Permissions = () => {
     const { editPermissions, setPermissions } = useRoleLayoutOutlet();
+    const { can } = useClubAccess();
     const { data: clubPermissions } = useClubPermissions();
 
 
@@ -32,6 +34,7 @@ const Permissions = () => {
 
                 return (
                     <FieldLabel key={permission.id} htmlFor={inputId}>
+                        {/* {JSON.stringify(clubPermissions, null, 2)} */}
                         <Field orientation="horizontal">
                             <FieldContent>
                                 <FieldTitle>{permission.name}</FieldTitle>
@@ -42,6 +45,7 @@ const Permissions = () => {
                                 onCheckedChange={(checked) =>
                                     handleToggle(permission.id, checked === true)
                                 }
+                                disabled={!can("roles.manage")}
                             />
                         </Field>
                     </FieldLabel>

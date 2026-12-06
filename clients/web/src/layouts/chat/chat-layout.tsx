@@ -3,7 +3,7 @@ import { Outlet, useParams } from "react-router-dom";
 import { useChat } from "@/features/chat/hooks/chat.hooks";
 import ChatLayoutHeader from "@/features/chat/components/layout/layout-header";
 import { useSession } from "@/features/auth/hooks";
-import { Spinner } from "design/components/ui/spinner";
+// import { Spinner } from "design/components/ui/spinner";
 import { ChatProvider } from "@/features/chat/context/use-chat-context";
 
 const ChatLayout = () => {
@@ -14,13 +14,13 @@ const ChatLayout = () => {
 
     const currentUserId = session?.data?.user?.id;
 
-    if (chatDetail.isLoading) {
-        return (
-            <div className="flex items-center justify-center h-full w-full">
-                <Spinner />
-            </div>
-        );
-    }
+    // if (chatDetail.isLoading) {
+    //     return (
+    //         <div className="flex items-center justify-center h-full w-full">
+    //             <Spinner />
+    //         </div>
+    //     );
+    // }
 
     return (
         <ChatProvider>
@@ -29,6 +29,7 @@ const ChatLayout = () => {
                     <ChatLayoutHeader
                         chat={chatDetail.data?.data}
                         currentUserId={currentUserId}
+                        isLoading={chatDetail.isLoading}
                     />
                 </div>
                 <div className="flex-1 overflow-hidden min-h-0">

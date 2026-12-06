@@ -81,7 +81,7 @@ def add_role_to_member(request, pk, user_id):
             user=request.user, club=club
         ).first()
 
-        if not requester_membership or not requester_membership.has_permission('can_manage_members'):
+        if not requester_membership or not requester_membership.has_permission('manage_members'):
             return response.Response(
                 {'detail': 'You do not have permission to manage roles.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -156,7 +156,7 @@ def remove_role_from_member(request, pk, user_id):
             user=request.user, club=club
         ).first()
 
-        if not requester_membership or not requester_membership.has_permission('can_manage_members'):
+        if not requester_membership or not requester_membership.has_permission('manage_members'):
             return response.Response(
                 {'detail': 'You do not have permission to manage roles.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -201,11 +201,11 @@ def remove_role_from_member(request, pk, user_id):
         )
 
     # Check if this is the last admin role
-    if role.has_permission('can_manage_settings'):
+    if role.has_permission('manage_settings'):
         # Count admins by checking all memberships
         admin_count = sum(
             1 for m in models.Membership.objects.filter(club=club).prefetch_related('roles')
-            if m.has_permission('can_manage_settings')
+            if m.has_permission('manage_settings')
         )
         if admin_count <= 1:
             return response.Response(
@@ -245,7 +245,7 @@ def set_primary_role(request, pk, user_id):
             user=request.user, club=club
         ).first()
 
-        if not requester_membership or not requester_membership.has_permission('can_manage_members'):
+        if not requester_membership or not requester_membership.has_permission('manage_members'):
             # Allow users to set their own primary role
             if request.user != user:
                 return response.Response(
@@ -337,7 +337,7 @@ def get_club_permissions(request, pk):
 
     # all unique permission keys from all roles
     all_permissions = sorted(
-        list(set().union(*(role.permissions.keys() for role in roles))))
+        list(set().union(*(role.get_all_permissions() for role in roles))))
 
     return response.Response({
         'club_id': str(club.id),

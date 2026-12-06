@@ -1,6 +1,6 @@
 from apps.clubs.models.club.club import _ALLOWED_JOIN_MODES
 from django.core.exceptions import ValidationError
-from apps.clubs.models import JoinMode
+from apps.clubs.models import JoinMode, ClubAccess
 from apps.clubs.models import MembershipScope
 from apps.clubs.models import Visibility
 from apps.clubs.dtos.club_create import ClubCreateDTO
@@ -46,7 +46,7 @@ class ClubUpdateSerializer(serializers.ModelSerializer):
 
 class ClubPrivacyJoinModeUpdateSerializer(serializers.Serializer):
     privacy = serializers.ChoiceField(choices=Visibility.choices)
-    join_mode = serializers.ChoiceField(choices=JoinMode.choices)
+    access = serializers.ChoiceField(choices=ClubAccess.choices)
 
 
 class ClubScopeUpdateSerializer(serializers.Serializer):
@@ -86,7 +86,7 @@ class ClubDetailSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'origin', 'slug', 'about', 'avatar', 'banner', 'media', 'privacy',
             'is_public', 'allow_public_posts', 'rules', 'owner', 'owner_details',
-            'total_members', 'total_posts', 'total_events', 'join_mode', 'status', 'scope', 'category', 'application',
+            'total_members', 'total_posts', 'total_events', 'join_mode', 'access', 'status', 'scope', 'category', 'application',
             'user_role', 'me_permissions', 'is_member', 'is_owner', 'preferences',
             'url', 'members_url', 'posts_url', 'events_url', 'leave_url', 'join_url',
             'created_at', 'updated_at'
@@ -120,15 +120,9 @@ class ClubDetailSerializer(serializers.ModelSerializer):
         if not (request and request.user.is_authenticated):
             return []
 
-        member = obj.memberships.filter(user=request.user).first()
-
-        permissions: set[str] = set()
-        if member:
-            for p in member.roles.all():
-                permissions.update(p.permissions.values_list('codename', flat=True))
-            return list(permissions)
-
-        return []
+        member = obj.memberships.filter(
+            user=request.user).select_related('club').first()
+        return member.user_permissions() if member else []
 
     def get_is_owner(self, obj: Club) -> bool:
         request = self._get_request()
@@ -211,7 +205,8 @@ class ClubDetailSerializer(serializers.ModelSerializer):
 
         membership = memberships[0] if memberships else None
         if membership and membership.roles.exists():
-            roles: list[Role] = membership.roles.all()  # type: ignore[assignment]
+            # type: ignore[assignment]
+            roles: list[Role] = membership.roles.all()
             return [
                 {
                     'id': role.id,

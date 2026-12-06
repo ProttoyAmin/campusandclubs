@@ -1,55 +1,34 @@
 from __future__ import annotations
 
-
 from django.db import models
 
-
-
-PERMISSIONS_LIST: list[tuple[str, str]] = [
-    ("create_event", "Can create event"),
-    ("manage_applications", "Can manage applications"),
-    ("manage_posts", "Can manage posts"),
-    ("manage_members", "Can manage members"),
-    ("manage_roles", "Can manage roles"),
-    ("manage_club", "Can manage club"),
-    ("manage_settings", "Can manage settings")
-]
-
-
-class PermissionCodename(models.TextChoices):
-
-
-
-    CREATE_FORMS = "create_forms", "Can create forms"
-    CREATE_EVENT = "create_event", "Can create event"
-    CREATE_INVITES = "create_invites", "Can create invites"
-    CREATE_APPLICATIONS = "create_applications", "Can create applications"
-    
-
-
-
-    MANAGE_APPLICATIONS = "manage_applications", "Can manage applications"
-    MANAGE_INVITES = "manage_invites", "Can manage invites"
-    MANAGE_POSTS = "manage_posts", "Can manage posts"
-    MANAGE_MEMBERS = "manage_members", "Can manage members"
-    MANAGE_ROLES = "manage_roles", "Can manage roles"
-    MANAGE_CLUBS = "manage_club", "Can manage club"
-    MANAGE_SETTINGS = "manage_settings", "Can manage settings"
+# Permissions are declared in apps/clubs/permission_registry.py. Re-exported
+# here so existing `from apps.clubs.models.permission import ...` keeps working.
+from apps.clubs.permission_registry import PERMISSION_WEIGHTS, PermissionCodename  # noqa: F401
 
 
 class ClubPermission(models.Model):
+    """A row per registry permission, synced after every migrate. Roles link to these."""
 
     name = models.CharField(max_length=255)
 
     codename = models.CharField(
         max_length=100,
+        unique=True,
         help_text="Strictly typed permission codename",
         choices=PermissionCodename.choices
+    )
+
+    weight = models.PositiveSmallIntegerField(
+        default=0,
+        db_index=True,
+        help_text="How powerful this permission is. Synced from the permission registry after every migrate.",
     )
 
     class Meta:
         verbose_name = "Club Permission"
         verbose_name_plural = "Club Permissions"
+        ordering = ["weight", "codename"]
 
     def __str__(self) -> str:
         return self.codename

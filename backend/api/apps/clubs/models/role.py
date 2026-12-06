@@ -1,17 +1,32 @@
-from django.db.models.query import QuerySet
-from apps.clubs.models.permission import ClubPermission
-from typing import Any
-from django.db import models
+from __future__ import annotations
+
 import uuid
+from typing import TYPE_CHECKING
+
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models.query import QuerySet
+
+from apps.accounts.models import User
 from apps.clubs.models.club import Club
 from apps.clubs.models.permission import ClubPermission
-from django.core.exceptions import ValidationError
-from apps.accounts.models import User
+
+if TYPE_CHECKING:
+    from apps.clubs.ranking import Rank
+
 
 class Role(models.Model):
-    """Dynamic role model for clubs - allows custom roles with specific permissions"""
+    """
+    A named, coloured bundle of club permissions (like a Discord role).
+
+    Roles are where permissions are granted. They are never checked
+    directly: permission checks always go through `Membership.has_permission`,
+    which combines all of a member's roles plus the club's @everyone role.
+    """
     DEFAULT_ROLE = 'Admin'
     DEFAULT_COLOR = "#8F2811"
+    EVERYONE_ROLE_NAME = "@everyone"
+    EVERYONE_COLOR = "#99AAB5"
 
     id = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False, unique=True)
@@ -20,15 +35,22 @@ class Role(models.Model):
     name = models.CharField(
         max_length=50, help_text="Role name (e.g., Member, Moderator, Admin)")
 
-    # Consolidated permissions field
     permissions = models.ManyToManyField(
         ClubPermission,
         blank=True,
+        related_name="roles",
     )
 
     is_default = models.BooleanField(
         default=False,
         help_text="Is this a default role (e.g., Member role for new joiners)"
+    )
+    is_everyone = models.BooleanField(
+        default=False,
+        help_text=(
+            "The club's @everyone role. Every active member has it implicitly "
+            "(it is never assigned), it can't be deleted, and it always ranks lowest."
+        ),
     )
     color = models.CharField(
         max_length=9,
@@ -41,13 +63,17 @@ class Role(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        # Unique role name per club (case-insensitive)
         constraints = [
             models.UniqueConstraint(
                 fields=['club', 'name'],
                 name='unique_role_name_per_club',
                 condition=models.Q(name__isnull=False)
-            )
+            ),
+            models.UniqueConstraint(
+                fields=['club'],
+                condition=models.Q(is_everyone=True),
+                name='one_everyone_role_per_club',
+            ),
         ]
         ordering = ['name']
         indexes = [
@@ -68,44 +94,32 @@ class Role(models.Model):
                     f'A role with name "{self.name}" already exists in this club.'
                 )
 
-    # def save(self, *args, **kwargs):
-    #     if self.name:
-    #         self.name = self.name.strip()
-    #     # Ensure permissions is a dict
-    #     if not isinstance(self.permissions, ClubPermission):
-    #         self.permissions = ClubPermission.objects.none()
-    #     self.full_clean()
-    #     super().save(*args, **kwargs)
-
     def __str__(self):
         return f"{self.name} ({self.club.name})"
 
     @property
-    def is_admin(self):
-        """Check if role has admin-level permissions"""
-        return self.permissions.get('manage_settings', False) or (
-            self.permissions.get('manage_members', False) and
-            self.permissions.get('manage_posts', False)
-        )
+    def rank(self) -> "Rank":
+        """This role's rank under the app's current ranking algorithm."""
+        from apps.clubs.ranking import get_role_ranker
+        return get_role_ranker().rank_of_role(self)
 
     def has_permission(self, permission_name: str) -> bool:
-        """Check if role has a specific permission"""
-        return self.permissions.filter(codename=permission_name).exists()  # type: ignore
+        """Whether this role grants a permission. For display/editing only:
+        authorization must use `Membership.has_permission`."""
+        return self.permissions.filter(codename=permission_name).exists()
 
-    # def set_permission(self, permission_name: str, value: bool):
-    #     """Set a specific permission"""
-    #     if not isinstance(self.permissions, dict):
-    #         self.permissions = {}
-    #     self.permissions[permission_name] = value
-    #     self.save()
-
-    def get_all_permissions(self) -> QuerySet[ClubPermission, Any]:
-        """Get all permissions for this role"""
-        return self.permissions.values_list('codename', flat=True)
+    def get_all_permissions(self) -> QuerySet:
+        """Codenames this role grants, lightest first."""
+        return self.permissions.order_by('weight').values_list('codename', flat=True)
 
     @property
     def users(self) -> QuerySet[User]:
         """Get all users who have this role"""
+        if self.is_everyone:
+            return User.objects.filter(
+                club_memberships__club=self.club,
+                club_memberships__left_at__isnull=True,
+            ).distinct()
         return User.objects.filter(
             club_memberships__club=self.club,
             club_memberships__roles=self
@@ -113,44 +127,3 @@ class Role(models.Model):
 
     def user_count(self):
         return self.users.count()
-
-    def create_default_owner_role(self, club):
-        """Utility method to create default roles for a new club"""
-        role = self.objects.create(
-            club=club,
-            name=self.DEFAULT_ROLE,
-            is_default=True,
-            color=self.DEFAULT_COLOR
-        )
-
-        # Add more later if needed
-
-        # moderator_role = Role.objects.create(
-        #     club=club,
-        #     name='Moderator',
-        #     permissions={
-        #         'can_view_posts': True,
-        #         'can_create_posts': True,
-        #         'can_comment': True,
-        #         'can_join_events': True,
-        #         'can_manage_members': True,
-        #         'can_manage_posts': True,
-        #     }
-        # )
-        # admin_role = Role.objects.create(
-        #     club=club,
-        #     name='Admin',
-        #     permissions={
-        #         'can_view_posts': True,
-        #         'can_create_posts': True,
-        #         'can_comment': True,
-        #         'can_join_events': True,
-        #         'can_manage_members': True,
-        #         'can_manage_posts': True,
-        #         'can_manage_settings': True,
-        #     }
-        # )
-        return role
-
-    def get_default_ownder_role(self):
-        return self.DEFAULT_ROLE

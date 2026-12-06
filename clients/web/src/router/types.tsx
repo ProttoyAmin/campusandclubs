@@ -67,6 +67,15 @@ export type MetaDescriptor =
 export interface RouteHandle {
     label?: string;
     crumb?: { label: string; backTo?: string } | false;
+    /**
+     * Override the back button's parent. By default the parent is the closest
+     * route whose URL is a prefix of this one (see `router/hierarchy.ts`).
+     * A path pattern sends the back button there; `false` makes this route
+     * top-level (no back button); `"history"` has no parent URL but shows the
+     * back button whenever there is an earlier page in the app (e.g. a profile
+     * opened from a club or the feed).
+     */
+    parent?: string | false | "history";
     /** Merged root -> leaf; a deeper route overrides its ancestors' fields. */
     meta?: MetaDescriptor;
     /** Forces the HTTP status when this route is the deepest match (e.g. 404). */

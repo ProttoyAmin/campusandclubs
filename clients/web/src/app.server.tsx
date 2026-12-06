@@ -12,6 +12,9 @@ import {
     StaticRouterProvider,
 } from "react-router-dom";
 import { routes } from "./routes";
+import { registerRouteHierarchy } from "./router/hierarchy";
+
+registerRouteHierarchy(routes);
 
 
 type RenderCallbacks = {

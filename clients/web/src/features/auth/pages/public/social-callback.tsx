@@ -3,13 +3,15 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Spinner } from "design/components/ui/spinner";
 import { Button } from "design/components/ui/button";
 import { paths } from "@/settings/routes";
-import { queryClient } from "@/config/query-client";
+import { useQueryClient } from "@tanstack/react-query";
+import { clearUserCache } from "@/config/query-client";
 import { authKeys } from "../../hooks/session.hook";
 import { authentication } from "../../services/authentication";
 
 const SocialAuthCallback = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,6 +36,8 @@ const SocialAuthCallback = () => {
       try {
         const session = await authentication.check_session();
         if (session) {
+          // A different account may be signing in: drop the previous user's data.
+          clearUserCache(queryClient);
           await queryClient.invalidateQueries({ queryKey: authKeys.session });
           navigate(paths.public.home, { replace: true });
         } else {

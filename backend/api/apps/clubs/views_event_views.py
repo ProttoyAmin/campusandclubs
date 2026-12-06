@@ -93,8 +93,8 @@ def create_event(request, pk):
     can_create_events = False
     if is_owner:
         can_create_events = True
-    elif membership and membership.role:
-        can_create_events = membership.role.has_permission('can_manage_events')
+    elif membership:
+        can_create_events = membership.has_permission('manage_events')
 
     if not can_create_events:
         return response.Response(
@@ -172,8 +172,8 @@ def event_detail(request, pk, event_id):
     can_manage_events = False
     if is_club_owner:
         can_manage_events = True
-    elif membership and membership.role:
-        can_manage_events = membership.role.has_permission('can_manage_events')
+    elif membership:
+        can_manage_events = membership.has_permission('manage_events')
 
     if not (is_creator or can_manage_events):
         return response.Response(
@@ -444,8 +444,8 @@ def update_event_status(request, pk, event_id):
     can_manage_events = False
     if is_owner:
         can_manage_events = True
-    elif membership and membership.role:
-        can_manage_events = membership.role.has_permission('can_manage_events')
+    elif membership:
+        can_manage_events = membership.has_permission('manage_events')
 
     if not (is_creator or can_manage_events):
         return response.Response(
@@ -537,7 +537,7 @@ def invite_to_event(request, pk, event_id):
     if is_owner or is_creator:
         can_manage_events = True
     elif membership:
-        can_manage_events = membership.has_permission('can_manage_events')
+        can_manage_events = membership.has_permission('manage_events')
 
     if not can_manage_events:
         return response.Response(
@@ -595,7 +595,7 @@ def list_event_invites(request, pk, event_id):
     if is_owner or is_creator:
         can_view = True
     elif membership:
-        can_view = membership.has_permission('can_manage_events')
+        can_view = membership.has_permission('manage_events')
 
     if not can_view:
         return response.Response(

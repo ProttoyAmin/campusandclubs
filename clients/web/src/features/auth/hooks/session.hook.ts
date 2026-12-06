@@ -1,9 +1,9 @@
-import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   authentication,
   type SocialProvider,
 } from "../services/authentication";
-import { queryClient } from "@/config/query-client";
+import { clearUserCache } from "@/config/query-client";
 import type {
   AccountsAuthJwtRefreshCreateResponse,
   RegisterRequestWritable,
@@ -38,13 +38,18 @@ export const useSocials = () => {
   return { socialLogin };
 };
 
-export const useProviderLogin = () => useMutation({
-  mutationFn: async (code: string) =>
-    authentication.provider_login_by_code(code),
-  onSuccess: () => {
-    queryClient.invalidateQueries({ queryKey: authKeys.session });
-  },
-});
+export const useProviderLogin = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) =>
+      authentication.provider_login_by_code(code),
+    onSuccess: () => {
+      // A different account may be signing in: drop the previous user's data.
+      clearUserCache(queryClient);
+      queryClient.invalidateQueries({ queryKey: authKeys.session });
+    },
+  });
+};
 
 export const useReactGoogleLogin = () => useGoogleLogin({
   flow: "auth-code",
@@ -76,12 +81,12 @@ export const useSession = () => {
 };
 
 export const useAuth = () => {
+  const queryClient = useQueryClient();
   const logout = useMutation({
     mutationFn: async () => {
       await authentication.logout();
-      await queryClient.cancelQueries({
-        queryKey: authKeys.session,
-      });
+      // Forget everything the signed-out user loaded before marking them anonymous.
+      clearUserCache(queryClient);
 
       queryClient.setQueryData(authKeys.session, false);
 
@@ -114,8 +119,9 @@ export const useAuth = () => {
   >({
     mutationFn: (data) => authentication.login(data),
     onSuccess: () => {
+      // A different account may be signing in: drop the previous user's data.
+      clearUserCache(queryClient);
       queryClient.invalidateQueries({ queryKey: authKeys.session });
-      // queryClient.clear();
     },
   });
 

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Table,
   TableBody,
@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "design/components/ui/table";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { DRAFT_ROLE_ID, useClubOutlet } from "@/features/club/context/club-layout-context";
 import { useClubInfo } from "@/features/club/hooks/club.hooks";
 import { Button } from "design/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -16,7 +16,6 @@ import {
   Edit04Icon,
   ShieldUserIcon,
   UserRoundIcon,
-  ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
 import {
   Tooltip,
@@ -28,35 +27,17 @@ import { Badge } from "design/components/ui/badge";
 import { useIsMobile } from "design/hooks/use-mobile";
 import EmptyState from "@/shared/components/empty-state";
 import { Input } from "design/components/ui/input";
-import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import { useNavigate } from "react-router-dom";
 import { paths } from "@/settings/routes";
-import CreateRoleForm from "@/features/club/components/forms/create-role-form";
-import type { ClubRoleCreateSchemaType } from "validation/club";
-import { toast } from "design/components/ui/toast";
+import { useClubAccess } from "@/features/club/access";
 
 const ClubPermissionsPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { club } = useClubOutlet();
-  const [isCreating, setIsCreating] = useState<boolean>(false);
-  const canAccess =
-    club?.me_permissions?.includes("manage_roles") || club?.is_owner;
-  const { getRoles, createRole } = useClubInfo(club.slug);
-  const roleData = getRoles(club.id, canAccess);
-  const createRoleMutation = createRole(club.id);
-
-  if (!canAccess) {
-    return (
-      <div className="w-full h-full flex flex-col justify-center items-center">
-        <EmptyState
-          title="Restricted Access"
-          description="You don't have permission to view roles. GET LOST"
-          icon={<HugeiconsIcon icon={ViewOffSlashIcon} />}
-        />
-      </div>
-    );
-  }
+  const { can } = useClubAccess();
+  const { getRoles } = useClubInfo(club.slug);
+  const roleData = getRoles(club.id, true);
 
   if (roleData.isLoading || roleData.isPending) {
     return (
@@ -78,35 +59,16 @@ const ClubPermissionsPage = () => {
     );
   }
 
-  const renderCreateRoleDialog = () => {
-    const onSubmit = (data: ClubRoleCreateSchemaType) => {
-      console.log("data from dialog", data);
-      createRoleMutation.mutateAsync(data, {
-        onSuccess: () => {
-          toast.add({
-            title: "Created role",
-          });
-        },
-      });
-      setIsCreating(false);
-    };
-    return (
-      <ResponsiveDialog
-        open={isCreating}
-        onOpenChange={setIsCreating}
-        trigger={
-          <Button variant="outline" className={"rounded-md"}>
-            Create Role
-          </Button>
-        }
-      >
-        <CreateRoleForm
-          onSubmit={onSubmit}
-          isCreating={createRoleMutation.isPending}
-        />
-      </ResponsiveDialog>
-    );
-  };
+  // Opens the role layout on a draft; the role is created from its snackbar.
+  const renderCreateRoleButton = () => (
+    <Button
+      variant="outline"
+      className={"rounded-md"}
+      onClick={() => navigate(paths.private.club.roleDetail(DRAFT_ROLE_ID, club.slug))}
+    >
+      Create Role
+    </Button>
+  );
 
   if (isMobile) {
     return (
@@ -116,7 +78,7 @@ const ClubPermissionsPage = () => {
             Roles - {roleData.data.total_roles}
           </h1>
           {/* <pre>{JSON.stringify(roleData.data, null, 3)}</pre> */}
-          {renderCreateRoleDialog()}
+          {renderCreateRoleButton()}
         </div>
         <div className="rounded-md border divide-y divide-border">
           {roleData.data.roles?.map((role, index) => (
@@ -128,7 +90,7 @@ const ClubPermissionsPage = () => {
               <div
                 key={role.id}
                 onClick={() => {
-                  navigate(paths.private.club.roleDetail(role.id, club.slug))
+                  navigate(paths.private.club.roleDetail(role.id, club.slug));
                 }}
                 className={`w-full flex justify-between items-center p-4 ${index !== roleData.data.roles.length - 1 ? "border-border/50 border-b" : ""}`}
               >
@@ -157,7 +119,7 @@ const ClubPermissionsPage = () => {
     <div className="space-y-6">
       <div className="p-2 flex gap-2">
         <Input type="text" placeholder="Search roles..." />
-        {renderCreateRoleDialog()}
+        {renderCreateRoleButton()}
       </div>
       <Table>
         <TableHeader>
@@ -200,7 +162,7 @@ const ClubPermissionsPage = () => {
                   </TooltipContent>
                 </Tooltip>
               </TableCell>
-              {club.is_owner && (
+              {can("roles.manage") && (
                 <TableCell className="text-right">
                   <Tooltip>
                     <TooltipTrigger>

@@ -21,7 +21,6 @@ import {
     MoreVerticalIcon,
     Pause,
     Remove,
-    ViewOffSlashIcon,
 } from "@hugeicons/core-free-icons";
 import {
     Avatar,
@@ -50,12 +49,7 @@ import { Card, CardContent, CardFooter } from "design/components/ui/card";
 const Invites = () => {
     const isMobile = useIsMobile();
     const { club } = useClubOutlet();
-    const canAccess =
-        club?.me_permissions?.includes("manage_members") || club?.is_owner;
-    const { invites, createInvite, removeInvite } = useClubInvites(
-        club.id,
-        canAccess,
-    );
+    const { invites, createInvite, removeInvite } = useClubInvites(club.id);
     const [creating, setCreating] = useState(false);
     const [activeInvite, setActiveInvite] = useState<any>();
 
@@ -64,18 +58,6 @@ const Invites = () => {
             invites?.data?.results.findLast((invite: any) => !invite.is_expired),
         );
     }, [invites]);
-
-    if (!canAccess) {
-        return (
-            <div className="w-full h-full flex flex-col justify-center items-center">
-                <EmptyState
-                    title="Restricted Access"
-                    description="You don't have permission to view invites"
-                    icon={<HugeiconsIcon icon={ViewOffSlashIcon} />}
-                />
-            </div>
-        );
-    }
 
     const handleCopy = (link: string) => {
         navigator.clipboard.writeText(link);

@@ -18,7 +18,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "design/components/ui/avatar
 
 type AddMembersToRoleProps = {
     clubId: string;
-    onChange?: (memberIds: string[]) => void;
+    onChange?: (memberIds: string[], members: Member[]) => void;
 };
 
 const AddMembersToRole = ({ clubId, onChange }: AddMembersToRoleProps) => {
@@ -49,7 +49,7 @@ const AddMembersToRole = ({ clubId, onChange }: AddMembersToRoleProps) => {
 
     const handleChange = (next: Member[]) => {
         setSelected(next);
-        onChange?.(next.map((m) => m.id));
+        onChange?.(next.map((m) => m.id), next);
     };
 
     return (

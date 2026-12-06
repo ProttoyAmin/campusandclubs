@@ -1,8 +1,8 @@
+import { clubConfigRequestsMenu } from "@/config/menu";
 import { Outlet } from "react-router-dom";
 import { useApplications } from "@/features/club/hooks/applications.hooks";
 import { useClubOutlet } from "@/features/club/context/club-layout-context";
 import NavTabs from "@/components/nav-tabs";
-import { ClubRequestsMenu } from "@/config/menu/club/reqeusts-menu";
 
 const ClubRequestsLayout = () => {
   const { club } = useClubOutlet();
@@ -13,7 +13,7 @@ const ClubRequestsLayout = () => {
   return (
     <>
       <NavTabs
-        menu={ClubRequestsMenu(club.slug)}
+        menu={clubConfigRequestsMenu(club.slug)}
         className="flex flex-col space-y-2"
       />
       <Outlet context={{ applications }} />

@@ -24,7 +24,6 @@ import {
     EllipsisIcon,
     FileTextIcon,
     UserListIcon,
-    ViewOffSlashIcon,
     XIcon,
 } from "@hugeicons/core-free-icons";
 import EmptyState from "@/shared/components/empty-state";
@@ -90,9 +89,7 @@ const FilterDropDown = ({
 
 const ApplicationSubmissions = () => {
     const { club } = useClubOutlet();
-    const canAccess =
-        club?.me_permissions?.includes("manage_applications") || club?.is_owner;
-    const { data: applications, isLoading } = useApplications(club?.id, canAccess);
+    const { data: applications, isLoading } = useApplications(club?.id);
     const { bulkApplicationsApprove, bulkApplicationsReject } =
         useApplicationBulkActions(club.id);
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -113,18 +110,6 @@ const ApplicationSubmissions = () => {
     }, [applications, statusFilter]);
 
     if (isLoading) return <>Loading...</>;
-
-    if (!canAccess) {
-        return (
-            <div className="w-full h-full flex flex-col justify-center items-center">
-                <EmptyState
-                    title="Restricted Access"
-                    description="You don't have permission to view applications"
-                    icon={<HugeiconsIcon icon={ViewOffSlashIcon} />}
-                />
-            </div>
-        );
-    }
 
     if (applications && applications.length === 0) {
         return (

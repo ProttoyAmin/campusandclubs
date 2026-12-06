@@ -196,13 +196,13 @@ def update_member_role(request, pk, user_id):
             user=request.user, club=club
         ).prefetch_related('roles').first()
 
-        if not requester_membership or not requester_membership.role:
+        if not requester_membership :
             return response.Response(
                 {'detail': 'You do not have permission to update member roles.'},
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        if not requester_membership.role.has_permission('can_manage_members'):
+        if not requester_membership.has_permission('manage_members'):
             return response.Response(
                 {'detail': 'You do not have permission to update member roles.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -233,12 +233,12 @@ def update_member_role(request, pk, user_id):
 
     # Prevent last admin from being demoted
     # Check if user currently has admin permissions and new role doesn't
-    has_admin = target_membership.has_permission('can_manage_settings')
-    if has_admin and not new_role.has_permission('can_manage_settings'):
+    has_admin = target_membership.has_permission('manage_settings')
+    if has_admin and not new_role.has_permission('manage_settings'):
         # Count admins programmatically
         admin_count = sum(
             1 for m in models.Membership.objects.filter(club=club).prefetch_related('roles')
-            if m.has_permission('can_manage_settings') and m.user != club.owner
+            if m.has_permission('manage_settings') and m.user != club.owner
         )
 
         if admin_count == 1:
@@ -300,7 +300,7 @@ def remove_member(request, pk, user_id):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        if not requester_membership.has_permission('can_manage_members'):
+        if not requester_membership.has_permission('manage_members'):
             return response.Response(
                 {'detail': 'You do not have permission to remove members.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -321,10 +321,10 @@ def remove_member(request, pk, user_id):
         )
 
     # Check if target has higher permissions
-    if target_membership.has_permission('can_manage_settings'):
+    if target_membership.has_permission('manage_settings'):
         # Check if requester can manage admins (only owners or other admins)
         if not is_owner:
-            if not requester_membership.has_permission('can_manage_settings'):
+            if not requester_membership.has_permission('manage_settings'):
                 return response.Response(
                     {'detail': 'You cannot remove members with admin permissions.'},
                     status=status.HTTP_403_FORBIDDEN
@@ -333,7 +333,7 @@ def remove_member(request, pk, user_id):
         # Prevent removing last admin
         admin_count = sum(
             1 for m in models.Membership.objects.filter(club=club).prefetch_related('roles')
-            if m.has_permission('can_manage_settings') and m.user != club.owner
+            if m.has_permission('manage_settings') and m.user != club.owner
         )
         print('admin count',admin_count)
 
@@ -426,7 +426,7 @@ def create_role(request, pk):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        if not membership.has_permission('can_manage_roles'):
+        if not membership.has_permission('manage_roles'):
             return response.Response(
                 {'detail': 'You do not have permission to create roles.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -476,7 +476,7 @@ def manage_role(request, pk, role_id):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        if not membership.has_permission('can_manage_members'):
+        if not membership.has_permission('manage_members'):
             return response.Response(
                 {'detail': 'You do not have permission to manage roles.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -762,7 +762,7 @@ def invite_member(request, pk):
     if request.user.id == club.owner:
         can_invite = True
     elif membership:
-        can_invite = membership.has_permission('can_manage_members')
+        can_invite = membership.has_permission('manage_members')
 
     if not can_invite:
         return response.Response(
@@ -817,7 +817,7 @@ def list_club_invites(request, pk):
     if is_owner:
         can_view = True
     elif membership:
-        can_view = membership.has_permission('can_manage_members')
+        can_view = membership.has_permission('manage_members')
 
     if not can_view:
         return response.Response(

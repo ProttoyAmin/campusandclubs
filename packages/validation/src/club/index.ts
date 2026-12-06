@@ -8,6 +8,7 @@ export {
   type ClubPrivacySecurityRequestInput,
   type ClubPrivacySecurityRequestOutput,
   clubPrivacySecuritySchema,
+  ALLOWED_ACCESS_BY_PRIVACY,
 } from "./club-settings-schema";
 export {
   clubCreateSchema,

@@ -41,6 +41,13 @@ export const clubBranch: RouteNode[] = [
         ],
     },
     {
+        // Member details, looked up by membership id. Members only.
+        id: "club-member-detail",
+        path: routes.club.private.memberDetail,
+        page: () => import("@/features/club/pages/private/members/member-detail"),
+        meta: extendMeta(clubTitle("Member"), { robots: "noindex,nofollow" }),
+    },
+    {
         id: "club-config-layout",
         path: config.base,
         page: () => import("@/layouts/club/config-layout"),

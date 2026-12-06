@@ -7,11 +7,14 @@ from apps.clubs.models import (
     MembershipScope,
     MembershipApplication,
 )
-from apps.clubs.models.permission import PermissionCodename
+from apps.clubs.permission_registry import PermissionCodename as P
 from apps.accounts.models import User
 from .membership_policy import MembershipAwarePolicy
 from .strategies.scopes.registry import MembershipScopeRegistry
+import logging
 
+logger = logging.getLogger(__name__)
+    
 
 class ClubPolicy(MembershipAwarePolicy[User, Club]):
 
@@ -19,11 +22,15 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
     #     "PUBLIC" :
     # }
 
+    def get_club(self) -> Club:
+        return self.record
+
     def get_membership(self) -> Membership | None:
-        return Membership.objects.filter(user=self.actor, club=self.record).first()
+        """The actor's active membership (cached for this policy)."""
+        return self.membership
 
     def membership_exists(self) -> bool:
-        return Membership.objects.filter(user=self.actor, club=self.record, left_at__isnull=True).exists()
+        return self.is_member
 
     def _check_scope(self, actor: User, club: Club) -> tuple[bool, str]:
 
@@ -52,14 +59,8 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         return self.membership_exists()
 
     def _has_active_permissions(self, actor, club) -> bool:
-        membership = Membership.objects.filter(
-            club=club, user=actor, left_at__isnull=True
-        ).prefetch_related("roles").first()
-
-        if not membership:
-            return False
-
-        return bool(membership.user_permissions())
+        # Only roles the member was given count; @everyone doesn't block leaving.
+        return self.has_active_permissions()
 
     def can_view(self) -> Decision:
         club = self.record
@@ -89,24 +90,54 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
     def can_edit(self) -> Decision:
         return Decision(self.actor == self.record.owner, "Only club owners can edit the club")
 
-    def can_edit_roles(self) -> Decision:
-        if self.actor == self.record.owner:
-            return Decision(True, "")
+    # ---- Governance ----------------------------------------------------
 
-        if self._is_member():
-            if self.has_permission(PermissionCodename.MANAGE_ROLES):
-                return Decision(True, "")
-        return Decision(False, "You don't have permission to edit roles in this club.")
+    def can_edit_settings(self) -> Decision:
+        """Club info, privacy, access and media."""
+        return self.require(P.CLUB_SETTINGS, "You don't have permission to change this club's settings.")
+
+    def can_edit_roles(self) -> Decision:
+        """Create, edit and delete roles, and see role details."""
+        return self.require(P.ROLES_MANAGE, "You don't have permission to manage roles in this club.")
+
+    def can_assign_roles(self) -> Decision:
+        return self.require(P.ROLES_ASSIGN, "You don't have permission to assign roles in this club.")
+
+    # ---- People --------------------------------------------------------
 
     def can_manage_member(self) -> Decision:
-        if self.actor == self.record.owner:
+        return self.require(P.MEMBERS_MANAGE, "You don't have permission to manage members of this club.")
+
+    def can_kick_member(self) -> Decision:
+        return self.require(P.MEMBERS_KICK, "You don't have permission to remove members from this club.")
+
+    def can_create_invite(self) -> Decision:
+        """Create invite links only."""
+        return self.require(P.INVITES_CREATE, "You don't have permission to create invites.")
+
+    def can_manage_invites(self) -> Decision:
+        """See the invites page and all invites, pause, revoke or delete them."""
+        return self.require(P.INVITES_MANAGE, "You don't have permission to manage this club's invites.")
+
+    # ---- Content -------------------------------------------------------
+
+    def can_create_post(self) -> Decision:
+        return self.require(P.POSTS_CREATE, "You don't have permission to post in this club.")
+
+    def can_manage_posts(self) -> Decision:
+        return self.require(P.POSTS_MANAGE, "You don't have permission to manage posts in this club.")
+
+    def can_create_event(self) -> Decision:
+        return self.require(P.EVENTS_CREATE, "You don't have permission to create events in this club.")
+
+    def can_manage_events(self) -> Decision:
+        return self.require(P.EVENTS_MANAGE, "You don't have permission to manage events in this club.")
+
+    def can_view_member(self) -> Decision:
+        """Any active member (the owner included) can view other members' details."""
+        if self.is_owner or self.is_member:
             return Decision(True, "")
-
-        if self._is_member():
-            if self.has_permission(PermissionCodename.MANAGE_MEMBERS):
-                return Decision(True, "")
-
-        return Decision(False, "You don't have permission to manage this club.")
+        return Decision(False, "Only members of this club can view member details.")
 
     def can_delete(self) -> Decision:
         return Decision(self.actor == self.record.owner, "Only club owners can perform this action")
@@ -155,49 +186,15 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         return LeaveDecision(True, {})
 
     def can_review_application(self) -> Decision:
-        """Only members with manage_members permission may approve/reject."""
-        if self.actor == self.record.owner:
-            return Decision(allowed=True, reason="")
-
-        if not self.membership_exists():
-            return Decision(allowed=False, reason="You are not a member of this club.")
-
-        membership = self.get_membership()
-        print(membership)
-        if membership and membership.has_permission(PermissionCodename.MANAGE_APPLICATIONS):
-            print("has permission")
-            return Decision(allowed=True, reason="")
-        return Decision(allowed=False, reason="You don't have permission to review applications.")
+        """See, approve and reject membership applications."""
+        return self.require(P.APPLICATIONS_REVIEW, "You don't have permission to review applications.")
 
     def can_manage_forms(self) -> Decision:
-        """Owners and members with manage_members can create/edit the club's application form."""
-        return self.can_review_application()
-
-    def can_create_invite(self) -> Decision:
-        if self.actor == self.record.owner:
-            return Decision(True, "")
-
-        if not self._is_member():
-            return Decision(False, "You are not a member. Go away.")
-
-        membership = self.get_membership()
-
-        if membership and membership.has_permission(PermissionCodename.CREATE_INVITES):
-            return Decision(True, "")
-
-        return Decision(False, "You don't have permissions to create invites.")
+        """Create and edit the club's application forms."""
+        return self.require(P.FORMS_MANAGE, "You don't have permission to manage application forms.")
 
     def can_create_application(self) -> Decision:
-        if not self.membership_exists():
-            return Decision(allowed=False, reason="You are not a member of this club.")
-
-        if self.actor.id == self.record.owner.id:
-            return Decision(allowed=True, reason="")
-
-        membership = self.get_membership()
-        if membership and membership.has_permission(PermissionCodename.MANAGE_MEMBERS):
-            return Decision(allowed=True, reason="")
-        return Decision(allowed=False, reason="You don't have permission to create applications.")
+        return self.require(P.APPLICATIONS_REVIEW, "You don't have permission to create applications.")
 
     def can_withdraw(self, application: MembershipApplication, user: User) -> Decision:
         from apps.clubs.models.membership.form.enums import ApplicationStatus

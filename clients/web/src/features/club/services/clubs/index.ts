@@ -5,10 +5,10 @@ import type {
   PaginatedClubList,
   PatchedClubDetailRequest,
 } from "@campus/api";
-import { clubClient, type ApplicationCreateRequest, type ClubDetailExtended, type ClubRoleUpdatePayload, type Role } from "../../http/club.http";
+import { clubClient, type ApplicationCreateRequest, type ClubDetailExtended, type ClubRoleUpdatePayload, type ClubPrivacyUpdate, type Role } from "../../http/club.http";
 import { clubApplicationsService } from "./applications.service";
 import { membershipService } from "./membership.service";
-import type { ClubRoleCreateSchemaType, ClubSettingsRequest, JoinMode, Privacy, Scope } from "validation/club";
+import type { Scope } from "validation/club";
 
 class ClubService {
   private clubClient = clubClient;
@@ -46,7 +46,8 @@ class ClubService {
     data: PatchedClubDetailRequest,
   ): Promise<ClubDetail> {
 
-    const settingsPayload: ClubSettingsRequest = {
+    // The general settings endpoint still takes `join_mode`.
+    const settingsPayload = {
       privacy: data.privacy,
       join_mode: data.join_mode,
       scope: data.scope,
@@ -57,7 +58,7 @@ class ClubService {
     return res.data;
   }
 
-  async updatePrivacy(clubId: string, data: { privacy: Privacy, join_mode: JoinMode }) {
+  async updatePrivacy(clubId: string, data: ClubPrivacyUpdate) {
     const res = await this.clubClient.updateClubPrivacy(clubId, data);
     return res.data;
   }
@@ -141,9 +142,14 @@ class ClubService {
     return res.data.data;
   }
 
-  async create_role(clubId: string, data: ClubRoleCreateSchemaType) {
-    const res = await this.clubClient.createClubRole(clubId, data)
-    return res.data
+  async create_role(clubId: string, data: ClubRoleUpdatePayload) {
+    const res = await this.clubClient.createClubRole(clubId, data);
+    return res.data.role;
+  }
+
+  async assign_role(clubId: string, roleId: string, userIds: string[]) {
+    const res = await this.clubClient.assignRoleMembers(clubId, roleId, userIds);
+    return res.data.data;
   }
 
   async permissions() {

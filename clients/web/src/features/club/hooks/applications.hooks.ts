@@ -1,6 +1,5 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { club } from "../services/clubs";
-import { queryClient } from "@/config/query-client";
 
 
 export const useApplications = (clubId: string, enabled = true) => {
@@ -12,6 +11,7 @@ export const useApplications = (clubId: string, enabled = true) => {
 };
 
 export const useApplicationBulkActions = (clubId: string) => {
+  const queryClient = useQueryClient();
     const bulkApplicationsApprove = useMutation({
         mutationFn: (application_ids: string[]) => club.application.bulkApplicationsApprove(clubId, application_ids),
         onSuccess: () => {
@@ -30,6 +30,7 @@ export const useApplicationBulkActions = (clubId: string) => {
 }
 
 export const useApplication = (clubId: string) => {
+  const queryClient = useQueryClient();
     const application = (applicationId: string) => useQuery({
         queryKey: ["application", clubId, applicationId],
         queryFn: () => club.application.application(clubId, applicationId),

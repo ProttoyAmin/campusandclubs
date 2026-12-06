@@ -12,17 +12,17 @@ class RoleInline(admin.TabularInline):
 
 @admin.register(Role)
 class RoleAdmin(admin.ModelAdmin):
-    list_display = ("name", "club", "is_default")
-    list_filter = ("club", "is_default")
+    list_display = ("name", "club", "is_default", "is_everyone")
+    list_filter = ("club", "is_default", "is_everyone")
     search_fields = ("name", "club__name")
     raw_id_fields = ("club",)
 
     fieldsets = (
-        (None, {"fields": ("club", "name", "color", "is_default")}),
+        (None, {"fields": ("club", "name", "color", "is_default", "is_everyone")}),
         ("Permissions", {"fields": ("permissions",)}),
     )
 
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("is_everyone", "created_at", "updated_at")
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("club")

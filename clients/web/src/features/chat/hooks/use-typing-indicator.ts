@@ -1,17 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { socket } from "@/library/socket";
-import { useSocketEvent } from "@/shared/hooks/use-socket-event";
+import { socket, useSocketEvent, ClientEvent, ServerEvent, type ChatTypingEventData } from "@/realtime";
 
 const TYPING_DEBOUNCE_MS = 200;   // wait before sending "started typing"
 const TYPING_TIMEOUT_MS = 3000;   // auto-send "stopped typing" after inactivity
 const REMOTE_STALE_MS = 4000;     // safety: clear a remote typer if no refresh arrives
-
-type TypingEventData = {
-    chat_id: string;
-    user_id: string;
-    typer_name: string;
-    is_typing: boolean;
-};
 
 /**
  * Manages typing indicators for a given chat.
@@ -52,7 +44,7 @@ export function useTypingIndicator(chatId: string | undefined, currentUserId: st
             if (!chatId) return;
             if (isSendingTyping.current === isTyping) return; // no-op if already in that state
             isSendingTyping.current = isTyping;
-            socket.send("chat:typing", {
+            socket.send(ClientEvent.ChatTyping, {
                 chat_id: chatId,
                 is_typing: isTyping,
             });
@@ -95,8 +87,7 @@ export function useTypingIndicator(chatId: string | undefined, currentUserId: st
 
     // ── Inbound: receive typing events ──────────────────────────────
     const handleTypingEvent = useCallback(
-        (data: unknown) => {
-            const event = data as TypingEventData;
+        (event: ChatTypingEventData) => {
             // Ignore our own typing events
             if (event.user_id === currentUserId) return;
             // Ignore events for other chats
@@ -134,7 +125,8 @@ export function useTypingIndicator(chatId: string | undefined, currentUserId: st
         [chatId, currentUserId],
     );
 
-    useSocketEvent("chat:typing", handleTypingEvent);
+    // RECEIVED: other people's typing state (server never echoes our own)
+    useSocketEvent(ServerEvent.ChatTyping, handleTypingEvent);
 
     // ── Derived display helpers ─────────────────────────────────────
     const isAnyoneTyping = typers.size > 0;
@@ -147,9 +139,9 @@ export function useTypingIndicator(chatId: string | undefined, currentUserId: st
      */
     const typingLabel = (() => {
         if (typingNames.length === 0) return "";
-        if (typingNames.length === 1) return `${typingNames[0]} is typing…`;
-        if (typingNames.length === 2) return `${typingNames.join(" and ")} are typing…`;
-        return `${typingNames.length} people are typing…`;
+        if (typingNames.length === 1) return `${typingNames[0]} is typing`;
+        if (typingNames.length === 2) return `${typingNames.join(" and ")} are typing`;
+        return `${typingNames.length} people are typing`;
     })();
 
     return {

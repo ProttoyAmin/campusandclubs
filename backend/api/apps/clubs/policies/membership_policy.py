@@ -1,50 +1,77 @@
 from functools import cached_property
-from pyclbr import Class
 
-from apps.accounts.models import User
+from apps.clubs.dtos.decisions import Decision
 from apps.clubs.models import Club, Membership
+from apps.clubs.permission_registry import REGISTRY, PermissionCodename
 from core.policies.base import ActorT, Policy, RecordT
-from abc import ABC, abstractmethod
-
-
-# class MembershipStrategy(ABC):
-
-#     @abstractmethod
-#     def can_join(self, user: User, club: Club) -> bool:
-#         pass
-
-# class PublicMembership(MembershipStrategy):
-
-#     def can_join(self, user: User, club: Club) -> bool:
-#         ...
 
 
 class MembershipAwarePolicy(Policy[ActorT, RecordT]):
-    """Mixin for policies whose authorization depends on the actor's
-    club membership. Subclasses must implement `get_club()` to say
-    which Club the membership check applies to. 
+    """
+    Base for policies whose answers depend on the actor's club membership.
+
+    Every permission check goes through `require()` / `has_permission()`,
+    which read the actor's membership (roles + @everyone, with implied
+    permissions expanded). The club owner passes every check.
     """
 
-    strategies: dict[str, Class] = {}
-
     def get_club(self) -> Club | None:
-        assert self.get_club is not None, f"{type(self).__name__} has no get_club() method"
+        """The club the membership check applies to. Defaults to the record
+        itself when it is a Club, or `record.club` (posts, events, roles...).
+        Override when the club lives somewhere else."""
+        record = self.record
+        if isinstance(record, Club):
+            return record
+        club = getattr(record, "club", None)
+        if club is None:
+            raise NotImplementedError(
+                f"{type(self).__name__} must implement get_club() for {type(record).__name__}"
+            )
+        return club
+
+    @cached_property
+    def club(self) -> Club | None:
+        return self.get_club()
 
     @cached_property
     def membership(self) -> Membership | None:
+        """The actor's active membership in the club, or None."""
+        if not getattr(self.actor, "is_authenticated", False):
+            return None
         return (
             Membership.objects
-            .filter(user=self.actor, club=self.get_club())
-            .select_related("primary_role")
+            .filter(user=self.actor, club=self.club, left_at__isnull=True)
+            .select_related("primary_role", "club")
             .prefetch_related("roles")
             .first()
         )
 
-    def has_permission(self, permission_name: str) -> bool:
-        return bool(self.membership and self.membership.has_permission(permission_name))
+    @property
+    def is_owner(self) -> bool:
+        club = self.club
+        return bool(club and getattr(self.actor, "pk", None) == club.owner_id)
+
+    @property
+    def is_member(self) -> bool:
+        return self.membership is not None
+
+    def has_permission(self, permission: str) -> bool:
+        if self.is_owner:
+            return True
+        return bool(self.membership and self.membership.has_permission(permission))
+
+    def require(self, permission: PermissionCodename | str, reason: str | None = None) -> Decision:
+        """Allowed for the owner, or a member holding `permission` (directly or implied)."""
+        if self.is_owner:
+            return Decision(True, "")
+        if not self.is_member:
+            return Decision(False, "You are not a member of this club.")
+        if self.has_permission(permission):
+            return Decision(True, "")
+        definition = REGISTRY.get(str(permission))
+        label = definition.label if definition else str(permission)
+        return Decision(False, reason or f'You need the "{label}" permission to do this.')
 
     def has_active_permissions(self) -> bool:
-        if not self.membership:
-            return False
-
-        return bool(self.membership.user_permissions())
+        """Whether a role assigned to the actor (not @everyone) grants anything."""
+        return bool(self.membership and self.membership.has_assigned_permissions())

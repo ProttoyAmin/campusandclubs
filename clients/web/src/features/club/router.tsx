@@ -10,6 +10,7 @@ import Invites from "./pages/private/config-club/invite";
 const ClubConfigLayout = React.lazy(() => import("@/layouts/club/config-layout"));
 
 const Clubs = React.lazy(() => import("./pages/private/clubs"));
+const MemberDetail = React.lazy(() => import("./pages/private/members/member-detail"));
 const ClubPage = React.lazy(() => import("./pages/public/club-page"));
 const Settings = React.lazy(
   () => import("./pages/private/config-club/settings-page"),
@@ -87,6 +88,11 @@ export const clubRoutes = [
         element: <ClubMedia />,
       },
     ]
+  },
+  {
+    id: "club-member-detail",
+    path: routes.club.private.memberDetail,
+    element: <MemberDetail />,
   },
   {
     id: "club-config-layout",

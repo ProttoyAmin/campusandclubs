@@ -34,6 +34,7 @@ export const authBranch: RouteNode[] = [
         id: "auth-forgot-password",
         path: routes.auth.private.forgot_password,
         page: () => import("@/features/auth/pages/private/forgot-password"),
+        handle: { parent: routes.auth.public.sign_in },
         meta: { title: pageTitle("Forgot password"), ...noindex },
     },
     {

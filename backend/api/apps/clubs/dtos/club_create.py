@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import UploadedFile
 
 from apps.institutes.models import Institute
 from apps.clubs.models.club.department_templates import DepartmentTemplate
-from apps.clubs.models import JoinMode, Visibility, MembershipScope
+from apps.clubs.models import JoinMode, Visibility, MembershipScope, ClubAccess
 
 
 @dataclass(frozen=True)
@@ -28,6 +28,7 @@ class ClubCreateAttrs(TypedDict):
     departments: list[DepartmentTemplate]
     avatar: Optional[UploadedFile]
     banner: Optional[UploadedFile]
+
 
 @dataclass(frozen=True)
 class ClubCreateDTO:
@@ -72,7 +73,8 @@ class ClubUpdateSettingsDTO:
             status=data["status"],
         )
 
+
 @dataclass(frozen=True)
 class ClubPrivacyJoinModeDTO:
     privacy: Visibility
-    join_mode: JoinMode
+    access: ClubAccess

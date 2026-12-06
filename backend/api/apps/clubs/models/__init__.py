@@ -15,6 +15,7 @@ from .enums import (
     AffiliateStatus,
     MembershipScope,
     JoinMode,
+    ClubAccess,
 )
 
 __all__ = [
@@ -37,5 +38,6 @@ __all__ = [
     'ClubStatus',
     'AffiliateStatus',
     'MembershipScope',
+    'ClubAccess',
     'JoinMode'
 ]

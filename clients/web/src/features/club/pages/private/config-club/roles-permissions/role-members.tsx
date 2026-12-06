@@ -12,17 +12,52 @@ import { Input } from "design/components/ui/input";
 import EmptyState from "@/shared/components/empty-state";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import AddMembersToRole from "../../../../components/club/add-members-to-role";
+import type { Member } from "@/features/club/http/membership.http";
 
+
+type MemberRow = {
+    key: string;
+    username: string;
+    avatar: string | null | undefined;
+    /** Draft only: membership id to drop from the selection. */
+    draftId?: string;
+};
 
 const RoleMembers = () => {
-    const { role, club } = useRoleLayoutOutlet();
+    const { role, club, editedRole, isDraft, draftMembers, setDraftMembers } = useRoleLayoutOutlet();
     const [search, setSearch] = useState("");
     const [open, setOpen] = useState(false);
+    // Selection inside the dialog; only applied to the draft on "Save".
+    const [pending, setPending] = useState<Member[]>([]);
 
-    const filteredMemberships =
-        role?.memberships.filter((m) =>
-            m.member.username.toLowerCase().includes(search.toLowerCase())
-        ) ?? [];
+    // Saved roles list their memberships; a draft lists the members picked so far.
+    const rows: MemberRow[] = isDraft
+        ? draftMembers.map((m) => ({ key: m.id, username: m.username, avatar: m.avatar, draftId: m.id }))
+        : (role?.memberships ?? []).map((m) => ({
+            key: String(m.id),
+            username: m.member.username,
+            avatar: m.member.avatar,
+        }));
+    const color = (isDraft ? editedRole?.color : role?.color) ?? "transparent";
+
+    const filteredMemberships = rows.filter((row) =>
+        row.username.toLowerCase().includes(search.toLowerCase())
+    );
+
+    const applyPending = () => {
+        if (isDraft && pending.length > 0) {
+            setDraftMembers((current) => {
+                const byId = new Map(current.map((m) => [m.id, m]));
+                pending.forEach((m) => byId.set(m.id, m));
+                return [...byId.values()];
+            });
+        }
+        setPending([]);
+        setOpen(false);
+    };
+
+    const removeDraftMember = (id: string) =>
+        setDraftMembers((current) => current.filter((m) => m.id !== id));
 
     return (
         <div className="space-y-4">
@@ -37,29 +72,31 @@ const RoleMembers = () => {
                     open={open}
                     onOpenChange={setOpen}
                     trigger={<Button>Add members</Button>} showCloseButton={false}>
-                    <AddMembersToRole clubId={club.id} />
+                    <AddMembersToRole clubId={club.id} onChange={setPending} />
                     <div className="w-full flex items-center justify-between gap-2.5">
-                        <Button variant="ghost" className={'w-1/2'} onClick={() => setOpen(false)}>Cancel</Button>
-                        <Button variant="outline" className={'w-1/2'} onClick={() => setOpen(false)}>Save</Button>
+                        <Button type="button" variant="ghost" className={'w-1/2'} onClick={() => { setPending([]); setOpen(false); }}>Cancel</Button>
+                        <Button type="button" variant="outline" className={'w-1/2'} onClick={applyPending}>Save</Button>
                     </div>
                 </ResponsiveDialog>
             </div>
 
             {/* Single conditional branch below the search box */}
-            {!role || filteredMemberships.length === 0 ? (
+            {filteredMemberships.length === 0 ? (
                 <EmptyState
                     title=""
                     description={
                         search
                             ? "No members match your search."
-                            : "This role has no members."
+                            : isDraft
+                                ? "No members added yet."
+                                : "This role has no members."
                     }
                 />
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 max-h-96 overflow-y-auto rounded-xl divide-y md:divide-y-0">
                     {filteredMemberships.map((membership, index) => (
                         <div
-                            key={membership.id}
+                            key={membership.key}
                             className={`w-full flex justify-between items-center p-4 border-border/50 ${index % 2 === 0 ? "md:border-r" : ""
                                 } ${index < filteredMemberships.length - 2
                                     ? "md:border-b"
@@ -69,7 +106,7 @@ const RoleMembers = () => {
                             <div className="flex items-center gap-2.5">
                                 <div
                                     className="size-3.5 rounded-full shrink-0"
-                                    style={{ backgroundColor: role.color }}
+                                    style={{ backgroundColor: color }}
                                 />
                                 <div className="flex items-center gap-2.5">
                                     <React.Suspense
@@ -80,22 +117,27 @@ const RoleMembers = () => {
                                         <Avatar className="size-8">
                                             <AvatarImage
                                                 src={
-                                                    membership.member.avatar ??
+                                                    membership.avatar ??
                                                     undefined
                                                 }
                                             />
                                             <AvatarFallback>
-                                                {membership.member.username[0].toUpperCase()}
+                                                {membership.username[0].toUpperCase()}
                                             </AvatarFallback>
                                         </Avatar>
                                     </React.Suspense>
 
                                     <p className="font-semibold text-sm">
-                                        {membership.member.username}
+                                        {membership.username}
                                     </p>
                                 </div>
                             </div>
-                            <Button type="button" variant="ghost" size="icon">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => membership.draftId && removeDraftMember(membership.draftId)}
+                            >
                                 <HugeiconsIcon
                                     icon={Cancel01Icon}
                                     className="size-5"

@@ -64,7 +64,8 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         self.membership_application_repository = MembershipApplicationRepository()
         self.form_repository = FormRepository()
         self.form_submission_repository = FormSubmissionRepository()
-        self.application_service = ApplicationService(self.actor, self.membership_application_repository)
+        self.application_service = ApplicationService(
+            self.actor, self.membership_application_repository)
         self._email_repo = EmailRepository()
         self.email_service = EmailService(self.actor, self._email_repo)
 
@@ -83,7 +84,8 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             "privacy": str(filters.privacy) if filters.privacy else "",
             "origin": str(filters.origin) if filters.origin else "",
         }
-        filter_hash = md5(json.dumps(filter_data, sort_keys=True).encode()).hexdigest()[:10]
+        filter_hash = md5(json.dumps(
+            filter_data, sort_keys=True).encode()).hexdigest()[:10]
         return f"clubs:list:v:{version}:{viewer_part}:{filter_hash}"
 
     def exclude_secret_clubs(self) -> QuerySet[Club]:
@@ -116,7 +118,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
 
         if filters.origin:
             clubs = clubs.filter(origin=filters.origin)
-        
+
         clubs = self.repository.with_list_annotations(clubs, viewer)
 
         cache.set(cache_key, list(clubs), timeout=60 * 5)
@@ -153,11 +155,11 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
     def update_privacy_join_mode(self, club: Club, dto: ClubPrivacyJoinModeDTO) -> Club:
 
         allowed = _ALLOWED_JOIN_MODES.get(dto.privacy, ())
-        if dto.join_mode not in allowed:
+        if dto.access not in allowed:
             raise ValidationError(
                 {
                     "detail": (
-                        f"'{dto.join_mode}' is not valid for a "
+                        f"'{dto.access}' is not valid for a "
                         f"'{dto.privacy}' club. Allowed: {', '.join(allowed)}."
                     )
                 }
@@ -213,14 +215,14 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             ClubPreference.objects.create(
                 club=club
             )
-            
+
             permissions = ClubPermission.objects.all()
 
+            self.role_repository.get_or_create_everyone_role(club)
             role = self.role_repository.get_or_create_default_owner_role(
                 club, permissions=permissions)
             membership = self.membership_repository.create(
                 user=owner, club=club)
-            membership.permissions.set(permissions)
             self.membership_repository.add_role(
                 membership, role)
 
@@ -289,7 +291,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         If there is no form, a freeform ``message`` is allowed.
         """
         from apps.taxonomy.models import FormQuestion
-        
+
         if self.membership_application_repository.application_exists(club, user):
             raise ValidationError(
                 {"detail": "You already have a pending application for this club."}
@@ -346,14 +348,14 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         if not decision.allowed:
             raise ValidationError({"detail": decision.reason})
 
-        existing: Form | None = self.form_repository.filter(content_type=ContentType.objects.get_for_model(club), is_active=True).first()
+        existing: Form | None = self.form_repository.filter(
+            content_type=ContentType.objects.get_for_model(club), is_active=True).first()
 
         if existing:
             # raise ValidationError({"detail": 'ALREADY EXISTS'})
             existing.is_active = False
             existing.save()
 
-        
         return self.form_repository.create_form_for(
             target=club,
             title=title,
@@ -455,9 +457,10 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             target_users=[application.applicant],
             subject=f'Application approved for {application.club.name}',
         )
-        
+
         if not email:
-            logger.error(f"Unable to send email for application {application.id}")
+            logger.error(
+                f"Unable to send email for application {application.id}")
 
         return application
 

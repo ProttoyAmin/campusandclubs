@@ -1,14 +1,13 @@
+import { type MenuItemType, dynamicMenu, mainMenu, settingsShortcutMenu } from "@/config/menu";
+import { ClubMenuAvatar } from "@/features/club/components/club/club-menu-avatar";
 import { paths } from "@/settings/routes";
 import React from "react";
 import { Link } from "react-router-dom";
 import NavTabs from "./nav-tabs";
-import { userMenu, type MenuItemType } from "@/config/menu/main-menu";
 import { Plus } from "lucide-react";
 import { Button } from "design/components/ui/button";
 import SidebarDropDown from "@/components/sidebar-dropdown";
-import { SettingsDropdownMenu } from "@/config/menu/settings-menu";
 import { useAffiliations, useMe } from "@/features/user/hooks/user.hooks";
-import { clubMenu } from "@/config/menu/dynamic-menu";
 import type { ClubCreateRequestWritable, ClubDetail } from "@campus/api";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import ClubCreateForm from "@/features/club/forms/create-club-form";
@@ -69,7 +68,7 @@ const SideBar: React.FC<SideBarProps> = (props) => {
         </Link>
         <div className="flex flex-col gap-2">
           <NavTabs
-            menu={userMenu(currentUser?.username || "")}
+            menu={mainMenu(currentUser?.username || "")}
             className="flex flex-row md:flex-col space-y-2 w-full self-start"
           />
           <ResponsiveDialog
@@ -102,14 +101,19 @@ const SideBar: React.FC<SideBarProps> = (props) => {
             clubs.map((club: any) => (
               <NavTabs
                 key={club?.id}
-                menu={clubMenu(club?.id, club.avatar, club.slug, club.name)}
+                menu={dynamicMenu({
+                  id: club?.id,
+                  label: club.name,
+                  path: paths.public.club.slug(club.slug),
+                  icon: <ClubMenuAvatar name={club.name} src={club.avatar} />,
+                })}
                 className="flex flex-row md:flex-col space-y-2 w-full self-start"
               />
             ))}
         </div>
         <div className="">
           <SidebarDropDown
-            menu={SettingsDropdownMenu}
+            menu={settingsShortcutMenu}
             trigger={
               <Button variant="ghost">
                 <HugeiconsIcon icon={MenuTwoLineIcon} className="size-6" />

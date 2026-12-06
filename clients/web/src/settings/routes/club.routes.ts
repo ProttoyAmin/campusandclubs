@@ -3,6 +3,7 @@ export const clubRoutes = {
     list: "/clubs/",
     posts: "/clubs/:slug/posts/",
     media: "/clubs/:slug/media/",
+    memberDetail: "/clubs/:slug/members/:username/",
     create: "/clubs/create/",
     config: {
       base: "/clubs/:slug/config/",

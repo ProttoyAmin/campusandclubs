@@ -14,7 +14,7 @@ import type {
 } from "@campus/api";
 import type { AxiosResponse } from "axios";
 import { config } from "@/settings/app/config";
-import type { JoinMode, Privacy, Scope } from "validation/club";
+import type { Scope } from "validation/club";
 
 export type PaginaatedClubPostsResponse = {
   count: number;
@@ -34,10 +34,18 @@ export type ApplicationCreateRequest = {
   answers: AnswerCreateRequest[];
 }
 
+export type ClubAccess = "instant" | "application" | "invite_only";
+export type ClubPrivacy = "public" | "private" | "secret";
+
 export interface ClubDetailExtended extends Omit<ClubDetail, 'origin'> {
   origin: Institute;
   me_permissions: string[];
+  /** How people join. Replaces `join_mode` (kept in sync by the backend for now). */
+  access: ClubAccess;
 }
+
+/** PATCH /clubs/:id/settings/privacy-join-mode/ (request and response). */
+export type ClubPrivacyUpdate = { privacy: ClubPrivacy; access: ClubAccess };
 
 
 export type InviteResponse = {
@@ -76,16 +84,16 @@ export type ClubPermissionsResponse = {
 }
 
 export type Role = {
-    id: string
-    name: string
-    permissions: Array<ClubPermissionsResponse>
-    is_default: boolean
-    color: string
-    user_count: number
-    memberships: {
-      id: number
-      member: UserMinimal
-    }[]
+  id: string
+  name: string
+  permissions: Array<ClubPermissionsResponse>
+  is_default: boolean
+  color: string
+  user_count: number
+  memberships: {
+    id: number
+    member: UserMinimal
+  }[]
 }
 
 export type ClubRolesResponse = {
@@ -100,6 +108,23 @@ export type ClubRoleRetreiveResponse = {
   message: string
   data: Role
 }
+
+/** POST /clubs/:id/roles/ -> 201. The role comes back without memberships. */
+export type ClubRoleCreateResponse = {
+  club_id: string;
+  club_name: string;
+  role: Omit<Role, "memberships" | "permissions"> & {
+    permissions: number[];
+    is_everyone: boolean;
+    rank: { top: number; total: number };
+  };
+};
+
+export type ClubRoleAssignResponse = {
+  success: boolean;
+  message: string;
+  data: { assigned: string[]; already_had: string[] };
+};
 
 export type ClubRoleUpdatePayload = {
   name: string;
@@ -164,8 +189,8 @@ export class ClubClient extends BaseClient<
     return response;
   }
 
-  async updateClubPrivacy(clubId: string, data: { privacy: Privacy, join_mode: JoinMode }) {
-    const response = await this.client.patch<ClubsUpdate2Response>(
+  async updateClubPrivacy(clubId: string, data: ClubPrivacyUpdate) {
+    const response = await this.client.patch<ClubPrivacyUpdate>(
       `${this.endpoint}${clubId}/settings/privacy-join-mode/`,
       data,
     );
@@ -287,11 +312,26 @@ export class ClubClient extends BaseClient<
     );
   }
 
-  async createClubRole(clubId: string, data: unknown) {
-    const response = await this.client.post(
-      `${this.endpoint}${clubId}/roles/`, data
+  async createClubRole(
+    clubId: string,
+    data: ClubRoleUpdatePayload,
+  ): Promise<AxiosResponse<ClubRoleCreateResponse>> {
+    return this.client.post<ClubRoleCreateResponse>(
+      `${this.endpoint}${clubId}/roles/`,
+      data,
     );
-    return response
+  }
+
+  /** `userIds` are user ids (Member.user_id), not membership ids. */
+  async assignRoleMembers(
+    clubId: string,
+    roleId: string,
+    userIds: string[],
+  ): Promise<AxiosResponse<ClubRoleAssignResponse>> {
+    return this.client.post<ClubRoleAssignResponse>(
+      `${this.endpoint}${clubId}/roles/${roleId}/assign/`,
+      { member_ids: userIds },
+    );
   }
 }
 

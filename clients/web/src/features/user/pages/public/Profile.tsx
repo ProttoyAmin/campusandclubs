@@ -1,3 +1,4 @@
+import { userProfileMenu } from "@/config/menu";
 import type { UserProfile } from "@campus/api";
 import type { PrivateUserResponse } from "../../api/user.client";
 import { PrivateProfileHeader } from "../../components/profile/private-profie";
@@ -5,7 +6,6 @@ import { PublicProfileHeader, PublicProfileSkeleton } from "../../components/pro
 import { useUserOutlet } from "../../context/user-layout-context";
 import { Outlet } from "react-router-dom";
 import NavTabs from "@/components/nav-tabs";
-import { profileMenu } from "@/config/menu/user/profile-menu";
 import type { AppSession } from "@/features/auth/services/authentication";
 import BottomBar from "@/components/bottom-bar";
 
@@ -48,7 +48,7 @@ const Profile: React.FC = () => {
     <PublicProfileHeader data={user as UserProfile} currentUser={currentUser} isLoading={isLoading} />
     <div className="p-2">
       <NavTabs
-        menu={profileMenu(user?.username as string)}
+        menu={userProfileMenu(user?.username as string)}
         className="flex w-full"
         itemsClassName="flex-1 justify-around"
         variant="tab"

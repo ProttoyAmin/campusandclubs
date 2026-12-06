@@ -43,6 +43,7 @@ export const authRoutes = [
   {
     path: routes.auth.private.forgot_password,
     element: <ForgotPassword />,
+    handle: { parent: routes.auth.public.sign_in },
   },
   {
     path: routes.auth.private.reset_password,

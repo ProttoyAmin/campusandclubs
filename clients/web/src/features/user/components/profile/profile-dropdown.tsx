@@ -1,4 +1,4 @@
-import type { MenuItemType } from "@/config/menu/main-menu";
+import { type MenuItemType } from "@/config/menu";
 import ResponsiveDropDownMenu from "@/shared/components/responsive-dropdown-menu";
 import { unLink } from "@/utils/link";
 import type { UserProfile } from "@campus/api";

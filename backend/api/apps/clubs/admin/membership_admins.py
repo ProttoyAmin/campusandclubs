@@ -89,10 +89,6 @@ class MembershipAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Permissions",
-            {"fields": ("permissions",)},
-        ),
-        (
             "Timestamps",
             {"fields": ("joined_at",), "classes": ("collapse",)},
         ),

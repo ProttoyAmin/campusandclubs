@@ -157,7 +157,7 @@ class ClubRetrieveUpdateDestroyAPIView(
         if not policy:
             ...
 
-        decision = policy.can_edit()
+        decision = policy.can_edit_settings()
 
         if not decision.allowed:
             return Response({"detail": decision.reason}, status=status.HTTP_403_FORBIDDEN)
@@ -188,14 +188,17 @@ class ClubRetrieveUpdateDestroyAPIView(
 class ClubSettingsViewset(
     ServiceMixin[ClubService],
     PolicyMixin[ClubPolicy, Club],
-    GenericViewSet
+    GenericViewSet[Club]
 ):
     service_class = ClubService
     policy_class = ClubPolicy
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self) -> QuerySet[Club]:
-        return self.get_service(self.request).list_clubs(viewer=current_user(self.request))
+        # Not list_clubs(): that one may return a cached *list*, and DRF's
+        # get_object_or_404 turns the resulting ValueError into a 404. Who may
+        # edit is decided by the policy below, not by list visibility.
+        return self.get_service(self.request).repository.get_queryset()
 
     def _authorize_edit(self) -> Club | Response:
         club = self.get_object()
@@ -234,15 +237,18 @@ class ClubSettingsViewset(
 
         dto = ClubPrivacyJoinModeDTO(
             privacy=serializer.validated_data['privacy'],
-            join_mode=serializer.validated_data['join_mode']
+            access=serializer.validated_data['access']
         )
 
-        self.get_service(request).update_privacy_join_mode(
+        club = self.get_service(request).update_privacy_join_mode(
             club,
             dto=dto
         )
 
-        return Response(status=status.HTTP_200_OK)
+        return Response(
+            {"privacy": club.privacy, "access": club.access},
+            status=status.HTTP_200_OK,
+        )
 
     @action(
         detail=False,

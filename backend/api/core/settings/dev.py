@@ -95,26 +95,26 @@ CACHES = {
         }
     }
 }
-
+    
 
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels.layers.InMemoryChannelLayer",
-        "CONFIG": {
-            "hosts": [
-                {
-                    "host": getenv("REDIS_HOST", "127.0.0.1"),
-                    "port": int(getenv("REDIS_PORT", 6379)),
-                    "socket_keepalive": True,
-                    "socket_connect_timeout": 5,
-                    "socket_timeout": 30,
-                    "retry_on_timeout": True,
-                    "maint_notifications_config" : DISABLED_MAINT_NOTIFICATIONS
-                }
-            ],
-            "capacity": 1500,
-            "expiry": 10,
-        },
+        # "CONFIG": {
+        #     "hosts": [
+        #         {
+        #             "host": getenv("REDIS_HOST", "127.0.0.1"),
+        #             "port": int(getenv("REDIS_PORT", 6379)),
+        #             "socket_keepalive": True,
+        #             "socket_connect_timeout": 5,
+        #             "socket_timeout": 30,
+        #             "retry_on_timeout": True,
+        #             "maint_notifications_config" : DISABLED_MAINT_NOTIFICATIONS
+        #         }
+        #     ],
+        #     "capacity": 1500,
+        #     "expiry": 10,
+        # },
     },
 }
 

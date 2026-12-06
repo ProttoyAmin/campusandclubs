@@ -2,7 +2,18 @@ import { useOutletContext } from "react-router-dom";
 import type { Dispatch, SetStateAction } from "react";
 import type { Club } from "@campus/api";
 import type { AppError } from "@/settings/app/error";
-import type { ClubDetailExtended, ClubRolesResponse, Role } from "../http/club.http";
+import type { ClubDetailExtended, Role } from "../http/club.http";
+import type { Member } from "../http/membership.http";
+
+/**
+ * Route id of a role that is being created. /config/roles/details/new/...
+ * reuses the role layout and its Display / Permissions / Members tabs.
+ */
+export const DRAFT_ROLE_ID = "new";
+export const isDraftRoleId = (roleId: string | undefined) => roleId === DRAFT_ROLE_ID;
+
+/** What the roles sidebar shows for the role being created. */
+export type DraftRolePreview = { name: string; color: string };
 
 type ClubOutletContext = {
   club: ClubDetailExtended | undefined;
@@ -18,8 +29,10 @@ type ClubsOutletContext = {
 };
 
 type ClubRolesOutletContext = {
-  club: ClubDetailExtended | undefined;
-  roles: ClubRolesResponse | undefined;
+  club: ClubDetailExtended;
+  roles: Role[];
+  /** The role layout reports the draft's name/colour here for the sidebar. */
+  setDraftPreview: Dispatch<SetStateAction<DraftRolePreview | null>>;
 };
 
 export type RolePermissionsPayload = {
@@ -35,6 +48,11 @@ type RoleLayoutOutletContext = {
   setPermissions: Dispatch<SetStateAction<RolePermissionsPayload>>;
   isDirty: boolean;
   isLoading: boolean;
+  /** True while creating a new role (route id `DRAFT_ROLE_ID`). */
+  isDraft: boolean;
+  /** Members to assign to the new role on save (draft only). */
+  draftMembers: Member[];
+  setDraftMembers: Dispatch<SetStateAction<Member[]>>;
 }
 
 export function useClubOutlet() {

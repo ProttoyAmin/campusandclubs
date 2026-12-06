@@ -1,4 +1,4 @@
-import { ClubRoleMenu } from "@/config/menu/club/role-menu";
+import { clubConfigRoleMenu } from "@/config/menu";
 import { useRoleLayoutOutlet } from "@/features/club/context/club-layout-context";
 import Permissions from "@/features/club/pages/private/config-club/roles-permissions/permissions";
 import RoleMembers from "@/features/club/pages/private/config-club/roles-permissions/role-members";
@@ -11,14 +11,16 @@ import {
   TabsTrigger,
 } from "design/components/ui/tabs";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useClubAccess } from "@/features/club/access";
 
 const RoleDetail = () => {
   const { club, editedRole, setEditedRole, isLoading } = useRoleLayoutOutlet();
+  const { can } = useClubAccess();
   const { roleId: routeRoleId } = useParams();
   const roleId = routeRoleId ?? "";
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const menu = ClubRoleMenu(club.slug, roleId);
+  const menu = clubConfigRoleMenu(club.slug, roleId);
   const activeTab = menu.find((item) => item.isActive(pathname)) ?? menu[0];
 
   const handleTabChange = (tabId: string) => {
@@ -62,7 +64,8 @@ const RoleDetail = () => {
                   minLength={2}
                   maxLength={50}
                   required
-                  disabled={!editedRole}
+                  disabled={!editedRole ||
+                    !can("roles.manage")}
                 />
               </Field>
               <Field>
@@ -78,7 +81,7 @@ const RoleDetail = () => {
                     }
                     placeholder="#4455AA"
                     maxLength={9}
-                    disabled={!editedRole}
+                    disabled={!editedRole || !can("roles.manage")}
                   />
                   <span
                     aria-label="Role color preview"

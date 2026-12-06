@@ -7,8 +7,6 @@ import ChatRequests from '@/features/chat/pages/chat-requests';
 import type { UserMinimal } from '@campus/api';
 import { Spinner } from 'design/components/ui/spinner';
 import BottomBar from '@/components/bottom-bar';
-// import { useSocketEvent } from '@/shared/hooks/use-socket-event';
-// import { queryClient } from '@/config/query-client';
 
 const ChatsLayout = () => {
     // All hooks declared unconditionally at the very top
@@ -27,12 +25,6 @@ const ChatsLayout = () => {
 
     const chatsData = chats.data?.data ?? [];
     const isLoading = chats.isLoading;
-
-    // useSocketEvent("chat:message", () => {
-    //     queryClient.invalidateQueries({
-    //         queryKey: ["chats"],
-    //     });
-    // });
 
     if (initialUser && !isNewChat && !isConversationActive) {
         if (isLoading) {

@@ -35,7 +35,8 @@ from apps.clubs.viewss.membership.common import (
     list_members, 
     member_detail, 
     search_members,
-    get_club_permissions
+    get_club_permissions,
+    MemberDetailAPIView,
 )
 from apps.clubs.viewss.role_views import (
     AssignRoleAPIView
@@ -143,6 +144,9 @@ urlpatterns: list[URLPattern | URLResolver]  = [
          name='search_members'),  # NEW
     path('<uuid:pk>/members/<uuid:user_id>/', member_detail,
          name='member_detail'),  # NEW
+    # after search/ and <uuid:user_id>/ so those win; any other segment is a username
+    path('<uuid:pk>/members/<str:username>/', MemberDetailAPIView.as_view(),
+         name='membership_detail'),
     # path('<int:pk>/members/<int:user_id>/role/',
     #      views_members_views.update_member_role, name='update_member_role'),
     # path('<int:pk>/members/<int:user_id>/remove/',

@@ -2,6 +2,7 @@
 from rest_framework import permissions
 from rest_framework.request import Request
 from .models import Membership
+from .models.permission import PermissionCodename
 
 from core.policies.utils import current_user
 
@@ -56,8 +57,8 @@ class IsClubAdminOrModerator(permissions.BasePermission):
 
         # Check if user has can_manage_members permission through any role
         membership = Membership.objects.filter(
-            user=request.user, club=club).prefetch_related('roles').first()
-        return membership and membership.has_permission('can_manage_members') if membership else False
+            user=request.user, club=club).select_related('club').first()
+        return membership and membership.has_permission(PermissionCodename.MANAGE_MEMBERS) if membership else False
 
 
 class IsClubAdmin(permissions.BasePermission):
@@ -74,8 +75,8 @@ class IsClubAdmin(permissions.BasePermission):
 
         # Check if user has can_manage_settings permission through any role
         membership = Membership.objects.filter(
-            user=request.user, club=club).prefetch_related('roles').first()
-        return membership and membership.has_permission('can_manage_settings') if membership else False
+            user=request.user, club=club).select_related('club').first()
+        return membership and membership.has_permission(PermissionCodename.MANAGE_SETTINGS) if membership else False
 
 
 class IsAuthorOrClubMod(permissions.BasePermission):
@@ -104,36 +105,27 @@ class IsAuthorOrClubMod(permissions.BasePermission):
 
         # Check if user has can_manage_posts permission through any role
         membership = Membership.objects.filter(
-            user=request.user, club=club).prefetch_related('roles').first()
-        return membership and membership.has_permission('can_manage_posts') if membership else False
+            user=request.user, club=club).select_related('club').first()
+        return membership and membership.has_permission(PermissionCodename.MANAGE_POSTS) if membership else False
 
 
 
 class HasRolePermission(permissions.BasePermission):
     """
-    Checks if a user has a specific permission in a club
-    Works with standard role permissions + custom_permissions
+    Checks if a user has a specific permission in a club.
+    Subclass and set `permission_name` to a PermissionCodename.
     """
-    from apps.clubs.models import Club
-    permission_name = None  # e.g., 'can_manage_events'
-    
-    def has_object_permission(self, request: Request, view, obj: Club) -> bool:
-        if not request.user.is_authenticated:
+    permission_name: str | None = None  # e.g. PermissionCodename.MANAGE_EVENTS
+
+    def has_object_permission(self, request: Request, view, obj) -> bool:
+        if not request.user.is_authenticated or not self.permission_name:
             return False
-        
+
         club = get_club_from_obj(obj)
-        
-        # Owner always has all permissions
-        if request.user == club.owner:
-            return True
-        
-        try:
-            membership = Membership.objects.get(user=request.user, club=club)
-        except Membership.DoesNotExist:
-            return False
-        
-        role_perms = membership.get_permissions_dict()  # returns dict of all role perms
-        custom_perms = membership.custom_permissions or {}
-        all_perms = {**role_perms, **custom_perms}  # custom_permissions overwrite role perms if conflict
-        
-        return all_perms.get(self.permission_name, False)
+
+        membership = Membership.objects.filter(
+            user=request.user, club=club).select_related('club').first()
+        if membership is None:
+            return request.user == club.owner
+
+        return membership.has_permission(self.permission_name)

@@ -58,7 +58,7 @@ const Header = () => {
                 >
                     <div className="flex flex-col justify-between h-full">
                         <div>
-                            {/* <Menu items={SettingsDropdownMenu()} /> */}
+                            {/* <Menu items={settingsShortcutMenu()} /> */}
 
                             <Button
                                 variant="ghost"

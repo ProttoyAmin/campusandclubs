@@ -1,11 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { club } from "../services/clubs";
+import type { AppError } from "@/settings/app/error";
+import type { MemberDetail } from "../types/member-detail";
 
 
 export const useMembers = (clubId: string) => {
     return useQuery({
         queryKey: ["members", clubId],
         queryFn: () => club.members.list(clubId),
+    });
+};
+
+
+export const useMemberDetail = (clubId?: string, username?: string) => {
+    return useQuery<MemberDetail, AppError>({
+        queryKey: ["club", clubId, "members", username],
+        queryFn: () => club.members.detail(clubId!, username!),
+        enabled: Boolean(clubId && username),
+        retry: (count, error) => error.status !== 404 && error.status !== 403 && count < 2,
     });
 };
 

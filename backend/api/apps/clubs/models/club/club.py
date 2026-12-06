@@ -8,6 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.clubs.models.enums import (
+    ClubAccess,
     Visibility,
     ClubStatus,
     MembershipScope,
@@ -27,12 +28,12 @@ if TYPE_CHECKING:
 
 # Visibility -> allowed JoinMode values, and the default for each.
 _ALLOWED_JOIN_MODES: dict[str, tuple[str, ...]] = {
-    Visibility.PUBLIC: (JoinMode.INSTANT, JoinMode.APPLICATION),
-    Visibility.PRIVATE: (JoinMode.APPLICATION, JoinMode.INVITE_ONLY),
-    Visibility.SECRET: (JoinMode.INVITE_ONLY,),
+    Visibility.PUBLIC: (ClubAccess.INSTANT, ClubAccess.APPLICATION),
+    Visibility.PRIVATE: (ClubAccess.APPLICATION, ClubAccess.INVITE_ONLY),
+    Visibility.SECRET: (ClubAccess.INVITE_ONLY,),
 }
 
-_ALLOWED_SCOPE: dict[str, MembershipScope] = {
+_ALLOWED_SCOPE: dict[str, tuple[str, ...]] = {
     MembershipScope.OPEN: (Visibility.PUBLIC, Visibility.PRIVATE),
     MembershipScope.EXCLUSIVE: (Visibility.PRIVATE, Visibility.SECRET),
     MembershipScope.INTRA: (Visibility.PUBLIC, Visibility.PRIVATE, Visibility.SECRET),
@@ -72,6 +73,13 @@ class Club(models.Model):
         max_length=20,
         choices=JoinMode.choices,
         default=JoinMode.INSTANT,
+        help_text="How users join. Constrained by `privacy` — see clean().",
+    )
+
+    access = models.CharField(
+        max_length=20,
+        choices=ClubAccess.choices,
+        default=ClubAccess.INSTANT,
         help_text="How users join. Constrained by `privacy` — see clean().",
     )
 
@@ -137,16 +145,16 @@ class Club(models.Model):
 
     def clean(self) -> None:
         allowed = _ALLOWED_JOIN_MODES.get(self.privacy, ())
-        if self.join_mode not in allowed:
+        if self.access not in allowed:
             raise ValidationError(
                 {
-                    "join_mode": (
-                        f"'{self.join_mode}' is not valid for a "
+                    "access": (
+                        f"'{self.access}' is not valid for a "
                         f"'{self.privacy}' club. Allowed: {', '.join(allowed)}."
                     )
                 }
             )
-        
+
         if not self.origin and self.scope != MembershipScope.OPEN:
             raise ValidationError(
                 {

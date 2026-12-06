@@ -58,6 +58,38 @@ class MembershipRepository(BaseRepository[Membership]):
         )
         return self.get_queryset().get(club=club, user=user)
 
+    def get_member_detail(self, club_pk: str, username: str) -> Membership | None:
+        """
+        One active membership, found by the member's username, with everything the member-details page shows:
+        user, roles, departments, and verified institute affiliations with
+        their academic profiles.
+        """
+        from apps.clubs.models import MembershipDepartment
+        from apps.clubs.ranking import get_role_ranker
+        from apps.institutes.repositories.affiliate_repo import AffiliateRepository
+
+        return (
+            self.get_queryset()
+            .filter(user__username=username, club_id=club_pk, left_at__isnull=True)
+            .select_related("user", "club", "primary_role", "application")
+            .prefetch_related(
+                Prefetch(
+                    "roles",
+                    queryset=get_role_ranker().ranked(Role.objects.all()).prefetch_related("permissions"),
+                ),
+                Prefetch(
+                    "department_memberships",
+                    queryset=MembershipDepartment.objects.select_related("department", "department__head"),
+                ),
+                Prefetch(
+                    "user__affiliations",
+                    queryset=AffiliateRepository().verified(),
+                    to_attr="verified_affiliations",
+                ),
+            )
+            .first()
+        )
+
     def membership_exists(self, club: Club, user: User) -> bool:
         return self.filter(club=club, user=user, left_at__isnull=True).exists()
 

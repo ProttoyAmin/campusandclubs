@@ -5,14 +5,19 @@ from apps.clubs.serializer.membership.m_serializers import MembershipSerializer,
 class RoleSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(read_only=True)
     user_count = serializers.SerializerMethodField(read_only=True)
+    rank = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Role
         fields = [
-            'id', 'name', 'permissions', 'is_default',
-            'color', 'user_count'
+            'id', 'name', 'permissions', 'is_default', 'is_everyone',
+            'color', 'user_count', 'rank'
         ]
         read_only_fields = ['id']
+
+    def get_rank(self, obj) -> dict:
+        rank = obj.rank
+        return {'top': rank.top, 'total': rank.total}
 
     def get_user_count(self, obj):
         """Get count of users with this role"""
@@ -20,14 +25,15 @@ class RoleSerializer(serializers.ModelSerializer):
 class RoleDetailSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(read_only=True)
     user_count = serializers.SerializerMethodField(read_only=True)
+    rank = serializers.SerializerMethodField(read_only=True)
     memberships = serializers.SerializerMethodField(read_only=True)
     permissions = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Role
         fields = [
-            'id', 'name', 'permissions', 'is_default',
-            'color', 'user_count', 'memberships'
+            'id', 'name', 'permissions', 'is_default', 'is_everyone',
+            'color', 'user_count', 'rank', 'memberships'
         ]
         read_only_fields = ['id']
 
@@ -40,9 +46,14 @@ class RoleDetailSerializer(serializers.ModelSerializer):
                 "id" : permission.id,
                 "codename" : permission.codename,
                 "name" : permission.name,
+                "weight" : permission.weight,
 
-            } for permission in obj.permissions.all()
+            } for permission in obj.permissions.order_by('weight')
         ]
+
+    def get_rank(self, obj) -> dict:
+        rank = obj.rank
+        return {'top': rank.top, 'total': rank.total}
 
     def get_user_count(self, obj):
         """Get count of users with this role"""

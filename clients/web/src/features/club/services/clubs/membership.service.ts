@@ -16,6 +16,11 @@ class ClubMembershipService {
         return response.data;
     }
 
+    async detail(clubId: string, username: string) {
+        const response = await this.membershipClient.memberDetail(clubId, username);
+        return response.data.data;
+    }
+
     async search(clubId: string, query: string) {
         const response = await this.membershipClient.searchMembers(clubId, query);
         return response.data;

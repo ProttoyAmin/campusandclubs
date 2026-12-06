@@ -10,15 +10,17 @@ from apps.clubs.serializers import RoleSerializer
 
 class MembershipMinimalSerializer(serializers.ModelSerializer):
     member = serializers.SerializerMethodField()
+
     class Meta:
         model = Membership
         fields = [
             "id",
             "member",
         ]
-    
+
     def get_member(self, obj: Membership):
         return UserMinimalSerializer(obj.user).data
+
 
 class MembershipApplicationSerializer(serializers.ModelSerializer):
     """Used for list/detail responses for admins reviewing applications."""
@@ -46,12 +48,14 @@ class MembershipApplicationSerializer(serializers.ModelSerializer):
 #     class Meta:
 #         model = MembershipApplicationResponse
 #         fields = ['id', 'application', 'question', 'answer']
-    
+
 
 class MembershipSerializer(serializers.ModelSerializer):
     username = serializers.CharField(
         source='user.username', read_only=True)
-    email = serializers.EmailField(source='user.email', read_only=True)
+    # email = serializers.EmailField(
+    #     source='user.professional_email', read_only=True)
+    email = serializers.SerializerMethodField()
     user_id = serializers.UUIDField(source='user.id', read_only=True)
     avatar = serializers.SerializerMethodField()
 
@@ -81,7 +85,7 @@ class MembershipSerializer(serializers.ModelSerializer):
             'primary_role', 'primary_role_details', 'joined_at'
         ]
 
-    def _get_request(self)-> Request | None:
+    def _get_request(self) -> Request | None:
         return self.context.get('request')
 
     def get_joined_method(self, obj: Membership):
@@ -89,12 +93,21 @@ class MembershipSerializer(serializers.ModelSerializer):
             from apps.clubs.models import Invite, InviteUsage
 
             invite = Invite.objects.filter(club=obj.club).first()
-            invite_usage = InviteUsage.objects.filter(invite=invite, user=obj.user).first()
-            
+            invite_usage = InviteUsage.objects.filter(
+                invite=invite, user=obj.user).first()
+
             if invite_usage:
                 return invite_usage.invite.code
-        
+
         return None
+
+    def get_email(self, obj: Membership):
+        from allauth.account.models import EmailAddress
+
+        email_address = EmailAddress.objects.filter(
+            user=obj.user, primary=True).first()
+        if email_address:
+            return email_address.email
 
     def get_avatar(self, obj: Membership):
         if obj.user.avatar:
@@ -155,5 +168,3 @@ class MembershipSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
-
-

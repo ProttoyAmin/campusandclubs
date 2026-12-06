@@ -27,6 +27,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
 class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolicy, Club]):
     repository_class = InviteRepository
     policy_class = ClubPolicy
@@ -41,7 +42,8 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         self.usage_repo = InviteUsageRepository()
 
     def create(self, attrs: InviteAttrs):
-        club = get_object_or_404(Club, id=attrs['club_id'], deleted_at__isnull=True)
+        club = get_object_or_404(
+            Club, id=attrs['club_id'], deleted_at__isnull=True)
 
         if self.actor is None or not self.actor.is_authenticated:
             raise PermissionDenied()
@@ -50,7 +52,8 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
             raise ValidationError({'detail': 'Club not found'})
 
         if attrs.get('invite_type') != InviteType.CLUB and not attrs.get('event_id'):
-            raise ValidationError({'detail': 'Event ID is required for event invites'})
+            raise ValidationError(
+                {'detail': 'Event ID is required for event invites'})
 
         policy = self.get_policy(self.actor, club).can_create_invite()
 
@@ -70,16 +73,18 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         try:
             invite = self.repository.create(data)
         except Exception as e:
-            logger.error(f'Invite created failed by {self.actor} for club {club} with error {e}')
+            logger.error(
+                f'Invite created failed by {self.actor} for club {club} with error {e}')
             raise ValidationError({'detail': f'Invite created failed {e}'})
 
-        logger.info(f'Invite created successfully by {self.actor} for club {club} with code {invite.code}')
-        
+        logger.info(
+            f'Invite created successfully by {self.actor} for club {club} with code {invite.code}')
+
         return self.repository.get(pk=invite.pk)
 
     def accept_invite(self, code: str, request: Request) -> Invite:
         invite = self.repository.get(code=code)
-        
+
         logger.info(f'invite {invite}')
         logger.info(f'invite {code}')
         logger.info(f'invite {request}')
@@ -91,12 +96,15 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
             raise ValidationError({'detail': 'This invite has expired'})
 
         if invite.max_uses and invite.uses >= invite.max_uses:
-            raise ValidationError({'detail': 'This invite has reached its maximum uses'})
+            raise ValidationError(
+                {'detail': 'This invite has reached its maximum uses'})
 
         if invite.invite_type == InviteType.CLUB:
-            membership = self.get_policy(self.actor, invite.club).membership_exists()
+            membership = self.get_policy(
+                self.actor, invite.club).membership_exists()
             if membership:
-                raise ValidationError({'detail': f'You are already a member of {invite.club.name}'})
+                raise ValidationError(
+                    {'detail': f'You are already a member of {invite.club.name}'})
 
         if self.usage_repo.exists(invite=invite, user=self.actor):
             raise ValidationError({'detail': 'Invite already used'})
@@ -117,7 +125,8 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         self.repository.update_uses(code)
 
         if invite.invite_type == InviteType.CLUB:
-            self.membership_repo.create_membership_from_invite(invite.club, self.actor, join_method=JoinMethod.INVITE)
+            self.membership_repo.create_membership_from_invite(
+                invite.club, self.actor, join_method=JoinMethod.INVITE)
             # default_role = Role.objects.create(
             #     club=invite.club,
             #     name=DEFAULT_MEMBER_ROLE,
@@ -131,7 +140,7 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         return self.repository.accept(code)
 
     def get_by_code(self, code: str) -> Invite:
-        invite = self.repository.get(code=code)
+        invite = self.repository.get_or_none(code=code)
         if not invite:
             raise ValidationError({'detail': 'Invite not found'})
 
@@ -146,12 +155,14 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
     def update_invite_status(self, code: str, status: InviteStatus) -> Invite:
         invite = self.repository.get(code=code)
 
-        if not invite.created_by.id == self.actor.id:
-            raise PermissionDenied(f'You are not authorized to pause this invitation')
+        # invites.manage covers everyone's invites, not just your own
+        decision = self.get_policy(self.actor, invite.club).can_manage_invites()
+        if not decision.allowed:
+            raise PermissionDenied(decision.reason)
 
         if invite.status == InviteStatus.EXPIRED or invite.is_expired:
             raise ValidationError(f'This invitation is expired')
-        
+
         if invite.status == status:
             raise ValidationError(f'This invitation is already {status}')
 
@@ -163,7 +174,8 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         if not invite:
             raise ValidationError({'detail': 'Invite not found'})
 
-        if invite.created_by.id != self.actor.id:
-            raise PermissionDenied(f'You are not authorized to remove this invitation')
+        decision = self.get_policy(self.actor, invite.club).can_manage_invites()
+        if not decision.allowed:
+            raise PermissionDenied(decision.reason)
 
         return self.repository.delete(invite)

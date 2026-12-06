@@ -1,4 +1,3 @@
-from apps.realtime.events import ChannelsHandler
 from typing import Any
 import json
 from django.utils import  timezone
@@ -6,7 +5,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from channels.db import database_sync_to_async
 from .models import Message, Chat
 from apps.accounts.models import User
-from .events import WSEvent, chat_group, notification_group
+from .events import ChannelsHandler, WSEvent, chat_group, notification_group
 import logging
 
 logger = logging.getLogger(__name__)
@@ -37,121 +36,118 @@ class AppSocketConsumer(AsyncJsonWebsocketConsumer):
 
 
     async def disconnect(self, close_code: int | None):
-        for chat_id in list(self.joined_chats):
+        self._log("CLOSE", close_code, None)
+        # joined_chats only exists if connect() accepted the socket
+        for chat_id in list(getattr(self, "joined_chats", ())):
             await self.channel_layer.group_discard(chat_group(chat_id), self.channel_name)
         if hasattr(self, "user_notification_group"):
             await self.channel_layer.group_discard(self.user_notification_group, self.channel_name)
-        await self.mark_offline()
-        await self.close(code=close_code)
+        user = getattr(self, "user", None)
+        if user is not None and user.is_authenticated:
+            await self.mark_offline()
 
+    # ------------------------------------------------------------------ #
+    # Logging helpers: every frame in and out is printed
+    # ------------------------------------------------------------------ #
+    def _log(self, direction: str, msg_type: Any, payload: Any) -> None:
+        user = getattr(self, "user", None)
+        who = getattr(user, "username", None) or getattr(user, "id", "?")
+        try:
+            body = json.dumps(payload, default=str, ensure_ascii=False)
+        except (TypeError, ValueError):
+            body = repr(payload)
+        print(f"[ws {direction}] user={who} type={msg_type} payload={body}", flush=True)
+
+    async def _push(self, msg_type: str, data: Any) -> None:
+        """Send a frame to this client and print it."""
+        self._log("OUT", msg_type, data)
+        await self.send_json({"type": msg_type, "data": data})
+
+    # ------------------------------------------------------------------ #
+    # Client -> Server (inbound). For now: receive and print everything.
+    # Handlers will be added later.
+    #
+    #   chat:message  {chat_id, data: {content, reply_to}}
+    #   chat:typing   {chat_id, is_typing}
+    #   chat:seen     {chat_id, message_id}
+    # ------------------------------------------------------------------ #
     async def receive_json(self, content: dict[str, Any]):
+        msg_type = content.get("type")
+        self._log("IN", msg_type, content)
+
+        # Kept so the typing indicator keeps working until real handlers exist.
+        # Delete this block if you want the consumer to be logging-only.
+        if msg_type == WSEvent.CHAT_TYPING:
+            await self._relay_typing(content)
+        
+
+    async def _relay_typing(self, content: dict[str, Any]) -> None:
         import uuid
 
-        msg_type = content.get("type")
-        logger.info("WS received: type=%s content=%s", msg_type, content)
-
-        if msg_type == WSEvent.CHAT_TYPING:
-            try:
-                chat_id = uuid.UUID(str(content.get("chat_id")))
-            except (TypeError, ValueError):
-                return
-            if str(chat_id) not in getattr(self, "joined_chats", set()):
-                return
-            is_typing = bool(content.get("is_typing", True))
-            await self.channel_layer.group_send(
-                chat_group(chat_id),
-                {
-                    "type": ChannelsHandler.CHAT_TYPING,
-                    "data": {
-                        "chat_id": str(chat_id),
-                        "user_id": str(self.user.id),
-                        "typer_name": self.user.username,
-                        "is_typing": is_typing,
-                    },
+        try:
+            chat_id = uuid.UUID(str(content.get("chat_id")))
+        except (TypeError, ValueError):
+            return
+        if str(chat_id) not in getattr(self, "joined_chats", set()):
+            return
+        await self.channel_layer.group_send(
+            chat_group(chat_id),
+            {
+                "type": ChannelsHandler.CHAT_TYPING,
+                "data": {
+                    "chat_id": str(chat_id),
+                    "user_id": str(self.user.id),
+                    "typer_name": self.user.username,
+                    "is_typing": bool(content.get("is_typing", True)),
                 },
-            )
+            },
+        )
 
-        # if msg_type == WSEvent.CHAT_JOIN:
-        #     await self.handle_join(content["chat_id"])
-
-        # elif msg_type == WSEvent.CHAT_LEAVE:
-        #     await self.handle_leave(content["chat_id"])
-
-        # elif msg_type == WSEvent.CHAT_MESSAGE:
-        #     await self.handle_message(content["chat_id"], content["content"])
-        
-    # async def handle_join(self, chat_id: str):
-    #     is_member = await self.user_in_room(chat_id)
-        
-    #     if not is_member:
-    #         await self.send_json({"type": WSEvent.ERROR, "detail": "Not a member of this room"})
-    #         return
-    #     await self.channel_layer.group_add(chat_group(chat_id), self.channel_name)
-    #     self.joined_chats.add(chat_id)
-
-    # async def handle_leave(self, chat_id: str):
-    #     await self.channel_layer.group_discard(chat_group(chat_id), self.channel_name)
-    #     self.joined_chats.discard(chat_id)
-
-    # async def handle_message(self, chat_id: str, content: str):
-    #     if chat_id not in self.joined_chats:
-    #         await self.send_json({"type": WSEvent.ERROR, "detail": "Not a member of this room"})
-    #         return
-        
-    #     message = await self.save_message(chat_id, content)
-        
-    #     await self.channel_layer.group_send(
-    #         chat_group(chat_id),
-    #         {
-    #             "type": "chat.message",
-    #             "data": {
-    #                 "id": str(message.id),
-    #                 "chat_id": str(chat_id),
-    #                 "sender_id": str(self.user.id),
-    #                 "content": message.content,
-    #                 "created_at": message.created_at.isoformat(),
-    #             },
-    #         },
-    #     )
-        
-    # Group event handler — pushes to this specific client -> type: "chat_message"
-    async def chat_message(self, event: dict) -> None:
-        chat = event['data']['chat']
-        if chat not in self.joined_chats:
-            await self.channel_layer.group_add(chat_group(chat), self.channel_name)
-            self.joined_chats.add(chat)
-        await self.send_json({"type": WSEvent.CHAT_MESSAGE, "data": event["data"]})
-    
-    async def chat_start(self, event: dict) -> None:
-        chat_data = event["data"].get("chat") if isinstance(event["data"], dict) else None
-        if isinstance(chat_data, dict):
-            chat_id = str(chat_data.get("id"))
-        else:
-            chat_id = str(event["data"].get("chat_id") or chat_data or "")
-
+    # ------------------------------------------------------------------ #
+    # Server -> Client (outbound). Channels calls these for group_send
+    # events ("chat.message" -> chat_message). Each pushes one frame.
+    #
+    #   chat:start          {chat, message, created}
+    #   chat:message        Message
+    #   chat:message:seen   {chat_id, user_id, message_id, seen_at}
+    #   chat:typing         {chat_id, user_id, typer_name, is_typing}
+    #   notification:created  Notification
+    # ------------------------------------------------------------------ #
+    async def _ensure_joined(self, chat_id: Any) -> None:
+        chat_id = str(chat_id or "")
         if chat_id and chat_id not in self.joined_chats:
             await self.channel_layer.group_add(chat_group(chat_id), self.channel_name)
             self.joined_chats.add(chat_id)
-        await self.send_json({"type": WSEvent.CHAT_START, "data": event["data"]})
+
+    async def chat_message(self, event: dict) -> None:
+        data = event.get("data") or {}
+        await self._ensure_joined(data.get("chat") if isinstance(data, dict) else None)
+        await self._push(WSEvent.CHAT_MESSAGE, data)
+
+    async def chat_start(self, event: dict) -> None:
+        data = event.get("data") or {}
+        chat_data = data.get("chat") if isinstance(data, dict) else None
+        if isinstance(chat_data, dict):
+            chat_id = chat_data.get("id")
+        else:
+            chat_id = (data.get("chat_id") if isinstance(data, dict) else None) or chat_data
+        await self._ensure_joined(chat_id)
+        await self._push(WSEvent.CHAT_START, data)
 
     async def chat_message_new(self, event: dict) -> None:
         await self.chat_start(event)
 
     async def chat_message_seen(self, event: dict) -> None:
-        await self.send_json({
-            "type": WSEvent.CHAT_MESSAGE_SEEN,
-            "data": event["data"],
-        })
+        await self._push(WSEvent.CHAT_MESSAGE_SEEN, event["data"])
 
-    async def chat_typing(self, event):
+    async def chat_typing(self, event: dict) -> None:
         # Don't echo the typing event back to the sender
         if event["data"].get("user_id") == str(self.user.id):
             return
-        await self.send_json({"type": WSEvent.CHAT_TYPING, "data": event["data"]})
+        await self._push(WSEvent.CHAT_TYPING, event["data"])
 
     async def notification_created(self, event: dict) -> None:
-        await self.send_json({"type": WSEvent.NOTIFICATION_CREATED, "data": event["data"]})
-
+        await self._push(WSEvent.NOTIFICATION_CREATED, event["data"])
 
     @database_sync_to_async
     def user_in_room(self, room_id: str):

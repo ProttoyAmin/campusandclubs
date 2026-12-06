@@ -1,4 +1,4 @@
-import type { MenuItemType } from "@/config/menu/main-menu";
+import { type MenuItemType } from "@/config/menu";
 import { LogoutAlertDialog } from "@/features/auth/components/logout-dialog";
 import { ModeToggle } from "@/shared/components/mode-toggle";
 import { unLink } from "@/utils/link";

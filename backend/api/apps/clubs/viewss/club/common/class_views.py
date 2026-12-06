@@ -86,13 +86,8 @@ class ClubMediaUploadView(ServiceMixin[ClubService], APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def _check_permission(self, request, club: Club) -> bool:
-        """Owner or any member with `manage:settings` may manage media."""
-        if club.owner == request.user:
-            return True
-        membership = Membership.objects.filter(
-            user=request.user, club=club
-        ).prefetch_related("roles").first()
-        return bool(membership and membership.has_permission("can_manage_settings"))
+        """Owner or any member with `club.settings` may manage media."""
+        return ClubPolicy(current_user(request), club).can_edit_settings().allowed
 
     def _save_media(self, request, club: Club, file, kind: str) -> Response:
         service = self.get_service(request)

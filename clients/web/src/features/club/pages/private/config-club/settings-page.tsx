@@ -1,9 +1,9 @@
+import { clubConfigSettingsMenu } from "@/config/menu";
 import ClubSettingsForm from "@/components/forms/club/club-settings";
 import { useClubOutlet } from "@/features/club/context/club-layout-context";
 import { useUpdateClub } from "@/features/club/hooks/club.hooks";
 import { toast } from "design/components/ui/toast";
 import type { ClubSettingsRequest } from "validation/club";
-import { clubSettingsMenu } from "@/config/menu/club/club-settings";
 import Menu from "@/shared/components/menu";
 
 const ClubSettingsPage = () => {
@@ -30,7 +30,7 @@ const ClubSettingsPage = () => {
 
   return (
     <div className="flex w-full justify-center">
-      <Menu items={clubSettingsMenu(club.slug || '')} />
+      <Menu items={clubConfigSettingsMenu(club.slug || '')} />
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ClubDetailRequest } from "@campus/api";
+import type { ClubDetail } from "@campus/api";
 import {
   StatusOptions,
   PrivacyOptions,
@@ -7,21 +7,18 @@ import {
   JoinModeOptions,
 } from "./enums";
 
-export type ClubSettingsRequest = Pick<
-  ClubDetailRequest,
-  "status" | "join_mode" | "privacy" | "scope"
->;
+export interface ClubSettingsRequest extends Pick<ClubDetail, "status" | "privacy" | "scope"> {
+  access?: "instant" | "application" | "invite_only";
+}
 
 export const clubSettingsSchema: z.ZodType<ClubSettingsRequest> = z
   .object({
     status: z.enum(StatusOptions).optional(),
-    join_mode: z.enum(JoinModeOptions).optional(),
+    access: z.enum(JoinModeOptions).optional(),
     privacy: z.enum(PrivacyOptions).optional(),
     scope: z.enum(ScopeOptions).optional(),
   })
-  .superRefine((data, ctx) => {
-    console.log("data: ", data);
-    console.log("ctx: ", ctx);
+  .superRefine((_data, _ctx) => {
     // if (data.privacy === "secret" && data.join_mode !== "invite_only") {
     //   ctx.addIssue({
     //     code: "custom",
@@ -59,40 +56,37 @@ export const clubSettingsSchema: z.ZodType<ClubSettingsRequest> = z
 
 
 
-export const clubPrivacySecuritySchema: z.ZodType<ClubSettingsRequest> = z
+/**
+ * Which access each privacy allows. Mirrors `_ALLOWED_JOIN_MODES` in
+ * backend/api/apps/clubs/models/club/club.py; change both together.
+ */
+export const ALLOWED_ACCESS_BY_PRIVACY = {
+  public: ["instant", "application"],
+  private: ["application", "invite_only"],
+  secret: ["invite_only"],
+} as const satisfies Record<(typeof PrivacyOptions)[number], readonly (typeof JoinModeOptions)[number][]>;
+
+const ACCESS_RULE_MESSAGES: Record<(typeof PrivacyOptions)[number], string> = {
+  public: "Public clubs can use instant or application access.",
+  private: "Private clubs must use application or invite-only access.",
+  secret: "Secret clubs must be invite-only.",
+};
+
+/** PATCH /clubs/:id/settings/privacy-join-mode/ — `{ privacy, access }`. */
+export const clubPrivacySecuritySchema = z
   .object({
-    join_mode: z.enum(JoinModeOptions).optional(),
-    privacy: z.enum(PrivacyOptions).optional(),
+    privacy: z.enum(PrivacyOptions),
+    access: z.enum(JoinModeOptions),
   })
   .superRefine((data, ctx) => {
-    console.log("data: ", data);
-    console.log("ctx: ", ctx);
-    if (data.privacy === "secret" && data.join_mode !== "invite_only") {
+    const allowed: readonly string[] = ALLOWED_ACCESS_BY_PRIVACY[data.privacy];
+    if (!allowed.includes(data.access)) {
       ctx.addIssue({
         code: "custom",
-        message: "Secret clubs must be invite-only.",
-        path: ["join_mode"],
+        message: ACCESS_RULE_MESSAGES[data.privacy],
+        path: ["access"],
       });
     }
-    if (
-      data.privacy === "private" &&
-      !["application", "invite_only"].includes(data.join_mode ?? "")
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Private clubs must use application or invite-only join mode.",
-        path: ["join_mode"],
-      });
-    }
-
-    if (data.privacy === "public" && data.join_mode === "invite_only") {
-      ctx.addIssue({
-        code: "custom",
-        message: "Public clubs cannot use invite only join mode.",
-        path: ["join_mode"],
-      });
-    }
-
   });
 
 export type ClubSettingsRequestInput = z.input<typeof clubSettingsSchema>;
