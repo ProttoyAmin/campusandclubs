@@ -49,7 +49,7 @@ const SubmissionForm = () => {
                 <EmptyState title="No Forms" description={"No application forms are created yet."} icon={<HugeiconsIcon icon={FormIcon} />}
                 /> : (
                     <>
-                        <pre>{JSON.stringify(clubForms, null, 2)}</pre>
+                        {/* <pre>{JSON.stringify(clubForms, null, 2)}</pre> */}
                         <ApplicationFormsShowcase forms={clubForms} />
                     </>
                 )

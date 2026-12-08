@@ -19,15 +19,19 @@ import { Badge } from "design/components/ui/badge";
 import { QUESTION_TYPES } from "validation/club";
 import { Button } from "design/components/ui/button";
 
-interface Question {
+
+export type QuestionType = "short_text" | "long_text" | "phone" | "email" | "file";
+
+export interface Question {
+    id: string;
     question: string;
-    type: string;
+    type: QuestionType;
     required: boolean;
     order: number;
     options?: string[];
 }
 
-interface ApplicationForm {
+export interface ApplicationForm {
     id: number;
     object_id: string;
     title: string;
@@ -117,16 +121,16 @@ const FormQuestionsSortable = ({
 };
 
 const ApplicationFormsShowcase = ({ forms }: ApplicationFormsShowcaseProps) => {
+
     return (
         <div className="flex flex-col gap-4">
             {forms?.map((form) => (
                 <Card key={form.id}>
-                    <CardHeader className="flex flex-row items-center justify-between">
+                    <CardHeader className="flex flex-row items-center gap-5">
                         <div>
                             <CardTitle>{form.title}</CardTitle>
-                            <CardDescription>{form.questions?.length} questions</CardDescription>
                         </div>
-                        <Badge variant={form.is_active ? "default" : "secondary"}>
+                        <Badge variant={form.is_active ? "default" : "secondary"} className={`${form.is_active ? "bg-green-400" : ""}`}>
                             {form.is_active ? "Active" : (
                                 <>
                                     <Button>
@@ -137,6 +141,7 @@ const ApplicationFormsShowcase = ({ forms }: ApplicationFormsShowcaseProps) => {
                         </Badge>
                     </CardHeader>
                     <CardContent>
+                        <CardDescription>{form.questions?.length} questions</CardDescription>
                         <Accordion defaultValue={[String(form.id)]}>
                             <AccordionItem value={String(form.id)}>
                                 <AccordionTrigger>View & reorder questions</AccordionTrigger>

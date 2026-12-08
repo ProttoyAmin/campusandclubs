@@ -6,13 +6,7 @@ const ClubInfoPage = () => {
   return (
     <div>
       <div className="flex items-center gap-2">
-        <div>
-          <h1>{club?.name}</h1>
-          <p>{club?.about}</p>
-        </div>
-      </div>
-      <div>
-        <p>{club?.origin}</p>
+        <pre>{JSON.stringify(club, null, 2)}</pre>
       </div>
     </div>
   );

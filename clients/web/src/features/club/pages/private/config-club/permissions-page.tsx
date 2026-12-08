@@ -81,7 +81,7 @@ const ClubPermissionsPage = () => {
           {renderCreateRoleButton()}
         </div>
         <div className="rounded-md border divide-y divide-border">
-          {roleData.data.roles?.map((role, index) => (
+          {roleData.data.roles?.toSorted((a, b) => b.rank.top - a.rank.top).map((role, index) => (
             <React.Suspense
               fallback={
                 <div className="size-8 rounded-full bg-muted animate-pulse"></div>
@@ -127,7 +127,7 @@ const ClubPermissionsPage = () => {
           <TableHead colSpan={2}>Members</TableHead>
         </TableHeader>
         <TableBody>
-          {roleData.data?.roles?.map((role) => (
+          {roleData.data?.roles?.toSorted((a, b) => b.rank.top - a.rank.top).map((role) => (
             <TableRow key={role.id}>
               <TableCell>
                 <div className="flex items-center gap-2">

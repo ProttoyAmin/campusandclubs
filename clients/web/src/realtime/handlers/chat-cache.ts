@@ -42,7 +42,6 @@ export function upsertMessage(qc: QueryClient, message: Message) {
             return { ...old, data: { ...old.data, data: next } };
         });
     }
-
     bumpChatInList(qc, chatId, message);
 }
 

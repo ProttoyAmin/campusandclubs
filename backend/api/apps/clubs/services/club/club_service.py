@@ -14,7 +14,7 @@ import cloudinary
 from apps.clubs.policies.club import ClubPolicy
 from apps.clubs.dtos.club_create import ClubCreateDTO
 from apps.clubs.models.permission import ClubPermission
-from core.views import PolicyMixin
+from core.mixins import PolicyMixin
 import logging
 from django.contrib.auth.models import AnonymousUser
 from django.utils import timezone
@@ -38,17 +38,23 @@ from apps.accounts.models import User
 from django.core.files.uploadedfile import UploadedFile
 from django.core.cache import cache
 from hashlib import md5
-from apps.clubs.models.membership.form.enums import ApplicationStatus
+from apps.clubs.models.membership.form.enums import ApplicationStatus, OPEN_APPLICATION_STATUSES
+from apps.clubs.models.enums import ApplicationDecision, JoinMethod
 from apps.taxonomy.models import Form
 from ...services.application_service import ApplicationService
 from apps.communications.services.email.email_service import EmailService
 from apps.clubs.utils.cache import bump_clubs_list_version
+from apps.clubs.services.notifier import ClubNotifier
 
 logger = logging.getLogger(__name__)
 
 
 class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepository]):
-    """Club service class for managing club operations"""
+    """
+    Club use cases. Every public method that acts for a user checks
+    `ClubPolicy` first via `self.authorize(self.policy_for(club).can_...())`,
+    so views only validate input, call one method and serialize the result.
+    """
 
     repository_class = ClubRepository
     policy_class = ClubPolicy
@@ -126,16 +132,48 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
 
         return clubs
 
+    # ---------- Club: view / edit / delete ----------
+
+    def get_club(self, pk: UUID | str) -> Club:
+        """Any non-deleted club by id (no visibility check)."""
+        from rest_framework.exceptions import NotFound
+        club = self.repository.get_queryset().filter(pk=pk).first()
+        if club is None:
+            raise NotFound("Club not found.")
+        return club
+
+    def can_see_full_club(self, club: Club) -> bool:
+        """True: show the club. False: show the private preview.
+        Secret clubs don't exist (404) for non-members; anything else denied is a 403."""
+        decision = self.policy_for(club).can_view()
+        if decision.allowed:
+            return True
+        if club.privacy == Visibility.SECRET:
+            from rest_framework.exceptions import NotFound
+            raise NotFound("Club not found.")
+        if club.privacy == Visibility.PRIVATE:
+            return False
+        self.authorize(decision)
+        return False
+
+    def delete_club(self, club: Club) -> None:
+        self.authorize(self.policy_for(club).can_delete())
+        club.delete()
+        bump_clubs_list_version()
+
     def update_settings(self, pk: UUID, dto: ClubUpdateSettingsDTO) -> Club:
         club = self._get_object(pk)
+        self.authorize(self.policy_for(club).can_edit_settings())
+        if dto.status != club.status:
+            self._check_status_change(club, dto.status)
 
-        allowed = _ALLOWED_JOIN_MODES.get(club.privacy, ())
+        allowed = _ALLOWED_JOIN_MODES.get(dto.privacy, ())
         if dto.join_mode not in allowed:
             raise ValidationError(
                 {
                     "detail": (
                         f"'{dto.join_mode}' is not valid for a "
-                        f"'{club.privacy}' club. Allowed: {', '.join(allowed)}."
+                        f"'{dto.privacy}' club. Allowed: {', '.join(allowed)}."
                     )
                 }
             )
@@ -153,6 +191,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         return self.repository.update_club_settings(pk, dto)
 
     def update_privacy_join_mode(self, club: Club, dto: ClubPrivacyJoinModeDTO) -> Club:
+        self.authorize(self.policy_for(club).can_edit_settings())
 
         allowed = _ALLOWED_JOIN_MODES.get(dto.privacy, ())
         if dto.access not in allowed:
@@ -168,6 +207,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         return self.repository.update_club_privacy_join_mode(club, dto)
 
     def update_scope(self, club: Club, scope: MembershipScope) -> Club:
+        self.authorize(self.policy_for(club).can_edit_settings())
         if not club.origin and scope != MembershipScope.OPEN:
             raise ValidationError(
                 {
@@ -179,6 +219,53 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             )
 
         return self.repository.update_club_scope(club, scope)
+
+    # ---------- Settings page ----------
+
+    def settings_overview(self, club: Club) -> Club:
+        """Everything the settings page shows (club.settings)."""
+        self.authorize(self.policy_for(club).can_edit_settings())
+        self.preferences(club)  # make sure the row exists
+        return club
+
+    def update_preferences(self, club: Club, data: dict):
+        self.authorize(self.policy_for(club).can_edit_settings())
+        prefs = self.preferences(club)
+        for field, value in data.items():
+            setattr(prefs, field, value)
+        if data:
+            prefs.save(update_fields=[*data.keys(), "updated_at"])
+        return prefs
+
+    def update_profile(self, club: Club, data: dict) -> Club:
+        """Name, about, rules and category (club.settings)."""
+        self.authorize(self.policy_for(club).can_edit_settings())
+        if "name" in data:
+            data["name"] = data["name"].strip()
+            if not data["name"]:
+                raise ValidationError({"name": "The club needs a name."})
+        if data:
+            club = self.repository.update(club, **data)
+            bump_clubs_list_version()
+        return club
+
+    def _check_status_change(self, club: Club, status) -> None:
+        from apps.clubs.models import ClubStatus
+        self.authorize(self.policy_for(club).can_change_status())
+        if status not in (ClubStatus.ACTIVE, ClubStatus.PAUSED):
+            raise ValidationError(
+                {"status": "Clubs can only be set to active or paused. Archiving and suspension are done by the platform."})
+
+    def update_status(self, club: Club, status) -> Club:
+        """Pause or reactivate the club (owner only). Paused clubs take no new members."""
+        from apps.clubs.models import ClubStatus
+        self._check_status_change(club, status)
+        if club.status == status:
+            return club
+        club = self.repository.update(
+            club, status=status, paused_at=timezone.now() if status == ClubStatus.PAUSED else None)
+        bump_clubs_list_version()
+        return club
 
     def create_club(self, owner: User, dto: ClubCreateDTO) -> Club:
         from apps.clubs.models import ClubDepartment, ClubPreference
@@ -197,6 +284,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
                 privacy=dto.privacy,
                 scope=dto.scope,
                 join_mode=dto.join_mode,
+                access=dto.join_mode,  # `access` is what joining reads
                 origin=dto.origin,
             )
 
@@ -207,10 +295,10 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
                 )
 
             if dto.avatar:
-                self.upload_media(club, dto.avatar, "avatar")
+                self._store_media(club, dto.avatar, "avatar")
 
             if dto.banner:
-                self.upload_media(club, dto.banner, "banner")
+                self._store_media(club, dto.banner, "banner")
 
             ClubPreference.objects.create(
                 club=club
@@ -221,8 +309,9 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             self.role_repository.get_or_create_everyone_role(club)
             role = self.role_repository.get_or_create_default_owner_role(
                 club, permissions=permissions)
-            membership = self.membership_repository.create(
-                user=owner, club=club)
+            # admit() also opens the owner's first membership period
+            membership = self.membership_repository.admit(
+                club, owner, join_method=JoinMethod.SELF)
             self.membership_repository.add_role(
                 membership, role)
 
@@ -232,48 +321,63 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
     def get_club_detail(self, club_pk, viewer: User) -> Club:
         return self.repository.with_list_annotations(self.repository.get_queryset().filter(pk=club_pk), viewer).get()
 
-    def join_club(self, club: Club, user: User) -> Membership:
+    # ---------- Membership: preferences, join, admit ----------
 
-        existing = self.membership_repository.filter(
-            club=club, user=user).first()
+    def preferences(self, club: Club):
+        """The club's preferences; created with defaults for clubs that have none."""
+        from apps.clubs.models import ClubPreference
+        prefs, _ = ClubPreference.objects.get_or_create(club=club)
+        return prefs
 
-        if existing:
-            if existing.left_at is None:
-                raise ValidationError(
-                    {"detail": "You are already an active member of this club."})
-            return self.rejoin(existing)
+    def join(self, club: Club) -> Membership | None:
+        """Join `club` as the actor. Returns None when the club needs an
+        application instead (the caller points the user to apply/)."""
+        from apps.clubs.models.enums import JoinMethod
+        user = self.require_actor()
+        decision = self.policy_for(club).can_join()
+        self.authorize(decision)
+        if decision.requires_application:
+            return None
+        return self.admit(club, user, join_method=JoinMethod.SELF)
 
-        return self.membership_repository.create_membership(club, user)
+    def has_application_form(self, club: Club) -> bool:
+        return self.form_repository.get_active_form(club) is not None
 
-    @staticmethod
-    def rejoin(membership: Membership) -> Membership:
+    def admit(
+        self,
+        club: Club,
+        user: User,
+        *,
+        join_method,
+        application: MembershipApplication | None = None,
+    ) -> Membership:
+        """
+        The one way someone becomes a member (instant join, approved
+        application, accepted invite). No policy check here: callers check first.
+
+        Creates or reactivates the membership and makes sure the club has
+        its @everyone role, which every active member gets automatically.
+        """
         with transaction.atomic():
-            membership.left_at = None
-            # TODO: Re-add default role to membership
-
-            # membership.roles.
-            # membership.primary_role = default_role
-            membership.full_clean()
-            membership.save(update_fields=["left_at"])
+            self.role_repository.get_or_create_everyone_role(club)
+            membership = self.membership_repository.admit(
+                club, user, join_method=join_method, application=application)
+        bump_clubs_list_version()
         return membership
 
-    def leave_club(self, club: Club, actor: User):
-        from apps.clubs.models import ClubPreference
+    def join_club(self, club: Club, user: User) -> Membership:
+        """Kept for older callers: admits `user` with no policy check. Use `join()` for user requests."""
+        from apps.clubs.models.enums import JoinMethod
+        if self.membership_repository.filter(club=club, user=user, left_at__isnull=True).exists():
+            raise ValidationError(
+                {"detail": "You are already an active member of this club."})
+        return self.admit(club, user, join_method=JoinMethod.SELF)
 
-        decision = self.get_policy(actor, club).can_leave()
-
-        preferences = ClubPreference.objects.filter(club=club).first()
-
-        if preferences and preferences.leave_application:
-            ...    # TODO: Implement leave application
-
-        if decision.allowed:
-            membership = self.membership_repository.get_queryset().get(
-                club=club, user=actor, left_at__isnull=True
-            )
-            return self.membership_repository.leave(membership)
-
-        raise ValidationError({"detail": decision.reason})
+    def leave_club(self, club: Club, actor: User | None = None):
+        """Leave `club` as the actor (or file a leave request when the club
+        requires one). Kept for older callers; see LeaveService."""
+        from apps.clubs.services.membership.leave_service import LeaveService
+        return LeaveService(actor=actor or self.require_actor()).leave(club)
 
     def apply_to_club(
         self,
@@ -292,14 +396,23 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         """
         from apps.taxonomy.models import FormQuestion
 
-        if self.membership_application_repository.application_exists(club, user):
+        decision = self.policy_for(club).can_join()
+        self.authorize(decision)
+        if not decision.requires_application:
             raise ValidationError(
-                {"detail": "You already have a pending application for this club."}
+                {"detail": "This club is instant-join; use POST /clubs/<pk>/join/ instead."})
+
+        prefs = self.preferences(club)
+
+        if self.membership_application_repository.open_application_exists(club, user):
+            raise ValidationError(
+                {"detail": "You already have an application in progress for this club."}
             )
 
-        if not club.preferences.allow_reapplication and self.membership_application_repository.application_exists(club, user, status=ApplicationStatus.REJECTED):
+        if not prefs.allow_reapplication and self.membership_application_repository.application_exists(
+                club, user, status=ApplicationStatus.REJECTED):
             raise ValidationError(
-                {"detail": "This club isn't taking re-applications."}
+                {"detail": "This club doesn't accept re-applications after a rejection."}
             )
 
         active_form = self.form_repository.get_active_form(club)
@@ -329,6 +442,12 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
                 )
             )
 
+            # Auto-accept: admitted now, nobody reviewed it (reviewed_by stays
+            # empty) and the interview step is skipped on purpose.
+            if prefs.application_decision == ApplicationDecision.AUTO_ACCEPT:
+                application = self._admit_application(application, reviewer=None)
+                ClubNotifier.application_approved(application, reviewer=None)
+
         return application
 
     # ------------------------------------------------------------------ #
@@ -343,19 +462,12 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         created_by: User,
     ) -> Form:
         """Create (or replace) the club's active application form."""
-        policy = self.get_policy(created_by, club)
-        decision = policy.can_manage_forms()
-        if not decision.allowed:
-            raise ValidationError({"detail": decision.reason})
+        self.authorize(self.policy_for(club).can_manage_forms())
+        if not questions:
+            raise ValidationError({"questions": "A form needs at least one question."})
 
-        existing: Form | None = self.form_repository.filter(
-            content_type=ContentType.objects.get_for_model(club), is_active=True).first()
-
-        if existing:
-            # raise ValidationError({"detail": 'ALREADY EXISTS'})
-            existing.is_active = False
-            existing.save()
-
+        # create_form_for deactivates this club's previous active form (only
+        # this club's: it filters by content type *and* object id).
         return self.form_repository.create_form_for(
             target=club,
             title=title,
@@ -364,6 +476,27 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         )
 
     def get_club_form(self, club: Club) -> Form | None:
+        """The active form, for people who could apply and for reviewers."""
+        self.authorize(self.policy_for(club).can_view_forms())
+        return self.form_repository.get_active_form(club)
+
+    def get_form(self, club: Club, form_pk: int) -> Form:
+        from rest_framework.exceptions import NotFound
+        self.authorize(self.policy_for(club).can_view_forms())
+        form = (
+            Form.objects.filter(
+                pk=form_pk,
+                content_type=ContentType.objects.get_for_model(club),
+                object_id=club.pk,
+            ).prefetch_related("questions").first()
+        )
+        if form is None:
+            raise NotFound("Form not found.")
+        return form
+
+    def get_application_form(self, club: Club) -> Form | None:
+        """The form an applicant fills in on apply/."""
+        self.authorize(self.policy_for(club).can_join())
         return self.form_repository.get_active_form(club)
 
     def _submit_form(
@@ -424,50 +557,145 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             form=form, respondent=user, answers=answer_pairs
         )
 
-    def get_membership_applications(self, club: Club) -> QuerySet[MembershipApplication]:
-        return self.membership_application_repository.get_membership_applications(club)
+    def get_membership_applications(
+        self, club: Club, *, status: str | None = None
+    ) -> QuerySet[MembershipApplication]:
+        self.authorize(self.policy_for(club).can_review_application())
+        applications = self.membership_application_repository.get_membership_applications(club)
+        if status:
+            if status not in ApplicationStatus.values:
+                raise ValidationError({"status": f"Use one of: {', '.join(ApplicationStatus.values)}."})
+            applications = applications.filter(status=status)
+        return applications
+
+    def _find_application(self, club: Club, application_pk) -> MembershipApplication:
+        """One application in `club`, or a 404. No policy check."""
+        from rest_framework.exceptions import NotFound
+        application = (
+            MembershipApplication.objects.filter(club=club, pk=application_pk)
+            .select_related("applicant", "club").first()
+        )
+        if application is None:
+            raise NotFound("Application not found.")
+        return application
+
+    def get_application(self, club: Club, application_pk) -> MembershipApplication:
+        """One application in `club`, for reviewers."""
+        self.authorize(self.policy_for(club).can_review_application())
+        return self._find_application(club, application_pk)
+
+    def withdraw(self, club: Club, application_pk) -> MembershipApplication:
+        """The applicant withdraws their own pending application."""
+        return self.withdraw_application(self._find_application(club, application_pk))
+
+    def bulk_approve(self, club: Club, application_ids: list) -> int:
+        self.authorize(self.policy_for(club).can_review_application())
+        applications = club.applications.filter(
+            id__in=application_ids, status__in=OPEN_APPLICATION_STATUSES)
+        if not applications.exists():
+            from rest_framework.exceptions import NotFound
+            raise NotFound("No open applications found.")
+        # TODO(celery): run this loop in a task; each approval sends an email.
+        approved = 0
+        for application in applications:
+            self.approve_application(application, self.require_actor())
+            approved += 1
+        return approved
+
+    def bulk_reject(self, club: Club, application_ids: list) -> int:
+        self.authorize(self.policy_for(club).can_review_application())
+        applications = club.applications.filter(
+            id__in=application_ids, status__in=OPEN_APPLICATION_STATUSES)
+        if not applications.exists():
+            from rest_framework.exceptions import NotFound
+            raise NotFound("No open applications found.")
+        # TODO(celery): bulk actions move to a task; notices are already queued on commit.
+        reviewer = self.require_actor()
+        rejected = list(applications.select_related("applicant", "club"))
+        now = timezone.now()
+        count = applications.update(
+            status=ApplicationStatus.REJECTED,
+            reviewed_by=reviewer,
+            reviewed_at=now,
+            rejected_at=now,
+        )
+        for application in rejected:
+            ClubNotifier.application_rejected(application, reviewer)
+        return count
 
     def approve_application(self, application: MembershipApplication, reviewer: User) -> MembershipApplication:
+        """
+        A reviewer approves an application:
+          pending             -> interview_scheduled, if the club requires an interview
+          pending             -> approved + member, otherwise
+          interview_scheduled -> approved + member (the interview went well)
+        """
+        self.authorize(self.policy_for(
+            application.club).can_review_application())
         now = timezone.now()
-        if application.status != ApplicationStatus.PENDING:
+
+        if application.status not in OPEN_APPLICATION_STATUSES:
             raise ValidationError(
                 {"detail": "Only a pending application can be approved."})
 
+        prefs = self.preferences(application.club)
+        if application.status == ApplicationStatus.PENDING and prefs.requires_interview:
+            # TODO: interview scheduling (date, interviewer, notification).
+            # For now the application just waits here; approving it again
+            # admits the member.
+            application.status = ApplicationStatus.INTERVIEW_SCHEDULED
+            application.reviewed_by = reviewer
+            application.reviewed_at = now
+            application.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+            ClubNotifier.interview_scheduled(application, reviewer)
+            return application
+
+        with transaction.atomic():
+            application = self._admit_application(application, reviewer=reviewer)
+            ClubNotifier.application_approved(application, reviewer)
+        self._send_approval_email(application, reviewer)
+        return application
+
+    def _admit_application(
+        self, application: MembershipApplication, *, reviewer: User | None
+    ) -> MembershipApplication:
+        """Mark approved and make the applicant a member. reviewer=None means auto-accepted."""
+        now = timezone.now()
         application.status = ApplicationStatus.APPROVED
         application.approved_at = now
-        application.reviewed_by = self.actor
-        application.reviewed_at = now
+        application.reviewed_by = reviewer
+        application.reviewed_at = now if reviewer else None
         application.save(
             update_fields=["status", "approved_at", "reviewed_by", "reviewed_at"])
 
-        # default_role = self.role_repository.get_or_create_default_member_role(
-        #     application.club)
+        self.admit(application.club, application.applicant,
+                   join_method=JoinMethod.APPLICATION, application=application)
+        return application
 
-        membership = self.membership_repository.create(
-            user=application.applicant,
-            club=application.club,
-            application=application
-        )
-        # if default_role:
-        #     membership.add_role(default_role, set_as_primary=True)
-
-        email = self.email_service.send_club_email(
-            sender=reviewer,
-            club=application.club,
-            target_users=[application.applicant],
-            subject=f'Application approved for {application.club.name}',
-        )
-
+    def _send_approval_email(self, application: MembershipApplication, reviewer: User) -> None:
+        """The approval email (on top of the in-app notice). Sent synchronously
+        for now; a failure is logged, never raised, so the approval stands.
+        TODO(celery): send from a task."""
+        try:
+            email = self.email_service.send_club_email(
+                sender=reviewer,
+                club=application.club,
+                target_users=[application.applicant],
+                subject=f'Application approved for {application.club.name}',
+            )
+        except Exception:
+            logger.exception("Approval email failed for application %s", application.id)
+            return
         if not email:
             logger.error(
                 f"Unable to send email for application {application.id}")
 
-        return application
-
     def reject_application(self, application: MembershipApplication, reviewer: User) -> MembershipApplication:
+        self.authorize(self.policy_for(
+            application.club).can_review_application())
         now = timezone.now()
 
-        if application.status != ApplicationStatus.PENDING:
+        if application.status not in OPEN_APPLICATION_STATUSES:
             raise ValidationError(
                 {"detail": "Only a pending application can be rejected."})
 
@@ -477,9 +705,12 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         application.reviewed_at = now
         application.save(
             update_fields=["status", "rejected_at", "reviewed_by", "reviewed_at"])
+        ClubNotifier.application_rejected(application, reviewer)
         return application
 
     def withdraw_application(self, application: MembershipApplication) -> MembershipApplication:
+        self.authorize(self.policy_for(application.club).can_withdraw(
+            application, self.require_actor()))
         now = timezone.now()
         application.status = ApplicationStatus.WITHDRAWN
         application.withdrawn_at = now
@@ -508,6 +739,8 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
 
     def get_club_stats(self, club: Club, *, since) -> dict:
         from apps.clubs.models import Event
+        self.authorize(self.policy_for(club).can_view(),
+                       "You must be a club member to view statistics.")
         from apps.posts.models import Post
 
         member_count = club.members.count()
@@ -551,6 +784,12 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
     # ---------- Media ----------
 
     def upload_media(self, club: Club, file: UploadedFile | None, kind: str) -> Club:
+        """Avatar/banner upload for people with club.settings."""
+        self.authorize(self.policy_for(club).can_edit_settings(),
+                       "You do not have permission to update club media.")
+        return self._store_media(club, file, kind)
+
+    def _store_media(self, club: Club, file: UploadedFile | None, kind: str) -> Club:
         from cloudinary import uploader
         from apps.media.models import Media, MediaRole
         from django.contrib.contenttypes.models import ContentType
@@ -574,6 +813,8 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
     def clear_media(self, club: Club, kind: str) -> Club:
         """Remove the club's avatar or banner Media record (row only, no storage/Cloudinary deletion)."""
         from apps.media.models import Media, MediaRole
+        self.authorize(self.policy_for(club).can_edit_settings(),
+                       "You do not have permission to delete club media.")
         from django.contrib.contenttypes.models import ContentType
 
         role_map = {"avatar": MediaRole.AVATAR, "banner": MediaRole.BANNER}
@@ -600,6 +841,8 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         sort_by: str = "joined_at",
         order: str = "desc",
     ) -> QuerySet[Membership]:
+        self.authorize(self.policy_for(club).can_view(),
+                       "You must be a club member to view members.")
         return self.membership_repository.list_for_club(
             club,
             role_name=role_name,
@@ -607,3 +850,44 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             sort_by=sort_by,
             order=order,
         )
+
+    def search_members(self, club: Club, query: str) -> QuerySet[Membership]:
+        """Members-only search by username, email or name."""
+        from django.db.models import Q
+        self.authorize(self.policy_for(club).can_access_member_area())
+        return (
+            self.membership_repository.filter(club=club, left_at__isnull=True)
+            .filter(
+                Q(user__username__icontains=query)
+                | Q(user__first_name__icontains=query)
+                | Q(user__last_name__icontains=query)
+                | Q(user__email__icontains=query)
+            )
+            .select_related("user", "club", "primary_role")
+            .prefetch_related("roles")
+            .order_by("user__username")
+        )
+
+    # ---------- Posts ----------
+
+    def list_posts(self, club: Club, *, media_only: bool = False):
+        """Club posts for anyone who can view the club."""
+        from apps.posts.models import Post
+        decision = self.policy_for(club).can_view()
+        if not decision.allowed and club.privacy == Visibility.SECRET:
+            # Same as the club page: secret clubs don't exist for outsiders.
+            from rest_framework.exceptions import NotFound
+            raise NotFound("Club not found.")
+        self.authorize(decision, "This is a private club. Join to view posts")
+        posts = Post.objects.filter(
+            club=club, deleted_at__isnull=True).select_related("author", "club")
+        if media_only:
+            posts = posts.filter(media__isnull=False)
+        return posts
+
+    # ---------- Permissions catalogue ----------
+
+    def club_permissions(self, club: Club):
+        """Every permission a role in this club can hold, for governance members."""
+        self.authorize(self.policy_for(club).can_view_permissions())
+        return ClubPermission.objects.all().order_by("weight", "codename")

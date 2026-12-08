@@ -102,6 +102,7 @@ const SendMessage = ({ message, setMessage, sendMessage, onKeystroke }: SendMess
                     />
                 </Button>
                 <Input
+                    id='message-send-input'
                     autoFocus
                     autoComplete="off"
                     placeholder="Type your message..."

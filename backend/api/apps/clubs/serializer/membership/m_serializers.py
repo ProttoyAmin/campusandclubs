@@ -168,3 +168,22 @@ class MembershipSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
+
+
+class MemberListSerializer(MembershipSerializer):
+    """A row of /clubs/<pk>/members/ with moderation info for the row actions.
+    The view passes `timeouts` {user_id: expires_at} and `leave_requests`
+    {membership_id: request_id} in the context (one query each per page)."""
+    timed_out_until = serializers.SerializerMethodField()
+    pending_leave_request = serializers.SerializerMethodField()
+
+    class Meta(MembershipSerializer.Meta):
+        fields = [*MembershipSerializer.Meta.fields, 'timed_out_until', 'pending_leave_request']
+
+    def get_timed_out_until(self, obj: Membership):
+        return self.context.get('timeouts', {}).get(obj.user_id)
+
+    def get_pending_leave_request(self, obj: Membership):
+        request_id = self.context.get('leave_requests', {}).get(obj.pk)
+        return str(request_id) if request_id else None
+

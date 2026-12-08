@@ -1,5 +1,6 @@
 # apps/posts/views.py
 from core.policies.utils import current_user
+from core.policies.public_access import PublicRead, PublicReadOnly
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -64,10 +65,12 @@ def toggle_post_like(request: Request, post_id: uuid.UUID):
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([PublicRead])
 def post_likes(request: Request, post_id: uuid.UUID):
-    """Get all likes on a post"""
+    """Get all likes on a post (anyone who can see the post)."""
+    from apps.posts.services import PostService
     post = get_object_or_404(Post, pk=post_id, deleted_at__isnull=True)
+    PostService.from_request(request).ensure_can_view(post)
 
     content_type = ContentType.objects.get_for_model(post)
     likes = Like.objects.filter(
@@ -92,13 +95,17 @@ def post_likes(request: Request, post_id: uuid.UUID):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([AllowAny])
+@permission_classes([PublicReadOnly])
 def post_comments(request: Request, post_id: uuid.UUID):
-    """Get all comments on a post"""
+    """GET: comments (anyone who can see the post). POST: comment (login)."""
     from apps.interactions.serializers import CommentSerializer
+    from apps.posts.services import PostService
     post = get_object_or_404(Post, pk=post_id, deleted_at__isnull=True)
+    PostService.from_request(request).ensure_can_view(post)
 
     if request.method == "POST":
+        from apps.posts.services import PostService
+        PostService.from_request(request).ensure_can_comment_on(post)
         content = request.data.get('content')
         parent_id = request.data.get('parent')
 

@@ -12,7 +12,7 @@ from apps.taxonomy.models import Form, FormQuestion, QuestionType
 class QuestionSerializers(serializers.ModelSerializer):
     class Meta:
         model = FormQuestion
-        fields = ['id', 'question', 'type', 'required', 'options', 'order', 'answers']
+        fields = ['id', 'question', 'type', 'required', 'options', 'order']
 
         
 class QuestionCreateSerializer(serializers.Serializer):
@@ -61,7 +61,7 @@ class FormSerializers(serializers.ModelSerializer):
         fields = "__all__"
 
 class FormCreateSerializer(serializers.Serializer):
-    questions = QuestionCreateSerializer(many=True)
+    questions = QuestionCreateSerializer(many=True, allow_empty=False)
     title = serializers.CharField(required=False)
 
 
@@ -69,4 +69,4 @@ class FormRetrieveSerializer(serializers.ModelSerializer):
     questions = QuestionSerializers("questions", many=True)
     class Meta:
         model = Form
-        fields = ["id", "title", "is_active", "questions"]
+        fields = ["id", "title", "is_active", "questions"]

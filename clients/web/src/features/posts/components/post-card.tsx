@@ -32,6 +32,11 @@ import SendDirectPost from "@/features/interactions/components/send";
 import AppAlertDialog from "@/shared/components/alert";
 import VideoPlayer from "./video-player";
 import { Badge } from "design/components/ui/badge";
+import ResponsiveDialog from "@/shared/components/responsive-dialog";
+import { toast } from "design/components/ui/toast";
+import { useDeletePostMutation } from "@/features/posts/mutations";
+import { useRemoveClubPostMutation } from "@/features/club/mutations";
+import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
 
 export type MediaListExtended = MediaList & {
   id: string;
@@ -86,6 +91,10 @@ export type PostExtended = Post & {
     name: string;
     color: string;
   }[];
+  /** The viewer may take this post down (author, or posts.manage in its club). */
+  readonly can_remove?: boolean;
+  /** True when the viewer removes it as a moderator: a reason is required. */
+  readonly removal_needs_reason?: boolean;
 };
 
 type PostCardProps = {
@@ -105,6 +114,20 @@ const PostCard = ({
   const { data: session } = useSession();
   const [open, setOpen] = useState<boolean>(false);
   const [attemptRemove, setAttemptRemove] = useState<boolean>(false);
+  const [moderating, setModerating] = useState<boolean>(false);
+  const [removalReason, setRemovalReason] = useState<string>("");
+
+  const isAuthor = Boolean(
+    session?.data?.authenticated && post.author.id === session.data.user?.id,
+  );
+  // Moderators (posts.manage) remove someone else's club post with a reason.
+  const canModerate = !isAuthor && Boolean(post.club && post.can_remove);
+  const deletePost = useDeletePostMutation(post.author?.username);
+  const removeClubPost = useRemoveClubPostMutation(post.club?.id ?? "", post.club?.slug);
+  const onRemoved = {
+    onSuccess: () => toast.add({ title: "Post removed", type: "success" }),
+    onError: (e: unknown) => toast.add({ title: apiErrorMessage(e), type: "error" }),
+  };
 
   const media: MediaListExtended[] = post.media.sort(
     (a, b) => a.position - b.position,
@@ -190,14 +213,25 @@ const PostCard = ({
                 <DropdownMenuItem className={"p-4 cursor-pointer"}>
                   Not interested
                 </DropdownMenuItem>
-                {session && session.data && session.data.authenticated &&
-                  post.author.id === session.data.user.id && (
+                {isAuthor && (
                     <DropdownMenuItem
                       variant="destructive"
                       className={"p-4 cursor-pointer"}
                       onClick={() => setAttemptRemove(true)}
                     >
                       Remove
+                    </DropdownMenuItem>
+                  )}
+                {canModerate && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      className={"p-4 cursor-pointer"}
+                      onClick={() => {
+                        setRemovalReason("");
+                        setModerating(true);
+                      }}
+                    >
+                      Remove as moderator
                     </DropdownMenuItem>
                   )}
               </DropdownMenuGroup>
@@ -302,9 +336,53 @@ const PostCard = ({
         description="This action cannot be undone."
         onConfirm={() => {
           setAttemptRemove(false);
+          deletePost.mutate(post.id, onRemoved);
         }}
         variant={"destructive"}
       />
+      {canModerate && (
+        <ResponsiveDialog
+          open={moderating}
+          onOpenChange={setModerating}
+          title="Remove this post"
+          description={`The author, ${post.author?.username}, is notified with your reason.`}
+        >
+          <div className="space-y-3 p-2">
+            <label htmlFor={`removal-reason-${post.id}`}>
+              Reason{post.removal_needs_reason ? " (required)" : ""}
+            </label>
+            <textarea
+              id={`removal-reason-${post.id}`}
+              className="w-full border rounded-md p-2"
+              rows={3}
+              value={removalReason}
+              onChange={(e) => setRemovalReason(e.target.value)}
+            />
+            <Button
+              className="w-full"
+              variant="destructive"
+              disabled={
+                removeClubPost.isPending ||
+                (Boolean(post.removal_needs_reason) && !removalReason.trim())
+              }
+              onClick={() =>
+                removeClubPost.mutate(
+                  { postId: post.id, reason: removalReason.trim() },
+                  {
+                    ...onRemoved,
+                    onSuccess: () => {
+                      onRemoved.onSuccess();
+                      setModerating(false);
+                    },
+                  },
+                )
+              }
+            >
+              Remove post
+            </Button>
+          </div>
+        </ResponsiveDialog>
+      )}
     </>
   );
 };

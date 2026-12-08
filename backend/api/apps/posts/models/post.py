@@ -82,8 +82,18 @@ class Post(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
 
-    # Soft delete
+    # Soft delete. `soft_delete()` keeps is_deleted and deleted_at in step.
     is_deleted = models.BooleanField(default=False)
+    # Set when someone other than the author removed the post (a club
+    # moderator with posts.manage); the author is told the reason.
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='removed_posts',
+    )
+    deletion_reason = models.TextField(blank=True, null=True)
 
     class Meta:
         ordering = ['-created_at']
@@ -171,12 +181,22 @@ class Post(models.Model):
         media_list.sort(key=lambda x: x['order'])
         return media_list
 
-    def soft_delete(self):
-        """Soft delete the post"""
+    def soft_delete(self, *, by=None, reason: str | None = None):
+        """Soft delete the post. `by`/`reason` record a moderator removal."""
+        self.is_deleted = True
         self.deleted_at = timezone.now()
-        self.save()
+        self.deleted_by = by
+        self.deletion_reason = reason
+        self.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by', 'deletion_reason', 'updated_at'])
 
     def restore(self):
         """Restore a soft-deleted post"""
+        self.is_deleted = False
         self.deleted_at = None
-        self.save()
+        self.deleted_by = None
+        self.deletion_reason = None
+        self.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by', 'deletion_reason', 'updated_at'])
+
+    @property
+    def removed_by_moderator(self) -> bool:
+        return self.is_deleted and self.deleted_by_id is not None and self.deleted_by_id != self.author_id

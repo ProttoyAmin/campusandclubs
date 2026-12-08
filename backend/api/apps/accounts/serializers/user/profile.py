@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from core.policies.public_access import HideFromVisitorsMixin
 from typing import Any
 from apps.accounts import models
 from rest_framework import serializers
@@ -59,7 +60,9 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ['password']
 
 
-class UserMinimalSerializer(serializers.ModelSerializer):
+class UserMinimalSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
+    # Logged-out visitors never get an email (see core.policies.public_access).
+    visitor_hidden_fields = ("email",)
     avatar = serializers.SerializerMethodField()
     is_following = serializers.SerializerMethodField()
     is_followed_by = serializers.SerializerMethodField()
@@ -117,8 +120,14 @@ class UserMinimalSerializer(serializers.ModelSerializer):
         return None
 
 
-class UserProfileSerializer(serializers.ModelSerializer):
+class UserProfileSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
     """Detailed user profile with club, post, and follow information"""
+    # Personal and account data logged-out visitors don't get
+    # (see core.policies.public_access).
+    visitor_hidden_fields = (
+        "email", "emails", "preferences", "date_of_birth", "last_login",
+        "is_status_manual", "status", "last_active", "pending_requests_count",
+    )
     from apps.institutes.serializers.affiliates import InstituteAffiliateForUserSerializer
     # Personal info
     # department = serializers.SerializerMethodField()
@@ -217,7 +226,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
         # If no specific fields requested, return full representation
         if not requested_fields:
-            return super().to_representation(instance)
+            return super().to_representation(instance)  # strips via HideFromVisitorsMixin
 
         # Build representation only for requested fields
         representation = {}
@@ -242,7 +251,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
                         representation[field_name] = field.get_attribute(
                             instance)
 
-        return representation
+        return self.strip_for_visitors(representation)
 
     def update(self, instance: models.User, validated_data):
         # If status is being updated, it's a manual change

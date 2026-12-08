@@ -125,6 +125,11 @@ const ClubPrivacySettings = () => {
                     </Button>
                 </div>
             </AppSnackbar>
+            {(club.join_mode === "application" || form.getValues("access") === "application") && (
+                <>
+                    TODO: show active membership application form here
+                </>
+            )}
         </div>
     );
 };

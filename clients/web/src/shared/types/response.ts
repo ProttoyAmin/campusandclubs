@@ -1,5 +1,9 @@
 export interface APIError {
-    detail: string;
+    errors: {
+        message: string;
+        code: string;
+        param?: string
+    }[]
 
 }
 

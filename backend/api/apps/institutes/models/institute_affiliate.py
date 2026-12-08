@@ -82,5 +82,4 @@ class InstituteAffiliate(models.Model):
         ]
 
     def __str__(self) -> str:
-        # type: ignore
         return f"{self.user.username} • {self.institute.name} ({self.get_role_display()})"

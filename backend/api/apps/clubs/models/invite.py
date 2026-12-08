@@ -10,6 +10,7 @@ from django.conf import settings
 from apps.clubs.models import Membership
 from apps.clubs.models.enums import InviteType, InviteStatus
 
+
 def generate_code(length=8):
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
     return ''.join(secrets.choice(alphabet) for _ in range(length))
@@ -45,8 +46,8 @@ class Invite(models.Model):
     )
 
     code = models.CharField(
-        max_length=16, 
-        unique=True, 
+        max_length=16,
+        unique=True,
         db_index=True,
     )
 
@@ -64,13 +65,13 @@ class Invite(models.Model):
     max_uses = models.PositiveIntegerField(null=True, blank=True)
     uses = models.PositiveIntegerField(default=0)
 
-    # TODO: auto-assign role when joining club via this invite
-    # role = models.ForeignKey(
-    #     'Role',
-    #     on_delete=models.SET_NULL,
-    #     null=True, blank=True,
-    #     related_name='invites'
-    # )
+    # Given to whoever accepts the invite (see InviteService.accept_invite).
+    role = models.ForeignKey(
+        'Role',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='invites'
+    )
 
     status = models.CharField(
         max_length=10, choices=InviteStatus, default=InviteStatus.ONGOING)
@@ -122,7 +123,7 @@ class Invite(models.Model):
     @property
     def is_expired(self):
         """Check if the invitation has expired"""
-        # if self.status == InviteStatus.ONGOING: 
+        # if self.status == InviteStatus.ONGOING:
         #     return False
         if self.expires_at is None:
             return False
@@ -140,7 +141,8 @@ class Invite(models.Model):
     def clean(self):
         if self.invite_type == InviteType.CLUB:
             if not self.club or self.event:
-                raise ValidationError("Club invites must have a club and no event.")
+                raise ValidationError(
+                    "Club invites must have a club and no event.")
         elif self.invite_type == InviteType.EVENT:
             if not self.event:
                 raise ValidationError("Event invites must have an event.")
@@ -172,6 +174,7 @@ class Invite(models.Model):
         alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
         return ''.join(secrets.choice(alphabet) for _ in range(length))
 
+
 class InviteUsage(models.Model):
     """
     Track individual uses of an invite link.
@@ -197,5 +200,3 @@ class InviteUsage(models.Model):
             models.Index(fields=['invite', 'used_at']),
             models.Index(fields=['user', 'used_at']),
         ]
-
-    

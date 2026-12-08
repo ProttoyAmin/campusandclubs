@@ -109,14 +109,20 @@ class MemberDetailSerializer(serializers.ModelSerializer):
     permissions = serializers.SerializerMethodField()
     departments = MemberDepartmentSerializer(source="department_memberships", many=True, read_only=True)
     affiliations = serializers.SerializerMethodField()
+    # Every stint in this club, newest first (roles snapshotted when each ended)
+    periods = serializers.SerializerMethodField()
 
     class Meta:
         model = Membership
         fields = [
             "id", "joined_at", "joined_method", "is_owner", "rank",
             "user", "primary_role", "roles", "everyone_role", "permissions",
-            "departments", "affiliations",
+            "departments", "affiliations", "periods",
         ]
+
+    def get_periods(self, obj: Membership):
+        from apps.clubs.serializer.membership.leave import MembershipPeriodSerializer
+        return MembershipPeriodSerializer(obj.periods.order_by("-joined_at"), many=True).data
 
     def _child_context(self, obj: Membership) -> dict:
         request = self.context.get("request")

@@ -49,7 +49,7 @@ class MembershipAwarePolicy(Policy[ActorT, RecordT]):
     @property
     def is_owner(self) -> bool:
         club = self.club
-        return bool(club and getattr(self.actor, "pk", None) == club.owner_id)
+        return bool(club and getattr(self.actor, "pk", None) == club.owner.id)
 
     @property
     def is_member(self) -> bool:

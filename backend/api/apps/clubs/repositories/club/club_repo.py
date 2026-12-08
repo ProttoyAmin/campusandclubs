@@ -30,16 +30,22 @@ class ClubRepository(BaseRepository[Club]):
         """Public clubs, plus any club the user is a member of."""
         if isinstance(user, AnonymousUser):
             return self.get_queryset().filter(privacy=Visibility.PUBLIC)
-        return self.get_queryset().filter(Q(privacy=Visibility.PUBLIC) | Q(members=user) | Q(privacy=Visibility.PRIVATE))
+        # Secret clubs only for their active members (not people who left).
+        return self.get_queryset().filter(
+            Q(privacy=Visibility.PUBLIC)
+            | Q(privacy=Visibility.PRIVATE)
+            | Q(memberships__user=user, memberships__left_at__isnull=True)
+        ).distinct()
 
     def update_club_settings(self, pk: uuid.UUID, dto: ClubUpdateSettingsDTO):
         club = self.get_queryset().get(pk=pk)
         club.privacy = dto.privacy
         club.scope = dto.scope
         club.join_mode = dto.join_mode
+        club.access = dto.join_mode  # joining reads `access`; keep both in step
         club.status = dto.status
         club.full_clean()
-        club.save(update_fields=["privacy", "scope", "join_mode", "status"])
+        club.save(update_fields=["privacy", "scope", "join_mode", "access", "status"])
         return club
 
     def update_club_privacy_join_mode(self, club: Club, dto: ClubPrivacyJoinModeDTO) -> Club:
@@ -57,7 +63,9 @@ class ClubRepository(BaseRepository[Club]):
         return club
 
     def joined_by(self, user) -> QuerySet[Club]:
-        return self.get_queryset().filter(members=user)
+        """Clubs where `user` is an active member."""
+        return self.get_queryset().filter(
+            memberships__user=user, memberships__left_at__isnull=True).distinct()
 
     def search(self, queryset: QuerySet[Club], term: str) -> QuerySet[Club]:
         return queryset.filter(
@@ -184,16 +192,16 @@ class ClubRepository(BaseRepository[Club]):
             .annotate(
                 member_count=Count("members", distinct=True),
                 recent_posts=Count(
-                    "club_posts",
-                    filter=Q(club_posts__created_at__gte=week_ago),
+                    "posts",
+                    filter=Q(posts__created_at__gte=week_ago),
                 ),
                 recent_events=Count(
                     "events",
                     filter=Q(events__created_at__gte=week_ago),
                 ),
                 trending_score=(
-                    Count("club_posts", filter=Q(
-                        club_posts__created_at__gte=week_ago)) * 2
+                    Count("posts", filter=Q(
+                        posts__created_at__gte=week_ago)) * 2
                     + Count("events", filter=Q(events__created_at__gte=week_ago)) * 3
                     + Count("members", distinct=True) * 0.5
                 ),
@@ -208,14 +216,15 @@ class ClubRepository(BaseRepository[Club]):
             .filter(status=ClubStatus.ACTIVE, privacy=Visibility.PUBLIC)
             .filter(
                 Q(name__icontains=query)
-                | Q(origin__icontains=query)
+                | Q(origin__name__icontains=query)
+                | Q(origin__code__iexact=query)
                 | Q(about__icontains=query)
                 | Q(slug__icontains=query)
             )
             .distinct()
             .annotate(
                 member_count=Count("members", distinct=True),
-                post_count=Count("club_posts", distinct=True),
+                post_count=Count("posts", distinct=True),
             )
             .order_by("-member_count", "-created_at")
         )
@@ -224,10 +233,11 @@ class ClubRepository(BaseRepository[Club]):
         """Public clubs filtered by origin."""
         return (
             self.get_queryset()
-            .filter(status=ClubStatus.ACTIVE, privacy=Visibility.PUBLIC, origin__iexact=origin)
+            .filter(status=ClubStatus.ACTIVE, privacy=Visibility.PUBLIC, )
+            .filter(Q(origin__code__iexact=origin) | Q(origin__name__iexact=origin))
             .annotate(
                 member_count=Count("members", distinct=True),
-                post_count=Count("club_posts", distinct=True),
+                post_count=Count("posts", distinct=True),
             )
             .order_by("-member_count", "-created_at")
         )

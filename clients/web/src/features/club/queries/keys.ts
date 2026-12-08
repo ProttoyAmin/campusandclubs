@@ -31,6 +31,17 @@ export const clubKeys = {
     applicationForms: (clubId: string) => ["application_forms", clubId] as const,
     /** useMembers(clubId) */
     members: (clubId: string) => ["members", clubId] as const,
+    /** useClubSettings(clubId); prefix of the preferences key */
+    settings: (clubId: string) => ["club", clubId, "settings"] as const,
+    preferences: (clubId: string) => ["club", clubId, "settings", "preferences"] as const,
+    /** useSanctions(clubId, filters) */
+    sanctions: (clubId: string) => ["club", clubId, "sanctions"] as const,
+    /** useMySanctions(clubId) */
+    mySanctions: (clubId: string) => ["club", clubId, "sanctions", "me"] as const,
+    /** useLeaveApplications(clubId, status) */
+    leaveApplications: (clubId: string) => ["club", clubId, "leave-applications"] as const,
+    /** useMemberDetail(clubId, username) */
+    memberDetail: (clubId: string, username: string) => ["club", clubId, "members", username] as const,
 };
 
 /** Keys owned by other features that club writes affect. */

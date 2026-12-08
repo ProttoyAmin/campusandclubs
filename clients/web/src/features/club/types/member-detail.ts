@@ -1,3 +1,4 @@
+import type { MembershipPeriod } from "./admin";
 export interface Rank {
   top: number;
   total: number;
@@ -81,6 +82,8 @@ export interface MemberDetail {
   permissions: MemberPermission[];
   departments: MemberDepartment[];
   affiliations: MemberAffiliation[];
+  /** Every stay in the club, newest first (rejoins after leaving or a kick). */
+  periods?: MembershipPeriod[];
 }
 
 export interface MemberDetailResponse {

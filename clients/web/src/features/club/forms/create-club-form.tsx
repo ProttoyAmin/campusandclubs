@@ -138,11 +138,9 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
                     </SelectContent>
                   </Select>
                   {(!props.affiliations || props.affiliations.length === 0) && (
-                    <>
-                      <FieldLabel className="text-xs text-orange-400">
-                        You need to join an institute to create a club with an origin. You can claim one from the settings page.
-                      </FieldLabel>
-                    </>
+                    <FieldLabel className="text-xs text-orange-400">
+                      You need to join an institute to create a club with an origin. You can claim one from the settings page.
+                    </FieldLabel>
                   )}
                   <FieldLabel className="text-xs text-orange-400">
                     Clubs with no origin will be treated as a Local club.

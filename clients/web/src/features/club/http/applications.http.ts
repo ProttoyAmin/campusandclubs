@@ -6,7 +6,7 @@ import type {
 } from "@campus/api";
 import { BaseClient } from "@/settings/api";
 import { config } from "@/settings/app";
-import type { QuestionType } from "@/components/forms/club/apply-club";
+import type { QuestionType } from "../components/club/application-forms";
 
 
 export type Applications = MembershipApplicationCreate & {
@@ -38,9 +38,11 @@ export class ClubsApplicationsClient extends BaseClient<
     super(config.api.v1.clubs.base);
   }
 
-  public async list(clubId: string) {
-    return this.client.get<Applications[]>(
+  /** Paginated since the admin-flow backend change; `status` filters on the server. */
+  public async list(clubId: string, status?: string) {
+    return this.client.get<{ count: number; next: string | null; previous: string | null; results: Applications[] }>(
       `${this.endpoint}${clubId}/applications/`,
+      { params: { page_size: 100, ...(status ? { status } : {}) } },
     );
   }
 

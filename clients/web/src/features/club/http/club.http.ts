@@ -77,19 +77,59 @@ export type PaginaatedInvitesResponse = {
   results: InviteResponse[];
 };
 
-export type ClubPermissionsResponse = {
-  id: number;
-  name: string;
-  codename: string
+/** One permission inside a tier group (permission_registry.grouped()). */
+export type ClubPermissionsType = {
+  codename: string;
+  label: string;
+  description: string;
+  resource: string;
+  action: string;
+  weight: number;
+  implies: Array<string>
 }
+
+export type ClubPermissionsResponse = {
+  club_id: string;
+  club_name: string;
+  total_permissions: number;
+  permissions: string[];
+  details: {
+    id: number;
+    name: string;
+    weight: number;
+    codename: string
+  }[]
+  groups: ClubPermissionGroup[]
+}
+
+export type ClubPermissionTier = "content" | "people" | "governance";
+
+/** A tier of permissions, lightest first. */
+export type ClubPermissionGroup = {
+  tier: ClubPermissionTier;
+  label: string;
+  permissions: ClubPermissionsType[];
+};
+
+/** A permission as it appears on a role (RoleDetailSerializer.get_permissions). */
+export type RolePermission = {
+  id: number;
+  codename: string;
+  name: string;
+  weight: number;
+};
 
 export type Role = {
   id: string
   name: string
-  permissions: Array<ClubPermissionsResponse>
+  permissions: Array<RolePermission>
   is_default: boolean
   color: string
   user_count: number
+  rank: {
+    top: number
+    total: number
+  }
   memberships: {
     id: number
     member: UserMinimal
@@ -277,10 +317,10 @@ export class ClubClient extends BaseClient<
     return response;
   }
 
-  async getClubPermissions(): Promise<AxiosResponse<ClubPermissionsResponse[]>> {
-    const response = await this.client.get<ClubPermissionsResponse[]>
+  async getClubPermissions(clubId: string): Promise<AxiosResponse<ClubPermissionsResponse>> {
+    const response = await this.client.get<ClubPermissionsResponse>
       (
-        `${this.endpoint}permissions/`
+        `${this.endpoint}${clubId}/permissions/`
       );
     return response;
   }

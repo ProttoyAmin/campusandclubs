@@ -23,6 +23,25 @@ const ClubScopeSettings = React.lazy(
   () => import("./pages/private/config-club/c-settings/scope"),
 );
 
+const ClubPreferencesSettings = React.lazy(
+  () => import("./pages/private/config-club/c-settings/preferences"),
+);
+const ClubProfileSettings = React.lazy(
+  () => import("./pages/private/config-club/c-settings/profile"),
+);
+const ClubStatusSettings = React.lazy(
+  () => import("./pages/private/config-club/c-settings/status"),
+);
+const ClubMediaSettings = React.lazy(
+  () => import("./pages/private/config-club/c-settings/media"),
+);
+const BannedMembers = React.lazy(
+  () => import("./pages/private/config-club/c-settings/banned-members"),
+);
+const LeaveApplications = React.lazy(
+  () => import("./pages/private/config-club/submissions/leave-applications"),
+);
+
 const Permissions = React.lazy(
   () => import("./pages/private/config-club/permissions-page"),
 );
@@ -164,6 +183,11 @@ export const clubRoutes = [
         element: <SubmissionForm />,
       },
       {
+        id: "club-submissions-leaves",
+        path: routes.club.private.config.submissions.leaves,
+        element: <LeaveApplications />,
+      },
+      {
         id: "club-requests-layout",
         path: routes.club.private.config.requests.base,
         element: <ClubRequestsLayout />,
@@ -204,6 +228,31 @@ export const clubRoutes = [
         id: "club-settings-scope",
         path: routes.club.private.config.settings.scope,
         element: <ClubScopeSettings />,
+      },
+      {
+        id: "club-settings-preferences",
+        path: routes.club.private.config.settings.preferences,
+        element: <ClubPreferencesSettings />,
+      },
+      {
+        id: "club-settings-profile",
+        path: routes.club.private.config.settings.profile,
+        element: <ClubProfileSettings />,
+      },
+      {
+        id: "club-settings-status",
+        path: routes.club.private.config.settings.status,
+        element: <ClubStatusSettings />,
+      },
+      {
+        id: "club-settings-media",
+        path: routes.club.private.config.settings.media,
+        element: <ClubMediaSettings />,
+      },
+      {
+        id: "club-settings-bans",
+        path: routes.club.private.config.settings.bans,
+        element: <BannedMembers />,
       },
     ],
   },

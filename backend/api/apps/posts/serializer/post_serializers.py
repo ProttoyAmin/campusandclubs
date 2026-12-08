@@ -48,6 +48,10 @@ class PostSerializer(serializers.ModelSerializer):
     is_liked = serializers.SerializerMethodField()
     is_shared = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
+    # Can the viewer remove this post? Authors always can; in a club, members
+    # with posts.manage who outrank the author can too (with a reason).
+    can_remove = serializers.SerializerMethodField()
+    removal_needs_reason = serializers.SerializerMethodField()
 
     # Original post info (for reposts)
     original_post_data = serializers.SerializerMethodField()
@@ -70,7 +74,7 @@ class PostSerializer(serializers.ModelSerializer):
             'title', 'is_pinned', 'content', 'media',
             'original_post', 'original_post_data',
             'like_count', 'comment_count', 'share_count', 'repost_count',
-            'is_liked', 'is_shared', 'can_edit',
+            'is_liked', 'is_shared', 'can_edit', 'can_remove', 'removal_needs_reason',
             'likes_url', 'comments_url', 'shares_url',
             'like_toggle_url', 'share_toggle_url', 'repost_url',
             'is_public', 'created_at', 'updated_at'
@@ -207,6 +211,35 @@ class PostSerializer(serializers.ModelSerializer):
         if request and request.user.is_authenticated:
             return obj.author == request.user
         return False
+
+    def _viewer(self):
+        request = self.context.get('request')
+        user = getattr(request, 'user', None)
+        return user if user is not None and user.is_authenticated else None
+
+    def _can_moderate(self, obj: Post) -> bool:
+        """posts.manage + outranks the author, cached per club for this response."""
+        viewer = self._viewer()
+        if viewer is None or not obj.club_id:
+            return False
+        from apps.clubs.policies.club import ClubPolicy
+        cache = self.context.setdefault('_club_policies', {})
+        policy = cache.get(obj.club_id)
+        if policy is None:
+            policy = cache[obj.club_id] = ClubPolicy(viewer, obj.club)
+        if not policy.has_permission('posts.manage'):
+            return False
+        return policy.can_moderate_post(obj).allowed
+
+    def get_can_remove(self, obj: Post) -> bool:
+        viewer = self._viewer()
+        if viewer is None:
+            return False
+        return obj.author_id == viewer.pk or self._can_moderate(obj)
+
+    def get_removal_needs_reason(self, obj: Post) -> bool:
+        viewer = self._viewer()
+        return bool(viewer and obj.author_id != viewer.pk and self._can_moderate(obj))
 
     def get_original_post_data(self, obj):
         """Return lightweight data about original post if this is a repost"""

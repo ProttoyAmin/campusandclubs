@@ -6,9 +6,12 @@ export class ClubApplicationsService {
     private applicationClient = applicationClient;
     constructor() { }
 
-    async applications(clubId: string) {
-        const response = await this.applicationClient.list(clubId);
-        return response.data;
+    /** The first 100 applications (the list endpoint is paginated now). */
+    async applications(clubId: string, status?: string) {
+        const response = await this.applicationClient.list(clubId, status);
+        const data = response.data as unknown;
+        // Older backends returned a plain array.
+        return Array.isArray(data) ? (data as typeof response.data.results) : response.data.results;
     }
 
     async application(clubId: string, applicationID: string) {

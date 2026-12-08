@@ -11,15 +11,7 @@ import { Button } from "design/components/ui/button";
 import { Controller, useForm } from "react-hook-form";
 import { Textarea } from "design/components/ui/textarea";
 import { Input } from "design/components/ui/input";
-
-export type QuestionType = "short_text" | "long_text" | "phone" | "email" | "file";
-
-export type Question = {
-  id: string;
-  question: string;
-  type: QuestionType;
-  required: boolean;
-};
+import type { Question } from "@/features/club/components/club/application-forms";
 
 type ClubApplicationProps = {
   onSubmit: (data: MembershipApplicationCreateRequest) => void;

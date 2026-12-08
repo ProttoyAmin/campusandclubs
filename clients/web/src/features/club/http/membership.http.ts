@@ -34,6 +34,10 @@ export interface Member {
   primary_role_details: RoleDetails;
   joined_method: string;
   joined_at: string; // ISO 8601 date string (e.g., "2026-07-30T03:14:01.756818Z")
+  /** When their running timeout ends, or null. */
+  timed_out_until?: string | null;
+  /** Id of their pending leave request, or null. */
+  pending_leave_request?: string | null;
 }
 
 export type ClubMembershipResponse = {

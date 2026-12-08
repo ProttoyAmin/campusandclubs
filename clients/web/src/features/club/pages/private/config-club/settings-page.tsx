@@ -1,36 +1,21 @@
 import { clubConfigSettingsMenu } from "@/config/menu";
-import ClubSettingsForm from "@/components/forms/club/club-settings";
 import { useClubOutlet } from "@/features/club/context/club-layout-context";
-import { useUpdateClub } from "@/features/club/hooks/club.hooks";
-import { toast } from "design/components/ui/toast";
-import type { ClubSettingsRequest } from "validation/club";
+import { useClubAccess } from "@/features/club/access";
 import Menu from "@/shared/components/menu";
 
+/** /config/settings/: the list of settings pages this member can open. */
 const ClubSettingsPage = () => {
   const { club } = useClubOutlet();
-  const { update } = useUpdateClub(club.slug);
-  const updateSettings = update(club.id || '');
+  const access = useClubAccess();
+  const slug = club.slug || "";
 
-
-  const handleSubmit = (data: ClubSettingsRequest) => {
-    console.log("Form submitted successfully:", data);
-
-    updateSettings.mutate(data, {
-      onSuccess: () => {
-        toast.add({
-          title: "Club settings updated successfully",
-          type: "success",
-        });
-      },
-      onError: (error) => {
-        toast.add({ title: error.response.data.detail, type: "error" });
-      },
-    });
-  };
+  const items = clubConfigSettingsMenu(slug).filter((item) =>
+    access.canAccessPath(typeof item.link === "function" ? item.link(slug) : item.link),
+  );
 
   return (
     <div className="flex w-full justify-center">
-      <Menu items={clubConfigSettingsMenu(club.slug || '')} />
+      <Menu items={items} />
     </div>
   );
 };

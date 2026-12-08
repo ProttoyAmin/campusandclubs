@@ -1,4 +1,5 @@
 from rest_framework.response import Response
+from core.policies.public_access import PublicRead
 from django.shortcuts import render, get_object_or_404
 from django.utils import timezone
 from django.contrib.contenttypes.models import ContentType
@@ -338,7 +339,7 @@ def upload_profile_picture(request: Request):
 
 
 @api_view(['GET'])
-@permission_classes([permissions.AllowAny])
+@permission_classes([PublicRead])
 def get_user_posts(request, user_id) -> Response:
     """
     Get all posts created by a user (both user posts and club posts)
@@ -351,14 +352,13 @@ def get_user_posts(request, user_id) -> Response:
 
     user = get_object_or_404(models.User, pk=user_id)
 
-    user_policy = UserPolicy(actor=user, record=request.user)
-
-    if request.user.is_authenticated:
-        if not user_policy.can_view_posts(viewer=request.user):
-            return Response(
-                {'detail': 'You do not have permission to view this user\'s posts.'},
-                status=status.HTTP_403_FORBIDDEN
-            )
+    # actor = the viewer (maybe a visitor), record = the profile owner.
+    user_policy = UserPolicy(actor=request.user, record=user)
+    if not user_policy.can_view_posts(viewer=request.user):
+        return Response(
+            {'detail': 'You do not have permission to view this user\'s posts.'},
+            status=status.HTTP_403_FORBIDDEN
+        )
 
     # Get query parameters
     # post_type = request.query_params.get('post_type')

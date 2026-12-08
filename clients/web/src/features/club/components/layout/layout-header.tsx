@@ -1,4 +1,4 @@
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { paths } from "@/settings/routes";
 
 import ClubDropdown from "../club/club-dropdown";
@@ -42,7 +42,6 @@ export function ClubLayoutHeaderSkeleton() {
 const ClubLayoutHeader = ({
   club,
   isLoading,
-
   headerTitle,
   slug,
   handleJoin,
@@ -58,7 +57,6 @@ const ClubLayoutHeader = ({
   const { leave } = useUpdateClub(club?.slug);
   const leaveClub = leave(club?.id || "");
   const navigate = useNavigate();
-  const location = useLocation();
   const { canOpenConfig } = useClubAccess();
 
   const handleLeave = () => {
@@ -75,15 +73,13 @@ const ClubLayoutHeader = ({
       onSuccess: () => {
         toast.add({
           title: "Left",
-          // description: "Club left successfully",
           type: "success",
         });
       },
       onError: (error) => {
         toast.add({
           title: "Error leaving club",
-          // @ts-ignore
-          description: error?.response?.data?.detail?.message,
+          description: error?.response?.data?.errors[0]?.message,
           type: "error",
         });
       },
@@ -147,8 +143,8 @@ const ClubLayoutHeader = ({
                     club?.is_member
                       ? "ghost"
                       : club?.application &&
-                          //@ts-ignore
-                          club?.application?.status === "pending"
+                        //@ts-ignore
+                        club?.application?.status === "pending"
                         ? "secondary"
                         : "default"
                   }

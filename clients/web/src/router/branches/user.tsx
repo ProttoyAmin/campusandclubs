@@ -1,6 +1,33 @@
 import { routes } from "@/settings/routes";
-import { pageTitle } from "../meta";
-import type { RouteNode } from "../types";
+import { loadForMeta, metaDescription, pageTitle } from "../meta";
+import type { MetaDescriptor, NodeLoader, RouteNode } from "../types";
+import type { UserProfile } from "@campus/api";
+
+/**
+ * Loads the profile for its meta. Same key and fetcher as `useUser(username)`,
+ * so the profile page reads it from the cache instead of fetching it again.
+ */
+const userLoader: NodeLoader = ({ params }, { queryClient, env }) =>
+    loadForMeta(async () => {
+        const { accounts } = await import("@/features/user/services/account.service");
+        return queryClient.ensureQueryData({
+            // Server = logged-out view, cached apart from the signed-in one.
+            queryKey: env === "server" ? ["users", params.username, "public"] : ["users", params.username],
+            queryFn: () => accounts.user.userByUsername(params.username!),
+        });
+    });
+
+/** Name, bio and avatar from `userLoader`'s data. Private profiles may omit some. */
+const userProfileMeta: MetaDescriptor = ({ params, data }) => {
+    const user = data as Partial<UserProfile> | null;
+    const handle = `@${user?.username ?? params.username ?? "profile"}`;
+    const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
+    return {
+        title: pageTitle(name ? `${name} (${handle})` : handle),
+        description: metaDescription(user?.bio),
+        image: user?.avatar || undefined,
+    };
+};
 
 /** Children of the pathless UserProfileLayout branch. */
 export const userBranch: RouteNode[] = [
@@ -10,9 +37,8 @@ export const userBranch: RouteNode[] = [
         page: () => import("@/features/user/pages/public/Profile"),
         // Not a section of its own: show back whenever the user came from another page.
         handle: { parent: "history" },
-        meta: ({ params }) => ({
-            title: pageTitle(`@${params.username ?? "profile"}`),
-        }),
+        loader: userLoader,
+        meta: userProfileMeta,
         children: [
             {
                 id: "user-profile-posts",

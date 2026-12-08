@@ -58,6 +58,80 @@ class MembershipRepository(BaseRepository[Membership]):
         )
         return self.get_queryset().get(club=club, user=user)
 
+    def admit(
+        self,
+        club: Club,
+        user: User,
+        *,
+        join_method: JoinMethod,
+        application=None,
+    ) -> Membership:
+        """
+        Make `user` an active member: create the row, or reactivate it if
+        they left before (one row per user and club). Roles start empty;
+        @everyone applies to every active member automatically.
+        """
+        existing = self.get_queryset().filter(club=club, user=user).first()
+        if existing is None:
+            membership = self.create(
+                club=club,
+                user=user,
+                joined_method=join_method,
+                application=application,
+            )
+        else:
+            membership = existing
+            membership.left_at = None
+            membership.joined_at = timezone.now()
+            membership.joined_method = join_method
+            fields = ["left_at", "joined_at", "joined_method"]
+            if application is not None:
+                membership.application = application
+                fields.append("application")
+            membership.save(update_fields=fields)
+
+        self.open_period(membership)
+        return membership
+
+    # ---- membership periods (history) -------------------------------------
+
+    def open_period(self, membership: Membership):
+        """Start a history period for this join (no-op if one is already open)."""
+        from apps.clubs.models import MembershipPeriod
+
+        period = MembershipPeriod.objects.filter(membership=membership, left_at__isnull=True).first()
+        if period is None:
+            period = MembershipPeriod.objects.create(
+                membership=membership,
+                joined_at=membership.joined_at,
+                joined_method=membership.joined_method,
+            )
+        return period
+
+    def snapshot_roles(self, membership: Membership) -> list[dict]:
+        """The member's assigned roles (not @everyone) with their permissions."""
+        roles = membership.roles.prefetch_related("permissions").all()
+        return [
+            {
+                "id": str(role.id),
+                "name": role.name,
+                "color": role.color,
+                "is_primary": role.id == membership.primary_role_id,
+                "permissions": sorted(p.codename for p in role.permissions.all()),
+            }
+            for role in roles
+        ]
+
+    def snapshot_departments(self, membership: Membership) -> list[dict]:
+        return [
+            {"id": str(link.department_id), "name": link.department.name}
+            for link in membership.department_memberships.select_related("department")
+        ]
+
+    def periods_for(self, membership: Membership):
+        from apps.clubs.models import MembershipPeriod
+        return MembershipPeriod.objects.filter(membership=membership).order_by("-joined_at")
+
     def get_member_detail(self, club_pk: str, username: str) -> Membership | None:
         """
         One active membership, found by the member's username, with everything the member-details page shows:
@@ -93,9 +167,27 @@ class MembershipRepository(BaseRepository[Membership]):
     def membership_exists(self, club: Club, user: User) -> bool:
         return self.filter(club=club, user=user, left_at__isnull=True).exists()
 
-    def leave(self, membership: Membership) -> None:
+    def leave(self, membership: Membership, *, reason=None, leave_application=None) -> None:
+        """
+        Soft leave: snapshot roles and departments into the open period, close
+        it, then clear roles and department links and set `left_at`. The
+        membership row itself is kept for history.
+        """
+        from apps.clubs.models.enums import LeaveReason
+
+        now = timezone.now()
+        period = self.open_period(membership)
+        period.roles_snapshot = self.snapshot_roles(membership)
+        period.departments_snapshot = self.snapshot_departments(membership)
+        period.left_at = now
+        period.left_reason = reason or LeaveReason.LEFT
+        period.leave_application = leave_application
+        period.save(update_fields=[
+            "roles_snapshot", "departments_snapshot", "left_at", "left_reason", "leave_application"])
+
         membership.roles.clear()
-        self.update(membership, primary_role=None, left_at=timezone.now())
+        membership.department_memberships.all().delete()
+        self.update(membership, primary_role=None, left_at=now)
 
     def list_for_club(
         self,

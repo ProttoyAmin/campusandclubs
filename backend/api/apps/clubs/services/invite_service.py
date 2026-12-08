@@ -11,12 +11,12 @@ from typing import Optional
 from apps.clubs.models.utils import default_invite_expires_at
 from apps.clubs.models.enums import InviteStatus
 from apps.clubs.models.enums import InviteType
-from django.core.exceptions import PermissionDenied
 from apps.clubs.policies.club import ClubPolicy
-from core.views import PolicyMixin
+from core.mixins import PolicyMixin
+from django.db.models import QuerySet
 from apps.clubs.models import Club
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import ValidationError, NotFound, PermissionDenied
 from apps.clubs.dtos.invite_dto import InviteDTO
 from apps.clubs.dtos.invite_dto import InviteAttrs
 from apps.accounts.models import User
@@ -27,8 +27,12 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+#: The default invite anyone with invites.create can make.
+DEFAULT_INVITE_DAYS = 30
+
 
 class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolicy, Club]):
+    """Club invites. invites.create may create; invites.manage lists, pauses and removes."""
     repository_class = InviteRepository
     policy_class = ClubPolicy
 
@@ -41,40 +45,75 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         self.membership_repo = MembershipRepository()
         self.usage_repo = InviteUsageRepository()
 
-    def create(self, attrs: InviteAttrs):
+    def list_club_invites(self, club: Club) -> QuerySet[Invite]:
+        self.authorize(self.policy_for(club).can_manage_invites())
+        return Invite.objects.filter(
+            invite_type=InviteType.CLUB, club=club
+        ).select_related('created_by', 'event', 'club')
+
+    def invite_action(self, invite: Invite) -> str:
+        """What the invite page should offer the viewer: login, already_joined or accept."""
+        if not getattr(self.actor, "is_authenticated", False):
+            return "login"
+        if self.policy_for(invite.club).is_member:
+            return "already_joined"
+        return "accept"
+
+    def create(self, attrs: InviteAttrs) -> Invite:
+        actor = self.require_actor()
         club = get_object_or_404(
             Club, id=attrs['club_id'], deleted_at__isnull=True)
-
-        if self.actor is None or not self.actor.is_authenticated:
-            raise PermissionDenied()
-
-        if not club:
-            raise ValidationError({'detail': 'Club not found'})
 
         if attrs.get('invite_type') != InviteType.CLUB and not attrs.get('event_id'):
             raise ValidationError(
                 {'detail': 'Event ID is required for event invites'})
 
-        policy = self.get_policy(self.actor, club).can_create_invite()
+        from apps.clubs.models import Event
 
-        if not policy.allowed:
-            raise PermissionDenied(f'{policy.reason}')
+        event = Event.objects.filter(pk=attrs.get("event_id")).first()
+
+        if attrs.get('invite_type') != InviteType.CLUB and event is None:
+            raise NotFound("Event not found.")
+
+        self.authorize(self.policy_for(club).can_create_invite())
+
+        if event is not None and event.club_id != club.pk:
+            raise NotFound("Event not found.")
+
+        # Anything beyond the default invite (30 days, no limit, no role,
+        # no message) needs roles.assign (admins have it).
+        expires_in = attrs.get("expires_in") or DEFAULT_INVITE_DAYS
+        customized = (
+            expires_in != DEFAULT_INVITE_DAYS
+            or attrs.get("max_uses")
+            or attrs.get("role_id")
+            or (attrs.get("message") or "").strip()
+        )
+        if customized:
+            self.authorize(self.policy_for(club).can_customize_invites())
+
+        role = self._invite_role(club, attrs.get("role_id"))
 
         data = InviteDTO(
             invite_type=attrs.get('invite_type'),
             club=club,
-            event=attrs.get('event_id') if attrs.get('event_id') else None,
+            event=event if attrs.get(
+                'invite_type') != InviteType.CLUB else None,
             message=attrs.get('message'),
-            created_by=self.actor,
+            created_by=actor,
             status=InviteStatus.ONGOING,
-            expires_at=default_invite_expires_at(30),
-            code=Invite.generate_code()
+            expires_at=attrs.get(
+                "expires_at") or default_invite_expires_at(expires_in),
+            code=Invite.generate_code(),
+            role=role,
+            max_uses=attrs.get("max_uses"),
+            max_age=expires_in * 24 * 60 * 60,
         )
         try:
             invite = self.repository.create(data)
         except Exception as e:
             logger.error(
-                f'Invite created failed by {self.actor} for club {club} with error {e}')
+                f'Invite creation failed by {self.actor} for club {club} with error {e}')
             raise ValidationError({'detail': f'Invite created failed {e}'})
 
         logger.info(
@@ -82,12 +121,33 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
 
         return self.repository.get(pk=invite.pk)
 
-    def accept_invite(self, code: str, request: Request) -> Invite:
-        invite = self.repository.get(code=code)
+    def _invite_role(self, club: Club, role_id) -> Role | None:
+        """An invite may carry a role: one of this club's roles (not
+        @everyone). The inviter needs roles.assign and must outrank it."""
+        if not role_id:
+            return None
+        role = Role.objects.filter(pk=role_id, club=club).first()
+        if role is None:
+            raise ValidationError(
+                {"role_id": "That role doesn't exist in this club."})
+        if role.is_everyone:
+            raise ValidationError(
+                {"role_id": "Everyone gets @everyone already; pick another role."})
 
-        logger.info(f'invite {invite}')
-        logger.info(f'invite {code}')
-        logger.info(f'invite {request}')
+        policy = self.policy_for(club)
+        self.authorize(policy.can_assign_roles(),
+                       "You need the \"Assign roles\" permission to attach a role to an invite.")
+        if not policy.is_owner and not policy.membership.outranks(role):
+            raise PermissionDenied(
+                f'"{role.name}" ranks the same as or higher than your highest role.')
+        return role
+
+    def accept_invite(self, code: str, request: Optional[Request] = None) -> Invite:
+        """Accept as the actor. `request` defaults to the one the service was built with."""
+        actor = self.require_actor()
+        request = request if request is not None else self.request
+        meta = getattr(request, "META", {}) or {}
+        invite = self.repository.get(code=code)
 
         if not invite:
             raise ValidationError({'detail': 'Invite not found'})
@@ -95,47 +155,49 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         if invite.is_expired:
             raise ValidationError({'detail': 'This invite has expired'})
 
+        if invite.status != InviteStatus.ONGOING:
+            raise ValidationError(
+                {'detail': f'This invite is {invite.status} and can\'t be used right now'})
+
         if invite.max_uses and invite.uses >= invite.max_uses:
             raise ValidationError(
                 {'detail': 'This invite has reached its maximum uses'})
 
         if invite.invite_type == InviteType.CLUB:
-            membership = self.get_policy(
-                self.actor, invite.club).membership_exists()
-            if membership:
-                raise ValidationError(
-                    {'detail': f'You are already a member of {invite.club.name}'})
+            # An invite skips the club's access rule, never its scope:
+            # exclusive needs the club's institute, intra any affiliation.
+            decision = self.policy_for(invite.club).can_accept_invite()
+            if not decision.allowed:
+                # Already a member stays a 400 (as before); scope is a 403.
+                if self.policy_for(invite.club).is_member:
+                    raise ValidationError({'detail': decision.reason})
+                self.authorize(decision)
 
-        if self.usage_repo.exists(invite=invite, user=self.actor):
+        if self.usage_repo.exists(invite=invite, user=actor):
             raise ValidationError({'detail': 'Invite already used'})
 
         dto = InviteUsageDTO(
             invite=invite,
-            user=self.actor,
-            ip_address=request.META.get('REMOTE_ADDR') or '',
-            user_agent=request.META.get('HTTP_USER_AGENT') or '',
+            user=actor,
+            ip_address=meta.get('REMOTE_ADDR') or '',
+            user_agent=meta.get('HTTP_USER_AGENT') or '',
             used_at=timezone.now()
         )
-
-        logger.info(f'IP : {request.META.get("REMOTE_ADDR")}')
-        logger.info(f'User Agent : {request.META.get("HTTP_USER_AGENT")}')
-        logger.info(f'DTO : {dto}')
 
         self.usage_repo.create(dto)
         self.repository.update_uses(code)
 
         if invite.invite_type == InviteType.CLUB:
-            self.membership_repo.create_membership_from_invite(
-                invite.club, self.actor, join_method=JoinMethod.INVITE)
-            # default_role = Role.objects.create(
-            #     club=invite.club,
-            #     name=DEFAULT_MEMBER_ROLE,
-            #     is_default=True,
-            #     color=DEFAULT_MEMBER_COLOR
-            # )
-
-            # if default_role:
-            #     self.membership_repo.add_role(new_membership, default_role, set_as_primary=True)
+            # Same path as every other join: creates or reactivates the
+            # membership and makes sure the club has its @everyone role.
+            from apps.clubs.services.club.club_service import ClubService
+            membership = ClubService(actor=self.actor).admit(
+                invite.club, actor, join_method=JoinMethod.INVITE)
+            # The invite's role (checked against the inviter when the invite
+            # was created). A role deleted since then is simply skipped.
+            role = invite.role
+            if role is not None and role.club_id == invite.club_id and not role.is_everyone:
+                self.membership_repo.add_role(membership, role)
 
         return self.repository.accept(code)
 
@@ -153,12 +215,10 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         return invite
 
     def update_invite_status(self, code: str, status: InviteStatus) -> Invite:
-        invite = self.repository.get(code=code)
+        invite = self.get_by_code(code)
 
         # invites.manage covers everyone's invites, not just your own
-        decision = self.get_policy(self.actor, invite.club).can_manage_invites()
-        if not decision.allowed:
-            raise PermissionDenied(decision.reason)
+        self.authorize(self.policy_for(invite.club).can_manage_invites())
 
         if invite.status == InviteStatus.EXPIRED or invite.is_expired:
             raise ValidationError(f'This invitation is expired')
@@ -168,14 +228,9 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
 
         return self.repository.update_status(invite.code, status)
 
-    def remove_invite(self, code: str) -> Invite:
-        invite = self.repository.get(code=code)
+    def remove_invite(self, code: str) -> None:
+        invite = self.get_by_code(code)
 
-        if not invite:
-            raise ValidationError({'detail': 'Invite not found'})
-
-        decision = self.get_policy(self.actor, invite.club).can_manage_invites()
-        if not decision.allowed:
-            raise PermissionDenied(decision.reason)
+        self.authorize(self.policy_for(invite.club).can_manage_invites())
 
         return self.repository.delete(invite)

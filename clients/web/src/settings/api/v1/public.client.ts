@@ -17,7 +17,7 @@ export class V1PublicClient {
 
   private constructor() {
     this.client = axios.create({
-      baseURL: config.api.v1.baseUrl,
+      baseURL: typeof window === "undefined" ? config.api.v1.serverBaseUrl : config.api.v1.baseUrl,
       withCredentials: true,
       xsrfCookieName: "csrftoken",
       xsrfHeaderName: "X-CSRFToken",
@@ -56,6 +56,9 @@ export class V1PublicClient {
   }
 
   private hasCsrfCookie(): boolean {
+    // No document on the server (SSR loaders only make anonymous GETs, which
+    // need no CSRF token).
+    if (typeof document === "undefined") return true;
     return document.cookie.split("; ").some((c) => c.startsWith("csrftoken="));
   }
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, type Location } from "react-router-dom";
 import { paths } from "@/settings/routes";
 import SignInForm from "../../components/forms/sign-in";
 import { useAuth } from "../../hooks/session.hook";
@@ -25,12 +25,16 @@ export function SignInSkeletonCard() {
 const SignIn: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Set by the guard / useRequireAuth: the page the visitor was on.
+  const from = (location.state as { from?: Location } | null)?.from;
   const {authState, isLoading} = useAuthOutletContext()
 
   const handleSignIn = async (data: SignInSchemaType) => {
     login.mutate(data, {
       onSuccess: () => {
-        navigate(paths.public.home, {
+        const back = from ? `${from.pathname}${from.search ?? ""}${from.hash ?? ""}` : paths.public.home;
+        navigate(back, {
           replace: true,
         });
       },

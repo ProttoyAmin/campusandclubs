@@ -14,6 +14,7 @@ import ResponsiveDropDownMenu from "@/shared/components/responsive-dropdown-menu
 import type { ClubDetailExtended } from "../../http/club.http";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, CopyLinkIcon, InfoIcon, LogOutIcon } from "@hugeicons/core-free-icons";
+import Report from "./report-club";
 
 type DropDownProps = {
   trigger: React.ReactElement;
@@ -26,6 +27,7 @@ type DropDownProps = {
 const ClubDropdown = (props: DropDownProps) => {
   const [leaving, setIsLeaving] = React.useState(false);
   const [aboutDialog, setAboutDialog] = React.useState(false);
+  const [reporting, setReporting] = React.useState(false);
   const [open, setOpen] = React.useState(false)
   const navigate = useNavigate();
 
@@ -67,7 +69,7 @@ const ClubDropdown = (props: DropDownProps) => {
             Copy link
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => setAboutDialog(true)}
+            onClick={() => setAboutDialog(!aboutDialog)}
             variant="default"
             className={"cursor-pointer p-4"}
           >
@@ -75,7 +77,7 @@ const ClubDropdown = (props: DropDownProps) => {
             About this club
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => { }}
+            onClick={() => setReporting(!reporting)}
             variant="destructive"
             className={"cursor-pointer p-4"}
           >
@@ -84,7 +86,7 @@ const ClubDropdown = (props: DropDownProps) => {
           </DropdownMenuItem>
           {props.club?.is_member && (
             <DropdownMenuItem
-              onClick={() => setIsLeaving(true)}
+              onClick={() => setIsLeaving(!leaving)}
               variant="destructive"
               className={"cursor-pointer p-4"}
             >
@@ -115,6 +117,15 @@ const ClubDropdown = (props: DropDownProps) => {
         showCloseButton={false}
       >
         <AboutClub club={props.club} />
+      </ResponsiveDialog>
+
+      <ResponsiveDialog
+        open={reporting}
+        onOpenChange={setReporting}
+        trigger={null}
+        showCloseButton={false}
+      >
+        <Report />
       </ResponsiveDialog>
     </>
   )

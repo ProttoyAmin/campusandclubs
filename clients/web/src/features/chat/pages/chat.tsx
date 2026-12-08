@@ -108,6 +108,7 @@ const Chat = () => {
         messageSend.mutate(data);
         setNewMessage("");
         stopTyping();
+        setReplying(null)
         // SENT: REST above saves it; this socket copy is only printed by the backend for now.
         socket.send(ClientEvent.ChatMessage, { chat_id: id as string, data })
     }
@@ -120,8 +121,9 @@ const Chat = () => {
         );
     }
 
-
-
+    if (replying) {
+        document.getElementById("message-send-input").focus({ preventScroll: true });
+    }
 
     return (
         <div className="flex flex-col gap-3 h-full justify-between min-h-0 max-h-[calc(100vh-4.5rem)] p-2">

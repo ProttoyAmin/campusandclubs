@@ -8,6 +8,7 @@ import CommentedVerb from './commented-verb';
 import NewPostVerb from './new-post-verb';
 import FollowRequestVerb from './follow-request-verb';
 import FollowAcceptVerb from './follow-accept-verb';
+import ClubVerb from './club-verb';
 
 const NotificationCard = ({ notification }: { notification: Notification }) => {
 
@@ -31,11 +32,14 @@ const NotificationCard = ({ notification }: { notification: Notification }) => {
                         return <FollowAcceptVerb notification={notification} />
 
                     default:
-                        return null
+                        // club_* notices carry their own sentence.
+                        return notification.verb.startsWith("club_")
+                            ? <ClubVerb notification={notification} />
+                            : null
                 }
             })()}
         </div>
     )
 }
 
-export default NotificationCard
+export default NotificationCard

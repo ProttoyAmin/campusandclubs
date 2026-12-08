@@ -59,7 +59,9 @@ class PermissionCodename(models.TextChoices):
     INVITES_CREATE = "invites.create", "Create invites"
     INVITES_MANAGE = "invites.manage", "Manage invites"
     APPLICATIONS_REVIEW = "applications.review", "Review applications"
-    MEMBERS_KICK = "members.kick", "Kick members"
+    LEAVES_REVIEW = "leaves.review", "Review leave requests"
+    MEMBERS_KICK = "members.kick", "Kick and time out members"
+    MEMBERS_BAN = "members.ban", "Ban members"
     MEMBERS_MANAGE = "members.manage", "Manage members"
 
     # Governance
@@ -118,11 +120,16 @@ REGISTRY: dict[str, PermissionDef] = {
                       implies=(P.INVITES_CREATE,)),
         PermissionDef(P.APPLICATIONS_REVIEW, Tier.PEOPLE, 55,
                       "See, approve and reject membership applications."),
+        PermissionDef(P.LEAVES_REVIEW, Tier.PEOPLE, 60,
+                      "See, approve and reject leave requests from members who rank below you."),
         PermissionDef(P.MEMBERS_KICK, Tier.PEOPLE, 65,
-                      "Remove members who rank below you."),
-        PermissionDef(P.MEMBERS_MANAGE, Tier.PEOPLE, 70,
-                      "Manage members below you: departments, kicking and more.",
+                      "Kick or time out members who rank below you."),
+        PermissionDef(P.MEMBERS_BAN, Tier.PEOPLE, 68,
+                      "Ban members who rank below you, and unban people.",
                       implies=(P.MEMBERS_KICK,)),
+        PermissionDef(P.MEMBERS_MANAGE, Tier.PEOPLE, 70,
+                      "Manage members below you: departments, kicking, banning and more.",
+                      implies=(P.MEMBERS_BAN,)),
 
         # ---- Governance --------------------------------------------------
         PermissionDef(P.ROLES_ASSIGN, Tier.GOVERNANCE, 80,

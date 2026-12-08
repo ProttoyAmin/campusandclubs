@@ -1,3 +1,4 @@
+import { useRequireAuth } from "@/guards/guard";
 import React from 'react';
 import { Button } from 'design/components/ui/button';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -12,6 +13,7 @@ type Props = {
 const Repost = ({ post, onRepost }: Props) => {
     const [isReposted, setIsReposted] = React.useState(false);
     const [repostCount, setRepostCount] = React.useState(post.repost_count);
+    const { requireAuth } = useRequireAuth();
 
     return (
         <div
@@ -21,6 +23,7 @@ const Repost = ({ post, onRepost }: Props) => {
                     return;
                 }
                 e.stopPropagation();
+                if (!requireAuth("repost")) return;
                 const nextReposted = !isReposted;
                 setIsReposted(nextReposted);
                 setRepostCount(prev => prev + (nextReposted ? 1 : -1));
@@ -46,4 +49,4 @@ const Repost = ({ post, onRepost }: Props) => {
     )
 }
 
-export default Repost
+export default Repost

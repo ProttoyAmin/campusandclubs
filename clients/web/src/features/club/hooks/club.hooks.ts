@@ -25,9 +25,6 @@ export const useInvite = (code: string) => {
       queryClient.invalidateQueries({ queryKey: ["club", clubId, "invites"] });
 
     },
-    onError: (error: AppError<APIError>) => {
-      console.log("Error accepting invite:", error.response.data.detail);
-    },
   });
 
   return {
@@ -49,9 +46,6 @@ export const useClubInvites = (id: string, enabled = true) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["club", id, "invites"] });
     },
-    onError: (error: AppError<APIError>) => {
-      console.log("Error creating invite:", error.response.data.detail);
-    },
   });
 
   const acceptInvite = useMutation({
@@ -59,18 +53,12 @@ export const useClubInvites = (id: string, enabled = true) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["club", id, "invites"] });
     },
-    onError: (error: AppError<APIError>) => {
-      console.log("Error accepting invite:", error.response.data.detail);
-    },
   });
 
   const removeInvite = useMutation({
     mutationFn: (invite_code: string) => club.removeInvite(id, invite_code),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["club", id, "invites"] });
-    },
-    onError: (error: AppError<APIError>) => {
-      console.log("Error removing invite:", error.response.data.detail);
     },
   });
 
@@ -143,11 +131,12 @@ export const useRole = (clubId: string, roleId: string, enabled = true) => useQu
 })
 
 
-export const useClubPermissions = () => useQuery({
-  queryKey: ["club", "permissions"],
-  queryFn: () => {
-    return club.permissions();
-  },
+/** GET /clubs/:id/permissions/ — every permission, grouped by tier, for the role editor. */
+export const useClubPermissions = (clubId: string) => useQuery({
+  queryKey: ["club", clubId, "permissions"],
+  queryFn: () => club.permissions(clubId),
+  enabled: Boolean(clubId),
+  staleTime: Infinity, // the permission registry only changes with a deploy
 });
 
 export const useUpdateClub = (slug: string) => {
@@ -185,7 +174,7 @@ export const useUpdateClub = (slug: string) => {
       queryClient.invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: AppError<APIError>) => {
-      console.log("Error leaving club:", error.response.data.detail);
+      console.log("Error leaving club:", error.response.data?.errors?.[0].message);
     },
   });
 
@@ -214,7 +203,7 @@ export const useApplyToClub = (id: string, slug: string) => {
     mutationFn: (data: ApplicationCreateRequest) => {
       const response = club.apply(id, data);
       return response;
-    },      
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["club", slug] });
     },
@@ -255,9 +244,6 @@ export const useClubs = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clubs"] });
       queryClient.invalidateQueries({ queryKey: ["me"] });
-    },
-    onError: (error: AppError<APIError>) => {
-      console.log("Error creating club:", error.response.data.detail);
     },
   });
 

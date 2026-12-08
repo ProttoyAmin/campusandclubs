@@ -24,11 +24,17 @@ export const clubRoutes = {
       submissions: {
         base: "/clubs/:slug/config/submissions/",
         form: "/clubs/:slug/config/submissions/form/",
+        leaves: "/clubs/:slug/config/submissions/leave-applications/",
       },
       settings: {
         base: "/clubs/:slug/config/settings/",
         privacy: "/clubs/:slug/config/settings/privacy/",
         scope: "/clubs/:slug/config/settings/scope/",
+        preferences: "/clubs/:slug/config/settings/preferences/",
+        profile: "/clubs/:slug/config/settings/profile/",
+        status: "/clubs/:slug/config/settings/status/",
+        media: "/clubs/:slug/config/settings/media/",
+        bans: "/clubs/:slug/config/settings/banned-members/",
       },
       invites: {
         base: "/clubs/:slug/config/invites/",

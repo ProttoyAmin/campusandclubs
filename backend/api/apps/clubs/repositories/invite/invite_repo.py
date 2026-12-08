@@ -19,7 +19,10 @@ class InviteRepository(BaseRepository[Invite]):
             message=dto.message,
             expires_at=dto.expires_at,
             status=dto.status,
-            code=dto.code
+            code=dto.code,
+            role=dto.role,
+            max_uses=dto.max_uses,
+            **({"max_age": dto.max_age} if dto.max_age is not None else {}),
         )
 
     def list(self, club_id: str) -> QuerySet[Invite]:
@@ -45,4 +48,4 @@ class InviteRepository(BaseRepository[Invite]):
     def revoke(self, code: str) -> Invite:
         return self.model.objects.filter(code=code).update(
             status=InviteStatus.CANCELLED
-        )
+        )

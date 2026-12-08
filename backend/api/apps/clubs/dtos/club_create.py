@@ -73,6 +73,12 @@ class ClubUpdateSettingsDTO:
             status=data["status"],
         )
 
+    @classmethod
+    def for_club(cls, club, data: dict) -> "ClubUpdateSettingsDTO":
+        """The club's current settings with `data` (a partial update) applied."""
+        current = {f: getattr(club, f) for f in ("privacy", "join_mode", "scope", "status")}
+        return cls.from_validated_data({**current, **data})
+
 
 @dataclass(frozen=True)
 class ClubPrivacyJoinModeDTO:

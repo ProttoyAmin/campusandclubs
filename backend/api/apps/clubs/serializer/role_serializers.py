@@ -2,6 +2,7 @@ from rest_framework import serializers
 from apps.clubs.models import Role
 from apps.clubs.serializer.membership.m_serializers import MembershipSerializer, MembershipMinimalSerializer
 
+
 class RoleSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(read_only=True)
     user_count = serializers.SerializerMethodField(read_only=True)
@@ -11,7 +12,7 @@ class RoleSerializer(serializers.ModelSerializer):
         model = Role
         fields = [
             'id', 'name', 'permissions', 'is_default', 'is_everyone',
-            'color', 'user_count', 'rank'
+            'color', 'user_count', 'rank',
         ]
         read_only_fields = ['id']
 
@@ -22,6 +23,8 @@ class RoleSerializer(serializers.ModelSerializer):
     def get_user_count(self, obj):
         """Get count of users with this role"""
         return obj.user_count() if hasattr(obj, 'user_count') else 0
+
+
 class RoleDetailSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(read_only=True)
     user_count = serializers.SerializerMethodField(read_only=True)
@@ -43,10 +46,10 @@ class RoleDetailSerializer(serializers.ModelSerializer):
     def get_permissions(self, obj: Role):
         return [
             {
-                "id" : permission.id,
-                "codename" : permission.codename,
-                "name" : permission.name,
-                "weight" : permission.weight,
+                "id": permission.id,
+                "codename": permission.codename,
+                "name": permission.name,
+                "weight": permission.weight,
 
             } for permission in obj.permissions.order_by('weight')
         ]

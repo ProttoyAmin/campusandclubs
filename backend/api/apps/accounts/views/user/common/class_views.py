@@ -15,6 +15,7 @@ from rest_framework import generics, permissions, status
 
 from apps.accounts.views.auth.login import auth_response
 from core.policies.utils import current_user
+from core.policies.public_access import PublicRead
 from core.views import PolicyMixin, ServiceMixin, PrivateResponseMixin
 from core.pagination import StandardResultsSetPagination
 from apps.accounts.policies.user import UserPolicy
@@ -56,7 +57,8 @@ class UserRetrieveUpdateDestroyView(
     service_class = AccountService
     private_serializer_class = PrivateUserSerializer
     private_detail_message = "This profile is private"
-    permission_classes = [permissions.IsAuthenticated]
+    # Visitors can read public profiles (see core.policies.public_access).
+    permission_classes = [PublicRead]
 
     # DRF class attributes
     serializer_class = UserProfileSerializer
@@ -276,4 +278,4 @@ class ManageProvidersView(AuthAPIView):
         s.is_valid(raise_exception=True)
         d = s.validated_data
         data = CredentialService(actor=current_user(request)).disconnect_provider(request._request, d["provider"], d["account"])
-        return Response({"success": True, "data": data})
+        return Response({"success": True, "data": data})

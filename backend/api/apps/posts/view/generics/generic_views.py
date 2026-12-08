@@ -1,3 +1,4 @@
+from core.policies.public_access import PublicReadOnly
 from rest_framework import status
 from django.core.files.uploadedfile import UploadedFile
 from typing import Any
@@ -66,6 +67,9 @@ class PostListCreateView(ServiceMixin[PostService], generics.ListCreateAPIView[P
         clubs: list[Club] = serializer.validated_data.pop('clubs') or []
         content = serializer.validated_data.pop('content')
 
+        # posts.create in every target club, and not timed out there
+        self.get_service(request).ensure_can_post_in(clubs)
+
 
         upload = None
         media_svc = MediaService(request)
@@ -114,10 +118,19 @@ class PostUpdateDestroyView(ServiceMixin[PostService], generics.RetrieveUpdateDe
     service_class = PostService
     lookup_field = 'id'
     lookup_url_kwarg = 'post_id'
+    # Visitors can read a visible post (see core.policies.public_access).
+    permission_classes = [PublicReadOnly]
+
+    def retrieve(self, request, *args, **kwargs):  # type: ignore[override]
+        post = self.get_object()
+        self.get_service(request).ensure_can_view(post)
+        return Response(self.get_serializer(post).data)
 
     def get_queryset(self) -> QuerySet[Post]:
         return self.get_service(self.request).list_posts()
 
     # type: ignore[override]
     def perform_destroy(self, instance: Post) -> None:
-        self.get_service(self.request).soft_delete(instance)
+        # Authors delete freely; club moderators (posts.manage) must send {"reason": ...}
+        self.get_service(self.request).soft_delete(
+            instance, reason=self.request.data.get('reason') or self.request.query_params.get('reason'))

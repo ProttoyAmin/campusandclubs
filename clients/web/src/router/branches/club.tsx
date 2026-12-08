@@ -1,12 +1,44 @@
 import { routes } from "@/settings/routes";
-import { extendMeta, pageTitle } from "../meta";
-import type { MetaDescriptor, RouteNode } from "../types";
+import { extendMeta, loadForMeta, metaDescription, pageTitle } from "../meta";
+import type { MetaDescriptor, NodeLoader, RouteNode } from "../types";
+import type { ClubDetailExtended } from "@/features/club/http/club.http";
 
 const clubTitle =
     (suffix?: string): MetaDescriptor =>
-    ({ params }) => ({
-        title: pageTitle(suffix ? `${suffix} · ${params.slug ?? "club"}` : params.slug ?? "Club"),
+        ({ params }) => ({
+            title: pageTitle(suffix ? `${suffix} · ${params.slug ?? "club"}` : params.slug ?? "Club"),
+        });
+
+/** A config page's title plus a one-line description. */
+const configPage = (title: string, description: string): MetaDescriptor =>
+    extendMeta(clubTitle(title), { description });
+
+/**
+ * Loads the club for its meta. Same key and fetcher as `useClub(slug)`, so the
+ * club shell reads it from the cache instead of fetching it again (and on the
+ * server it is dehydrated into the page with the rest of the cache).
+ * The service is imported lazily to keep it out of the router chunk.
+ */
+const clubLoader: NodeLoader = ({ params }, { queryClient, env }) =>
+    loadForMeta(async () => {
+        const { club } = await import("@/features/club/services/clubs");
+        return queryClient.query<ClubDetailExtended>({
+            // The server fetches as a logged-out visitor, so it caches under its
+            // own key: a member's page must not hydrate with the visitor's view.
+            queryKey: env === "server" ? ["club", params.slug, "public"] : ["club", params.slug],
+            queryFn: () => club.club(params.slug!),
+        });
     });
+
+/** The club's name, about and avatar from `clubLoader`'s data. */
+const clubProfileMeta: MetaDescriptor = ({ params, data }) => {
+    const club = data as ClubDetailExtended | null;
+    return {
+        title: pageTitle(club?.name ?? params.slug ?? "Club"),
+        description: metaDescription(club?.about),
+        image: club?.avatar || undefined,
+    };
+};
 
 const config = routes.club.private.config;
 
@@ -25,7 +57,8 @@ export const clubBranch: RouteNode[] = [
         id: "club-main",
         path: routes.club.public.base,
         page: () => import("@/features/club/pages/public/club-page"),
-        meta: clubTitle(),
+        loader: clubLoader,
+        meta: clubProfileMeta,
         children: [
             {
                 id: "club-posts",
@@ -125,6 +158,12 @@ export const clubBranch: RouteNode[] = [
                 meta: clubTitle("Submission form"),
             },
             {
+                id: "club-submissions-leaves",
+                path: config.submissions.leaves,
+                page: () => import("@/features/club/pages/private/config-club/submissions/leave-applications"),
+                meta: configPage("Leave applications", "Review members' requests to leave the club."),
+            },
+            {
                 id: "club-requests-layout",
                 path: config.requests.base,
                 page: () => import("@/layouts/club/club-config/requests-layout"),
@@ -169,6 +208,36 @@ export const clubBranch: RouteNode[] = [
                 path: config.settings.scope,
                 page: () => import("@/features/club/pages/private/config-club/c-settings/scope"),
                 meta: clubTitle("Scope"),
+            },
+            {
+                id: "club-settings-preferences",
+                path: config.settings.preferences,
+                page: () => import("@/features/club/pages/private/config-club/c-settings/preferences"),
+                meta: configPage("Preferences", "How applications are decided and what members can do in the club."),
+            },
+            {
+                id: "club-settings-profile",
+                path: config.settings.profile,
+                page: () => import("@/features/club/pages/private/config-club/c-settings/profile"),
+                meta: configPage("Profile", "The club's name, about and rules."),
+            },
+            {
+                id: "club-settings-media",
+                path: config.settings.media,
+                page: () => import("@/features/club/pages/private/config-club/c-settings/media"),
+                meta: configPage("Avatar & banner", "Upload or remove the club's avatar and banner."),
+            },
+            {
+                id: "club-settings-status",
+                path: config.settings.status,
+                page: () => import("@/features/club/pages/private/config-club/c-settings/status"),
+                meta: configPage("Club status", "Pause or reactivate the club."),
+            },
+            {
+                id: "club-settings-bans",
+                path: config.settings.bans,
+                page: () => import("@/features/club/pages/private/config-club/c-settings/banned-members"),
+                meta: configPage("Banned members", "People banned from the club, and unbanning them."),
             },
         ],
     },

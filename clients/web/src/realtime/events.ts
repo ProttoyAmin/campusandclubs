@@ -59,6 +59,8 @@ export type ChatStartEventData = {
     created: boolean;
 };
 
+export type ChatMessageEventData = Message
+
 export type ChatMessageSeenEventData = {
     chat_id: string;
     user_id: string;

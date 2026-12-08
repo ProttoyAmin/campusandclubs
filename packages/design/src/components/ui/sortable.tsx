@@ -1,4 +1,3 @@
-// design/components/ui/sortable.tsx
 "use client";
 
 import * as React from "react";
@@ -6,8 +5,9 @@ import { DragDropProvider, type DragEndEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { move } from "@dnd-kit/helpers";
 import type { UniqueIdentifier } from "@dnd-kit/abstract";
-import { GripVertical } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { DragDropVerticalIcon } from "@hugeicons/core-free-icons";
 
 // `move` only reorders an array of ids — not your data objects — so this
 // wrapper's contract is "give me the current id order, get the new id
@@ -58,7 +58,7 @@ export const DragHandle = React.forwardRef<
         )}
         {...props}
     >
-        <GripVertical className="size-4" />
+        <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} className="size-4" />
     </button>
 ));
 DragHandle.displayName = "DragHandle";

@@ -22,6 +22,13 @@ class NotificationVerb(models.TextChoices):
     CLUB_INVITE_REMOVE = 'club_invite_remove', 'Club Invite Remove'
     CLUB_INVITE_REMOVE_ACCEPT = 'club_invite_remove_accept', 'Club Invite Remove Accept'
     CLUB_INVITE_REMOVE_REJECT = 'club_invite_remove_reject', 'Club Invite Remove Reject'
+    CLUB_INTERVIEW_SCHEDULED = 'club_interview_scheduled', 'Club Interview Scheduled'
+    CLUB_POST_REMOVED = 'club_post_removed', 'Club Post Removed'
+    CLUB_KICKED = 'club_kicked', 'Removed From Club'
+    CLUB_BANNED = 'club_banned', 'Banned From Club'
+    CLUB_UNBANNED = 'club_unbanned', 'Unbanned From Club'
+    CLUB_TIMED_OUT = 'club_timed_out', 'Timed Out In Club'
+    CLUB_TIMEOUT_LIFTED = 'club_timeout_lifted', 'Club Timeout Lifted'
     
     @classmethod
     def get_model_for_verb(cls, verb):
@@ -55,4 +62,4 @@ class NotificationChannel(models.TextChoices):
     SMS = 'sms', 'SMS'
     IN_APP = 'in_app', 'In-App'
     WEBSOCKET = 'websocket', 'WebSocket'
-    
+    

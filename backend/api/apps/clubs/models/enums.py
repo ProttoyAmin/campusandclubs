@@ -76,3 +76,31 @@ class JoinMethod(models.TextChoices):
     SELF = 'self', 'Self'
     APPLICATION = 'application', 'Application'
     UNKNOWN = 'unknown', 'Unknown'
+
+
+class LeaveReason(models.TextChoices):
+    """Why a membership period ended."""
+    LEFT = "left", "Left"
+    LEAVE_APPROVED = "leave_approved", "Leave request approved"
+    REMOVED = "removed", "Removed"
+    KICKED = "kicked", "Kicked"
+    BANNED = "banned", "Banned"
+
+
+class LeaveApplicationStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+    WITHDRAWN = "withdrawn", "Withdrawn"
+
+
+class SanctionType(models.TextChoices):
+    """Moderation actions on a member (see MemberSanction).
+
+    kick    -> removed now; may rejoin through the normal join flow or an invite.
+    ban     -> removed; can't join, apply or accept invites until unbanned.
+    timeout -> stays a member but can't post, comment or join events until it expires.
+    """
+    KICK = "kick", "Kick"
+    BAN = "ban", "Ban"
+    TIMEOUT = "timeout", "Timeout"

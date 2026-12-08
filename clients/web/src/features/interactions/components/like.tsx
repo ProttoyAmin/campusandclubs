@@ -1,3 +1,4 @@
+import { useRequireAuth } from "@/guards/guard";
 import { usePost } from '@/features/posts/hooks/posts.hooks';
 import { FavouriteIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -16,6 +17,7 @@ const Like = ({ post, onLike }: Props) => {
     const [count, setCount] = React.useState<number>(Number(post.like_count))
     const { toggleLike } = usePost(post.id);
     const queryClient = useQueryClient();
+    const { requireAuth } = useRequireAuth();
 
     return (
         <div onClick={(e: React.MouseEvent) => {
@@ -24,6 +26,7 @@ const Like = ({ post, onLike }: Props) => {
                 return;
             }
             e.stopPropagation();
+            if (!requireAuth("like")) return;
             const nextLiked = !liked;
 
             setLiked(nextLiked);
@@ -48,4 +51,4 @@ const Like = ({ post, onLike }: Props) => {
     )
 }
 
-export default Like
+export default Like

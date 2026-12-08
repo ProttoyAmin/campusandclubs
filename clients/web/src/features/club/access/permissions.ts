@@ -18,7 +18,9 @@ export const CLUB_PERMISSIONS = [
     "invites.create",
     "invites.manage",
     "applications.review",
+    "leaves.review",
     "members.kick",
+    "members.ban",
     "members.manage",
     // governance
     "roles.assign",

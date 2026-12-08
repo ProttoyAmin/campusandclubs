@@ -19,6 +19,12 @@ export const config = {
       raw: import.meta.env.DEV ? "" : VITE_PUBLIC_API_URL,
       suffix: "/api/v1/",
       baseUrl: (import.meta.env.DEV ? "" : VITE_PUBLIC_API_URL) + "/api/v1/",
+      /**
+       * For requests made on the server (SSR loaders). In dev the browser goes
+       * through Vite's /api proxy, but the server has no page origin, so it
+       * always calls the API directly. Only the axios clients use this.
+       */
+      serverBaseUrl: VITE_PUBLIC_API_URL + "/api/v1/",
       version: "1.0.0",
       account: {
         base: `accounts/`,

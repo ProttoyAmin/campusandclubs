@@ -8,12 +8,14 @@ import type {
 import { clubClient, type ApplicationCreateRequest, type ClubDetailExtended, type ClubRoleUpdatePayload, type ClubPrivacyUpdate, type Role } from "../../http/club.http";
 import { clubApplicationsService } from "./applications.service";
 import { membershipService } from "./membership.service";
+import { clubAdminService } from "./admin.service";
 import type { Scope } from "validation/club";
 
 class ClubService {
   private clubClient = clubClient;
   public application = clubApplicationsService;
   public members = membershipService;
+  public admin = clubAdminService;
   constructor() { }
 
   async create(data: ClubCreateRequestWritable) {
@@ -152,8 +154,8 @@ class ClubService {
     return res.data.data;
   }
 
-  async permissions() {
-    const res = await this.clubClient.getClubPermissions();
+  async permissions(clubId: string) {
+    const res = await this.clubClient.getClubPermissions(clubId);
     return res.data;
   }
 }

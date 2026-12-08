@@ -142,6 +142,8 @@ class Club(models.Model):
         memberships: RelatedManager["Membership"]
         applications: RelatedManager["MembershipApplication"]
         preferences: RelatedManager["ClubPreference"]
+        # Changed from preferences to preference
+        preference: RelatedManager["ClubPreference"]
 
     def clean(self) -> None:
         allowed = _ALLOWED_JOIN_MODES.get(self.privacy, ())

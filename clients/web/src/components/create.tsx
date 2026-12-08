@@ -60,8 +60,8 @@ const Create = () => {
       onError(error: any) {
         console.log(error.response.data);
         toast.add({
-          title: "Failed for some reaason, Try again later.",
-          description: error.response.data.detail?.message,
+          title: "Failed for some reason, Try again later.",
+          description: error.response.data?.errors?.[0]?.message,
           type: "error",
         });
       },

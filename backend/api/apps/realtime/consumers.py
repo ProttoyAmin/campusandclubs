@@ -1,6 +1,6 @@
 from typing import Any
 import json
-from django.utils import  timezone
+from django.utils import timezone
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from channels.db import database_sync_to_async
 from .models import Message, Chat
@@ -10,9 +10,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+
 class AppSocketConsumer(AsyncJsonWebsocketConsumer):
     async def connect(self):
-        self.user: User = self.scope["user"]
+        self.user: User = self.scope["user"]  # type: ignore
 
         if not self.user or not self.user.is_authenticated:
             await self.close()
@@ -31,12 +32,13 @@ class AppSocketConsumer(AsyncJsonWebsocketConsumer):
             group_name = chat_group(chat_id)
             await self.channel_layer.group_add(group_name, self.channel_name)
             self.joined_chats.add(str(chat_id))
-        logger.info("User %s joined %d chat groups", self.user.id, len(chat_ids))
-        logger.info("User %s joined notification group %s", self.user.id, self.user_notification_group)
+        logger.info("User %s joined %d chat groups",
+                    self.user.id, len(chat_ids))
+        logger.info("User %s joined notification group %s",
+                    self.user.id, self.user_notification_group)
 
-
-    async def disconnect(self, close_code: int | None):
-        self._log("CLOSE", close_code, None)
+    async def disconnect(self, code: int | None):
+        self._log("CLOSE", code, None)
         # joined_chats only exists if connect() accepted the socket
         for chat_id in list(getattr(self, "joined_chats", ())):
             await self.channel_layer.group_discard(chat_group(chat_id), self.channel_name)
@@ -56,7 +58,8 @@ class AppSocketConsumer(AsyncJsonWebsocketConsumer):
             body = json.dumps(payload, default=str, ensure_ascii=False)
         except (TypeError, ValueError):
             body = repr(payload)
-        print(f"[ws {direction}] user={who} type={msg_type} payload={body}", flush=True)
+        print(
+            f"[ws {direction}] user={who} type={msg_type} payload={body}", flush=True)
 
     async def _push(self, msg_type: str, data: Any) -> None:
         """Send a frame to this client and print it."""
@@ -71,7 +74,7 @@ class AppSocketConsumer(AsyncJsonWebsocketConsumer):
     #   chat:typing   {chat_id, is_typing}
     #   chat:seen     {chat_id, message_id}
     # ------------------------------------------------------------------ #
-    async def receive_json(self, content: dict[str, Any]):
+    async def receive_json(self, content: dict[str, Any], **kwargs: Any):
         msg_type = content.get("type")
         self._log("IN", msg_type, content)
 
@@ -79,7 +82,6 @@ class AppSocketConsumer(AsyncJsonWebsocketConsumer):
         # Delete this block if you want the consumer to be logging-only.
         if msg_type == WSEvent.CHAT_TYPING:
             await self._relay_typing(content)
-        
 
     async def _relay_typing(self, content: dict[str, Any]) -> None:
         import uuid
@@ -130,7 +132,8 @@ class AppSocketConsumer(AsyncJsonWebsocketConsumer):
         if isinstance(chat_data, dict):
             chat_id = chat_data.get("id")
         else:
-            chat_id = (data.get("chat_id") if isinstance(data, dict) else None) or chat_data
+            chat_id = (data.get("chat_id") if isinstance(
+                data, dict) else None) or chat_data
         await self._ensure_joined(chat_id)
         await self._push(WSEvent.CHAT_START, data)
 

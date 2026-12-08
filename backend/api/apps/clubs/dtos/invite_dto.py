@@ -3,15 +3,21 @@ from apps.clubs.models.enums import InviteStatus
 import datetime
 from apps.clubs.models.event import Event
 from apps.accounts.models import User
-from apps.clubs.models import Club
+from apps.clubs.models import Club, Role
 from dataclasses import dataclass
 from typing import TypedDict, Literal
+
 
 class InviteAttrs(TypedDict):
     invite_type: Literal['club', 'event']
     club_id: str
     event_id: str | None
     message: str | None
+    expires_at: datetime.datetime | None
+    role_id: str | None
+    expires_in: int | None
+    max_uses: int | None
+
 
 @dataclass(frozen=True)
 class InviteDTO:
@@ -23,6 +29,10 @@ class InviteDTO:
     expires_at: datetime.datetime | None
     status: InviteStatus
     code: str
+    role: "Role | None" = None
+    max_uses: int | None = None
+    max_age: int | None = None
+
 
 @dataclass(frozen=True)
 class InviteUsageDTO:

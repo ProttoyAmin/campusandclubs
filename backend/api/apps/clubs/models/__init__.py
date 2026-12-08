@@ -1,5 +1,5 @@
 from .club import Club, Category, ClubDepartment, DepartmentTemplate, ClubPreference
-from .membership import Membership, MembershipDepartment
+from .membership import Membership, MembershipDepartment, MembershipPeriod, LeaveApplication, MemberSanction
 from .role import Role
 from .invite import Invite, InviteUsage
 from .event import Event
@@ -26,6 +26,9 @@ __all__ = [
 
     'Membership',
     'MembershipDepartment',
+    'MembershipPeriod',
+    'LeaveApplication',
+    'MemberSanction',
     'ClubDepartment',
     'DepartmentTemplate',
     'Role',

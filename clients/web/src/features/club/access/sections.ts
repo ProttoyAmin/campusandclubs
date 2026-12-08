@@ -10,6 +10,8 @@ export type ClubConfigSectionKey =
     | "members"
     | "invites"
     | "submissions"
+    | "leaves"
+    | "bans"
     | "requests"
     | "settings";
 
@@ -35,7 +37,12 @@ export const CLUB_CONFIG_SECTIONS: Record<ClubConfigSectionKey, ClubConfigSectio
     info: { pattern: config.info, anyOf: [] },
     roles: { pattern: config.roles, anyOf: ["roles.manage"] },
     members: { pattern: config.members, anyOf: [] },
-    invites: { pattern: config.invites.base, anyOf: ["invites.manage"] },
+    // Everyone with invites.create opens it; the page shows the list,
+    // pause and revoke only to invites.manage.
+    invites: { pattern: config.invites.base, anyOf: ["invites.create", "invites.manage"] },
+    // More specific than `submissions` / `settings`, so they come first.
+    leaves: { pattern: config.submissions.leaves, anyOf: ["leaves.review"] },
+    bans: { pattern: config.settings.bans, anyOf: ["members.ban"] },
     submissions: { pattern: config.submissions.base, anyOf: ["forms.manage"] },
     requests: { pattern: config.requests.base, anyOf: ["applications.review"] },
     settings: { pattern: config.settings.base, anyOf: ["club.settings"] },

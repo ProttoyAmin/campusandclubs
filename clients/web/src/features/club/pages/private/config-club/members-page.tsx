@@ -9,7 +9,8 @@ import EmptyState from "@/shared/components/empty-state";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowRight01Icon,
-  MoreVerticalIcon,
+  TimeQuarter02Icon,
+  Timer01Icon,
   UsersRoundIcon,
 } from "@hugeicons/core-free-icons";
 import {
@@ -22,12 +23,14 @@ import {
   TableRow,
 } from "design/components/ui/table";
 import { getTimeAgo } from "@/utils/format-date";
-import { Button } from "design/components/ui/button";
 import { Badge } from "design/components/ui/badge";
 import { useIsMobile } from "design/hooks/use-mobile";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useClubAccess } from "@/features/club/access";
+import { useSession } from "@/features/auth/hooks";
+import MemberActions from "@/features/club/components/club/member-actions";
+import { InviteCountdown } from "@/features/club/components/club/invite-countdown";
 
 const ClubMembersPage = () => {
   const navigate = useNavigate();
@@ -35,6 +38,8 @@ const ClubMembersPage = () => {
   const { club } = useClubOutlet();
   const { data, isLoading } = useMembers(club?.id);
   const { can } = useClubAccess();
+  const { data: session } = useSession();
+  const currentUserId = session?.data?.authenticated ? session.data.user?.id : undefined;
 
   const getEmailAddress = (email: string) => {
     if (can("club.admin")) {
@@ -126,6 +131,7 @@ const ClubMembersPage = () => {
           <TableHead>Email</TableHead>
           <TableHead>Join method</TableHead>
           <TableHead>Roles</TableHead>
+          <TableHead className="text-right"></TableHead>
         </TableHeader>
         {/* <pre>{JSON.stringify(data, null, 2)}</pre> */}
         {data?.results?.members.length > 0 ? (
@@ -149,6 +155,15 @@ const ClubMembersPage = () => {
                         </AvatarFallback>
                       </Avatar>
                       {member.username}
+                      {member.timed_out_until && new Date(member.timed_out_until) > new Date() && (
+                        <Badge variant="outline" className="rounded-sm">
+                          <HugeiconsIcon icon={Timer01Icon} />
+                          <InviteCountdown expiresAt={member.timed_out_until} className="text-xs text-muted-foreground" />
+                        </Badge>
+                      )}
+                      {member.pending_leave_request && (
+                        <Badge variant="outline" className="rounded-sm">wants to leave</Badge>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
@@ -176,18 +191,15 @@ const ClubMembersPage = () => {
                       ))}
                     </div>
                   </TableCell>
-                  {club.is_owner && (
-                    <TableCell className="text-right p-0">
-                      <Button
-                        size="icon-lg"
-                        className={"p-0 m-0"}
-                        variant="ghost"
-                        onClick={(e) => e.preventDefault()}
-                      >
-                        <HugeiconsIcon icon={MoreVerticalIcon} />
-                      </Button>
-                    </TableCell>
-                  )}
+                  <TableCell className="text-right p-0">
+                    {member.user_id !== club.owner && member.user_id !== currentUserId && (
+                      <MemberActions
+                        clubId={club.id}
+                        member={member}
+                        leaveRequestsEnabled={Boolean(club.preferences?.leave_application)}
+                      />
+                    )}
+                  </TableCell>
                 </TableRow>
               </TableBody>
             </>

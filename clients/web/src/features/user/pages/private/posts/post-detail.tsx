@@ -1,3 +1,4 @@
+import { useRequireAuth } from "@/guards/guard";
 import { useParams } from 'react-router-dom';
 import { usePost } from '@/features/posts/hooks/posts.hooks';
 import PostCard from '@/features/posts/components/post-card';
@@ -16,6 +17,7 @@ const PostDetail = () => {
     const { username, postId } = useParams();
     const commentFormRef = React.useRef<CommentBoxFormHandle>(null);
     const { retrieve, comments, postComments } = usePost(postId as string);
+    const { requireAuth } = useRequireAuth();
     const pageHeader = usePageHeader();
     const { data: currentUser } = useMe();
     const location = useLocation();
@@ -44,6 +46,7 @@ const PostDetail = () => {
     const onComment = (data: {
         content: string, parent: string | null
     }) => {
+        if (!requireAuth("comment")) return;
         postComments.mutate(data, {
             onSuccess: () => {
 
@@ -85,4 +88,4 @@ const PostDetail = () => {
     )
 }
 
-export default PostDetail
+export default PostDetail

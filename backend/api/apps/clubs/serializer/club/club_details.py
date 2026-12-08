@@ -29,9 +29,17 @@ class UserRoleDetails(TypedDict):
 
 
 class ClubPreferenceSerializer(serializers.ModelSerializer):
+    # True when auto-accept is on together with requires_interview: auto-accepted
+    # applicants skip the interview, so the settings page can warn the admin.
+    skips_interview = serializers.SerializerMethodField()
+
     class Meta:
         model = ClubPreference
         fields = '__all__'
+
+    def get_skips_interview(self, obj: ClubPreference) -> bool:
+        from apps.clubs.models.enums import ApplicationDecision
+        return obj.requires_interview and obj.application_decision == ApplicationDecision.AUTO_ACCEPT
 
 
 class ClubUpdateSerializer(serializers.ModelSerializer):

@@ -51,11 +51,11 @@ class MembershipApplication(models.Model):
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["club", "status"])]
         constraints = [
-            # one pending application per user per club at a time
+            # one open (pending or interview) application per user per club at a time
             models.UniqueConstraint(
                 fields=["club", "applicant"],
-                condition=models.Q(status="pending"),
-                name="unique_pending_application_per_club",
+                condition=models.Q(status__in=["pending", "interview_scheduled"]),
+                name="unique_open_application_per_club",
             )
         ]
         verbose_name = "Membership Application"

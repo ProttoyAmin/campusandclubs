@@ -45,9 +45,11 @@ class PostCreateSerializer(serializers.Serializer):
         from apps.clubs.repositories import ClubRepository
         super().__init__(*args, **kwargs)
         # self._club_repository = ClubRepository()
-        club_service: ClubService = ClubService()
         if self._get_request() and self._get_request().user.is_authenticated:
-            self.fields['clubs'].child_relation.queryset = club_service.list_clubs(current_user(self._get_request()), filters=ClubListFilters(joined=True))
+            # A real queryset: ClubService.list_clubs() returns a cached
+            # *list* on a cache hit, which a PrimaryKeyRelatedField can't .get() from.
+            self.fields['clubs'].child_relation.queryset = ClubRepository().joined_by(
+                current_user(self._get_request()))
 
     def validate(self, attrs: PostCreateAttrs) -> PostCreateAttrs:
         if not attrs.get('content') and not attrs.get('media'):

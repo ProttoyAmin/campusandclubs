@@ -8,16 +8,17 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts.models import User
 from apps.clubs.models import Club, ClubPermission, Membership, Role
-from apps.clubs.models.permission import PermissionCodename
 from apps.clubs.repositories import MembershipRepository
 from apps.clubs.repositories.invite.invite_usage_repo import InviteUsageRepository
 from apps.clubs.repositories.role.role_repo import RoleRepository
+from apps.clubs.policies.club import ClubPolicy
+from core.mixins import PolicyMixin
 from core.services import BaseService
 
 logger = logging.getLogger(__name__)
 
 
-class RoleService(BaseService[Role, RoleRepository]):
+class RoleService(PolicyMixin[ClubPolicy, Club], BaseService[Role, RoleRepository]):
     """
     Role management. Enforces the role hierarchy:
 
@@ -27,8 +28,12 @@ class RoleService(BaseService[Role, RoleRepository]):
       highest role (the owner outranks everyone; @everyone ranks lowest);
     * you can only grant permissions you have yourself;
     * a role you create or edit must still end up below you.
+
+    The base "may this person do X in this club" checks come from ClubPolicy;
+    the hierarchy checks (rank, grantable permissions) live here.
     """
     repository_class = RoleRepository
+    policy_class = ClubPolicy
 
     def __init__(
         self,
@@ -55,14 +60,42 @@ class RoleService(BaseService[Role, RoleRepository]):
     def get_role_members(self, club_pk: str, role_id: str) -> QuerySet[Membership]:
         club = get_object_or_404(Club, pk=club_pk)
         role = get_object_or_404(Role, pk=role_id, club=club)
-        memberships = self.membership_repo.filter(club=club, left_at__isnull=True)
+        memberships = self.membership_repo.filter(
+            club=club, left_at__isnull=True)
         if not role.is_everyone:
             memberships = memberships.filter(roles=role)
         return memberships.select_related('user').order_by('joined_at')
 
     def list_roles(self, club_pk: str) -> QuerySet[Role]:
-        """Highest rank first, @everyone last."""
+        """Highest rank first, @everyone last. No policy check (internal use)."""
         return self.repository.list_roles(club_pk=club_pk)
+
+    def roles_for_club(self, club: Club, *, user_id: str | None = None) -> QuerySet[Role]:
+        """Roles of a club for anyone who can view it; with `user_id`, only
+        that member's roles plus @everyone."""
+        from django.db.models import Q
+        self.authorize(self.policy_for(club).can_view())
+        roles = self.list_roles(club_pk=str(club.pk))
+        if user_id:
+            roles = roles.filter(
+                Q(memberships__user_id=user_id,
+                  memberships__left_at__isnull=True) | Q(is_everyone=True)
+            ).distinct()
+        return roles
+
+    def role_detail(self, club: Club, role_id: str) -> Role:
+        """One role, for people who can edit roles."""
+        from rest_framework.exceptions import NotFound
+        self.authorize(self.policy_for(club).can_edit_roles())
+        role = self.repository.filter(club=club, id=role_id).first()
+        if role is None:
+            raise NotFound("Role not found.")
+        return role
+
+    def role_members(self, club: Club, role_id: str) -> QuerySet[Membership]:
+        """Members holding a role, for people who can edit roles."""
+        self.authorize(self.policy_for(club).can_edit_roles())
+        return self.get_role_members(club_pk=str(club.pk), role_id=role_id)
 
     # ------------------------------------------------------------------
     # Hierarchy checks
@@ -70,7 +103,8 @@ class RoleService(BaseService[Role, RoleRepository]):
 
     def actor_membership(self, club: Club) -> Membership:
         membership = (
-            self.membership_repo.filter(club=club, user=self.actor, left_at__isnull=True)
+            self.membership_repo.filter(
+                club=club, user=self.actor, left_at__isnull=True)
             .select_related('club')
             .first()
         )
@@ -79,12 +113,10 @@ class RoleService(BaseService[Role, RoleRepository]):
         return membership
 
     def ensure_can_manage_roles(self, actor: Membership) -> None:
-        if not actor.has_permission(PermissionCodename.ROLES_MANAGE):
-            raise PermissionDenied('You need the "Manage roles" permission to do this.')
+        self.authorize(self.policy_for(actor.club).can_edit_roles())
 
     def ensure_can_assign_roles(self, actor: Membership) -> None:
-        if not actor.has_permission(PermissionCodename.ROLES_ASSIGN):
-            raise PermissionDenied('You need the "Assign roles" permission to do this.')
+        self.authorize(self.policy_for(actor.club).can_assign_roles())
 
     def ensure_can_manage_role(self, actor: Membership, role: Role, *, assigning: bool = False) -> None:
         """Actor may edit (or, with assigning=True, give out) this role."""
@@ -102,7 +134,8 @@ class RoleService(BaseService[Role, RoleRepository]):
     def ensure_can_grant(self, actor: Membership, permissions: Iterable[ClubPermission]) -> None:
         """Actor may only hand out permissions they have."""
         missing = sorted(
-            {p.codename for p in permissions} - set(actor.get_permission_codenames())
+            {p.codename for p in permissions} -
+            set(actor.get_permission_codenames())
         )
         if missing:
             raise PermissionDenied(
@@ -147,7 +180,8 @@ class RoleService(BaseService[Role, RoleRepository]):
 
         for field in ('name', 'color', 'is_default'):
             if field in data:
-                setattr(role, field, data[field].strip() if field == 'name' else data[field])
+                setattr(role, field, data[field].strip()
+                        if field == 'name' else data[field])
         if role.is_everyone:
             role.name = Role.EVERYONE_ROLE_NAME
             role.is_default = False
@@ -159,7 +193,8 @@ class RoleService(BaseService[Role, RoleRepository]):
             changed = [p for p in new_permissions if p.pk not in current]
             removed = current - {p.pk for p in new_permissions}
             # Granting needs the permission; removing one you lack is also blocked
-            self.ensure_can_grant(actor, changed + list(ClubPermission.objects.filter(pk__in=removed)))
+            self.ensure_can_grant(
+                actor, changed + list(ClubPermission.objects.filter(pk__in=removed)))
             role.permissions.set(new_permissions)
 
         self.ensure_below_actor(actor, role)
@@ -172,7 +207,8 @@ class RoleService(BaseService[Role, RoleRepository]):
         role = get_object_or_404(Role, pk=role_id, club=club)
 
         if role.is_everyone:
-            raise ValidationError("@everyone is given to every member automatically.")
+            raise ValidationError(
+                "@everyone is given to every member automatically.")
 
         actor = self.actor_membership(club)
         self.ensure_can_manage_role(actor, role, assigning=True)
@@ -184,7 +220,8 @@ class RoleService(BaseService[Role, RoleRepository]):
             ).select_related('club', 'user')
         )
         if len(members) != len(unique_ids):
-            raise ValidationError("Some selected users aren't members of this club.")
+            raise ValidationError(
+                "Some selected users aren't members of this club.")
 
         assigned: list[str] = []
         already_had: list[str] = []
@@ -194,9 +231,19 @@ class RoleService(BaseService[Role, RoleRepository]):
                     f"You can't change roles of {member.user.username}: they rank the same as or higher than you."
                 )
             if member.roles.filter(pk=role.pk).exists():
-                already_had.append(str(member.user_id))
+                already_had.append(str(member.user.id))
                 continue
             self.membership_repo.add_role(member, role)
-            assigned.append(str(member.user_id))
+            assigned.append(str(member.user.id))
 
         return {'assigned': assigned, 'already_had': already_had}
+
+    def delete_role(self, club_pk: str, role_id: str):
+        club = get_object_or_404(Club, pk=club_pk, deleted_at__isnull=True)
+        role = get_object_or_404(Role, pk=role_id, club=club)
+
+        actor = self.actor_membership(club)
+        self.ensure_can_manage_role(actor, role)
+
+        self.ensure_below_actor(actor, role)
+        self.repository.delete(role)

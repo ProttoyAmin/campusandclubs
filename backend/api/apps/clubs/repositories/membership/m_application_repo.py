@@ -60,4 +60,11 @@ class MembershipApplicationRepository(BaseRepository[MembershipApplication]):
     def application_exists(self, club: Club, applicant: User, status: ApplicationStatus = ApplicationStatus.PENDING) -> bool:
         return self.exists(club=club, applicant=applicant, status=status)
 
+    def open_application_exists(self, club: Club, applicant: User) -> bool:
+        """A pending or interview_scheduled application (one at a time)."""
+        from apps.clubs.models.membership.form.enums import OPEN_APPLICATION_STATUSES
+        return self.get_queryset().filter(
+            club=club, applicant=applicant, status__in=OPEN_APPLICATION_STATUSES
+        ).exists()
+
     

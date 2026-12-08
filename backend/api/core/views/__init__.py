@@ -1,9 +1,5 @@
-from .base import (
-    PolicyMixin,
-    ServiceMixin
-)
-from .private import PrivateResponseMixin
-
+# Mixins live in core.mixins; re-exported here so existing imports keep working.
+from core.mixins import PolicyMixin, PrivateResponseMixin, ServiceMixin
 
 __all__ = [
     'PolicyMixin',

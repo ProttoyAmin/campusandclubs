@@ -26,6 +26,26 @@ export function pageTitle(title: string): string {
     return title === APP_NAME ? title : `${title} | ${APP_NAME}`;
 }
 
+/** Free text (an about or bio) -> one line of at most `max` characters. */
+export function metaDescription(text?: string | null, max = 160): string | undefined {
+    const clean = text?.replace(/\s+/g, " ").trim();
+    if (!clean) return undefined;
+    return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
+
+/**
+ * Run a loader fetch, but never fail the route over metadata: a 403/404 or a
+ * network error returns null and meta falls back to the param-based title.
+ * The page's own query still fetches (and shows its own error) as before.
+ */
+export async function loadForMeta<T>(fetch: () => Promise<T>): Promise<T | null> {
+    try {
+        return await fetch();
+    } catch {
+        return null;
+    }
+}
+
 /** Combine two descriptors on one route; `extra` wins on conflicts. */
 export function extendMeta(base: MetaDescriptor, extra: MetaDescriptor): MetaDescriptor {
     return (args) => ({

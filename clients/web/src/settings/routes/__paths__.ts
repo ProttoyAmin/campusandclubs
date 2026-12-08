@@ -156,6 +156,10 @@ export const paths = {
           generateRouteFromPath(routes.club.private.config.submissions.form, {
             slug
           }),
+        leaves: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.submissions.leaves, {
+            slug,
+          }),
       },
 
       requests: {
@@ -187,6 +191,26 @@ export const paths = {
           }),
         scope: (slug: string) =>
           generateRouteFromPath(routes.club.private.config.settings.scope, {
+            slug,
+          }),
+        preferences: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.settings.preferences, {
+            slug,
+          }),
+        profile: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.settings.profile, {
+            slug,
+          }),
+        status: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.settings.status, {
+            slug,
+          }),
+        media: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.settings.media, {
+            slug,
+          }),
+        bans: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.settings.bans, {
             slug,
           }),
       },

@@ -1,7 +1,10 @@
 from django.contrib import admin
 
 from apps.clubs.models import (
+    LeaveApplication,
+    MemberSanction,
     Membership,
+    MembershipPeriod,
     MembershipApplication,
     MembershipDepartment,
     Role,
@@ -144,3 +147,27 @@ class MembershipAdmin(admin.ModelAdmin):
     def get_form(self, request, obj=None, **kwargs):  # type: ignore
         request._obj_ = obj
         return super().get_form(request, obj, **kwargs)
+
+
+@admin.register(MembershipPeriod)
+class MembershipPeriodAdmin(admin.ModelAdmin):
+    list_display = ("membership", "joined_at", "joined_method", "left_at", "left_reason")
+    list_filter = ("left_reason", "joined_method")
+    search_fields = ("membership__user__username", "membership__club__name")
+    raw_id_fields = ("membership", "leave_application")
+
+
+@admin.register(LeaveApplication)
+class LeaveApplicationAdmin(admin.ModelAdmin):
+    list_display = ("applicant", "club", "status", "reviewed_by", "created_at")
+    list_filter = ("status",)
+    search_fields = ("applicant__username", "club__name")
+    raw_id_fields = ("club", "membership", "applicant", "reviewed_by")
+
+
+@admin.register(MemberSanction)
+class MemberSanctionAdmin(admin.ModelAdmin):
+    list_display = ("user", "club", "type", "issued_by", "created_at", "expires_at", "revoked_at")
+    list_filter = ("type",)
+    search_fields = ("user__username", "club__name", "reason")
+    raw_id_fields = ("club", "user", "membership", "issued_by", "revoked_by")

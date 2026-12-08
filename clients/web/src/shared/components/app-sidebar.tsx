@@ -85,7 +85,7 @@ export function AppSidebar() {
         toast.add({
           title: "Failed to create club",
           type: "error",
-          description: error.response?.data?.detail,
+          description: error?.message,
         });
       },
     });
@@ -161,11 +161,11 @@ export function AppSidebar() {
                   <NavTabs
                     key={club?.id}
                     menu={dynamicMenu({
-                  id: club?.id,
-                  label: club.name,
-                  path: paths.public.club.slug(club.slug),
-                  icon: <ClubMenuAvatar name={club.name} src={club.avatar} />,
-                })}
+                      id: club?.id,
+                      label: club.name,
+                      path: paths.public.club.slug(club.slug),
+                      icon: <ClubMenuAvatar name={club.name} src={club.avatar} />,
+                    })}
                     className=""
                     showToolTip
                   />

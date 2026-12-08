@@ -19,6 +19,7 @@ from core.policies.utils import current_user
 
 logger = logging.getLogger(__name__)
 
+
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def get_current_user(request: Request) -> Response:
@@ -156,8 +157,7 @@ def get_my_affiliations(request: Request) -> Response:
 
     user: User = current_user(request)
     affiliations = InstituteAffiliate.objects.filter(
-        user=user,
-        is_active=True
+        user=user
     ).select_related("institute")
 
     logger.info(f"Affiliations: {affiliations}")

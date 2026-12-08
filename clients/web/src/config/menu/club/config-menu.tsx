@@ -15,7 +15,18 @@ import {
   FolderUploadIcon,
   LockKeyholeIcon,
 } from "@hugeicons/core-free-icons";
-import { FilesIcon, InfoIcon, Settings2Icon, ShieldCheckIcon, Users2Icon } from "lucide-react";
+import {
+  BanIcon,
+  FilesIcon,
+  IdCardIcon,
+  ImageIcon,
+  InfoIcon,
+  PowerIcon,
+  Settings2Icon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  Users2Icon,
+} from "lucide-react";
 import type { MenuItemType } from "../types";
 
 const config = routes.club.private.config;
@@ -89,6 +100,46 @@ export const clubConfigSettingsMenu = (slug: string): MenuItemType[] => [
     isActive: (currentPath) => isRouteActive(config.settings.privacy, currentPath),
   },
   // Scope page exists (config.settings.scope) but is hidden for now.
+  {
+    id: 2,
+    label: "Preferences",
+    icon: <SlidersHorizontalIcon size={18} />,
+    iconActive: <SlidersHorizontalIcon size={18} />,
+    link: () => paths.private.club.settings.preferences(slug),
+    isActive: (currentPath) => isRouteActive(config.settings.preferences, currentPath),
+  },
+  {
+    id: 3,
+    label: "Profile",
+    icon: <IdCardIcon size={18} />,
+    iconActive: <IdCardIcon size={18} />,
+    link: () => paths.private.club.settings.profile(slug),
+    isActive: (currentPath) => isRouteActive(config.settings.profile, currentPath),
+  },
+  {
+    id: 4,
+    label: "Media",
+    icon: <ImageIcon size={18} />,
+    iconActive: <ImageIcon size={18} />,
+    link: () => paths.private.club.settings.media(slug),
+    isActive: (currentPath) => isRouteActive(config.settings.media, currentPath),
+  },
+  {
+    id: 5,
+    label: "Club Status",
+    icon: <PowerIcon size={18} />,
+    iconActive: <PowerIcon size={18} />,
+    link: () => paths.private.club.settings.status(slug),
+    isActive: (currentPath) => isRouteActive(config.settings.status, currentPath),
+  },
+  {
+    id: 6,
+    label: "Banned Members",
+    icon: <BanIcon size={18} />,
+    iconActive: <BanIcon size={18} />,
+    link: () => paths.private.club.settings.bans(slug),
+    isActive: (currentPath) => isRouteActive(config.settings.bans, currentPath),
+  },
 ];
 
 /** /config/requests/ */

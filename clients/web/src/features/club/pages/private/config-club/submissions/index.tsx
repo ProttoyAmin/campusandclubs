@@ -41,12 +41,14 @@ import { paths } from "@/settings/routes";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import { Card, CardContent } from "design/components/ui/card";
 import ConfirmationBarBottom from "@/shared/components/confirmation-bar-bottom";
+import { useClubAccess } from "@/features/club/access";
 
-type StatusFilter = "all" | "pending" | "approved" | "rejected" | "withdrawn";
+type StatusFilter = "all" | "pending" | "interview_scheduled" | "approved" | "rejected" | "withdrawn";
 
 const FILTERS: { label: string; value: StatusFilter }[] = [
     { label: "All", value: "all" },
     { label: "Pending", value: "pending" },
+    { label: "Interview", value: "interview_scheduled" },
     { label: "Approved", value: "approved" },
     { label: "Rejected", value: "rejected" },
     { label: "Withdrawn", value: "withdrawn" },
@@ -100,6 +102,8 @@ const ApplicationSubmissions = () => {
     );
     const [isExiting, setIsExiting] = useState(false);
     const navigate = useNavigate();
+    const { can } = useClubAccess();
+    const canReviewLeaves = can("leaves.review");
 
     const showBar = selectedApplicants.size > 0 || isExiting;
 
@@ -127,6 +131,14 @@ const ApplicationSubmissions = () => {
                     >
                         Forms
                     </Button>
+                    {canReviewLeaves && (
+                        <Button
+                            variant="outline"
+                            onClick={() => navigate(paths.private.club.submissions.leaves(club?.slug))}
+                        >
+                            Leave applications
+                        </Button>
+                    )}
                 </EmptyState>
             </div>
         );
@@ -143,6 +155,14 @@ const ApplicationSubmissions = () => {
                 >
                     Forms
                 </Button>
+                {canReviewLeaves && (
+                    <Button
+                        variant="outline"
+                        onClick={() => navigate(paths.private.club.submissions.leaves(club?.slug))}
+                    >
+                        Leave applications
+                    </Button>
+                )}
                 <FilterDropDown value={statusFilter} onChange={setStatusFilter} />
             </div>
             <Table>
@@ -219,9 +239,9 @@ const ApplicationSubmissions = () => {
                                     </div>
                                 </TableCell>
                                 <TableCell
-                                    className={`${applicaition.status === "approved" ? "text-green-500" : "text-orange-500"}`}
+                                    className={`${applicaition.status === "approved" ? "text-green-500" : applicaition.status === "rejected" ? "text-red-500" : applicaition.status === ("interview_scheduled" as string) ? "text-blue-500" : "text-orange-500"}`}
                                 >
-                                    {applicaition.status}
+                                    {applicaition.status === ("interview_scheduled" as string) ? "interview scheduled" : applicaition.status}
                                 </TableCell>
                                 <TableCell>
                                     {new Date(applicaition?.created_at).toLocaleDateString(

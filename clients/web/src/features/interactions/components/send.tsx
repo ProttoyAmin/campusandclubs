@@ -1,3 +1,4 @@
+import { useRequireAuth } from "@/guards/guard";
 import React from "react";
 import { Button } from "design/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -12,6 +13,7 @@ import { Input } from "design/components/ui/input";
 
 
 const SendDirectPost = ({ post }: { post: PostExtended }) => {
+    const { requireAuth } = useRequireAuth();
     const [attemptSendPost, setAttemptSendPost] = React.useState(false);
     const [sendCount, setSendCount] = React.useState(post.share_count);
     const [users, setUsers] = React.useState<UserMinimal[]>([]);
@@ -44,7 +46,7 @@ const SendDirectPost = ({ post }: { post: PostExtended }) => {
                     variant={"ghost"}
                     size={"lg"}
                     className="flex flex-row items-center gap-1 rounded-full hover:bg-accent/50"
-                    onClick={() => setAttemptSendPost(true)}
+                    onClick={() => requireAuth("send", () => setAttemptSendPost(true))}
                 >
                     <HugeiconsIcon icon={SendIcon} className="size-5" />
                     <span className="text-xs text-muted-foreground">
