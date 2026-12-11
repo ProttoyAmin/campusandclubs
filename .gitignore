@@ -1,3 +1,11 @@
+# Secrets, local notes and API scratch files (never commit these)
+creds.md
+*.pem
+jwt-private*
+**/docs/
+**/documents/
+*.http
+
 # Specific files
 backend/api/.env.local
 backend/api/storage
@@ -6,9 +14,7 @@ backend/api/requirements.txt
 backend/api/FEED_ALGORITHM.md
 backend/api/WEBSOCKET_IMPLEMENTATION_PLAN.md
 clients/v1/*
-backend/api/documents/*
 
-*.jwt-private.pem
 *.xlsx
 # Python
 __pycache__/
@@ -20,7 +26,7 @@ __pycache__/
 
 .claude/
 .claude-tmp/
-CLAUDE.md
+./CLAUDE.md
 # Virtual environments
 .venv/
 venv/
