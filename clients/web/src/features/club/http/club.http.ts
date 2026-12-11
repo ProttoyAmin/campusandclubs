@@ -1,4 +1,4 @@
-import { BaseClient } from "@/settings/api";
+import { BaseClient, endpoints } from "@/settings/api";
 import type {
   ClubDetail,
   ClubCreateRequestWritable,
@@ -12,8 +12,7 @@ import type {
   Institute,
   UserMinimal,
 } from "@campus/api";
-import type { AxiosResponse } from "axios";
-import { config } from "@/settings/app/config";
+import type { AxiosResponse, AxiosInstance } from "axios";
 import type { Scope } from "validation/club";
 
 export type PaginaatedClubPostsResponse = {
@@ -42,6 +41,9 @@ export interface ClubDetailExtended extends Omit<ClubDetail, 'origin'> {
   me_permissions: string[];
   /** How people join. Replaces `join_mode` (kept in sync by the backend for now). */
   access: ClubAccess;
+  active_since: string | null;
+  archived_at: string | null;
+  suspended_at: string | null;
 }
 
 /** PATCH /clubs/:id/settings/privacy-join-mode/ (request and response). */
@@ -126,7 +128,7 @@ export type Role = {
   is_default: boolean
   color: string
   user_count: number
-  rank: {
+  readonly rank?: {
     top: number
     total: number
   }
@@ -179,8 +181,8 @@ export class ClubClient extends BaseClient<
   ClubCreateRequestWritable,
   PatchedClubDetailRequest
 > {
-  constructor() {
-    super(config.api.v1.clubs.base);
+  constructor(client?: AxiosInstance) {
+    super(endpoints.v1.clubs.base, client);
   }
 
   async createClub(data: ClubCreateRequestWritable) {

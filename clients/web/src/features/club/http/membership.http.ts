@@ -1,8 +1,8 @@
+import type { AxiosInstance } from "axios";
 import type {
   ClubJoinWritable,
 } from "@campus/api";
-import { BaseClient } from "@/settings/api";
-import { config } from "@/settings/app";
+import { BaseClient, endpoints } from "@/settings/api";
 import type { MemberDetailResponse } from "../types/member-detail";
 
 export interface RolePermissions {
@@ -12,9 +12,17 @@ export interface RolePermissions {
   "manage:settings": boolean;
 }
 
+/** Comparable rank: compare `top` first, then `total`. Higher = more powerful. */
+export interface MemberRank {
+  top: number;
+  total: number;
+}
+
 export interface RoleDetails {
   id: string;
   name: string;
+  /** The club-wide @everyone role; not shown as an assigned role. */
+  is_everyone?: boolean;
   permissions: RolePermissions;
   is_default: boolean;
   color: string;
@@ -38,6 +46,11 @@ export interface Member {
   timed_out_until?: string | null;
   /** Id of their pending leave request, or null. */
   pending_leave_request?: string | null;
+  /** As high as their highest role (@everyone included); the owner ranks above all. */
+  rank: MemberRank;
+  is_owner: boolean;
+  /** Highest-ranked role other than @everyone, or null. */
+  top_role: { id: string; name: string; color: string | null; rank: MemberRank } | null;
 }
 
 export type ClubMembershipResponse = {
@@ -65,13 +78,15 @@ export class MembershipClient extends BaseClient<
   ClubJoinWritable,
   unknown
 > {
-  constructor() {
-    super(config.api.v1.clubs.base);
+  constructor(client?: AxiosInstance) {
+    super(endpoints.v1.clubs.base, client);
   }
 
   public async list(clubId: string) {
+    // No paging in the UI yet ("Load more" comes later): take the server's max page.
     return this.client.get<ClubMembershipResponse>(
       `${this.endpoint}${clubId}/members/`,
+      { params: { page_size: 100 } },
     );
   }
 

@@ -1,0 +1,6 @@
+{% extends "account/email/base_code.html" %}
+{% load email_ui %}
+{% block preheader %}Your sign-in code is {{ code }}.{% endblock %}
+{% block badge_text %}Sign-in code{% endblock %}
+{% block content %}{% with heading_text="Your sign-in code" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block intro %}{% email_text %}Someone asked to sign in to your {{ theme.brand.name }} account with an email code. If that was you, enter this code.{% endemail_text %}{% endblock %}

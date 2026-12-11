@@ -1,8 +1,11 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { UserMinimal } from "@campus/api";
 import type { AppError } from "@/settings/app/error";
 import type { APIError } from "@/shared/types/response";
 import { useFeatureMutation, type MutationOverrides } from "@/shared/query/define-mutation";
 import { club } from "../services/clubs";
-import type { ClubRoleUpdatePayload } from "../http/club.http";
+import type { ClubRolesResponse, ClubRoleUpdatePayload } from "../http/club.http";
+import type { ClubMembershipResponse, Member, RoleDetails } from "../http/membership.http";
 import { clubKeys } from "../queries/keys";
 
 type Err = AppError<APIError>;
@@ -56,22 +59,111 @@ export function useUpdateRoleMutation(
     );
 }
 
-/** Assign members to an existing role (no hook existed for this yet). */
+type RoleDetailCache = Awaited<ReturnType<typeof club.role>>;
+type AssignSnapshot = {
+    role?: RoleDetailCache;
+    roles?: ClubRolesResponse;
+    members?: ClubMembershipResponse;
+};
+
+/**
+ * Give an existing role to members, updating the UI before the server answers:
+ * the role's member list and count, the roles sidebar count, and each
+ * member's roles in the members table. Rolled back if the request fails, and
+ * refetched either way so the caches end up as the server has them.
+ *
+ * Takes whole members (for their names and avatars); members who already
+ * hold the role are skipped.
+ */
 export function useAssignRoleMutation(
     clubId: string,
     roleId: string,
     slug: string,
-    overrides?: MutationOverrides<Data<typeof club.assign_role>, Err, string[]>,
+    overrides: MutationOverrides<Data<typeof club.assign_role>, Err, Member[]> = {},
 ) {
-    return useFeatureMutation(
-        {
-            mutationFn: (userIds: string[]) => club.assign_role(clubId, roleId, userIds),
-            invalidates: () => [
-                clubKeys.role(clubId, roleId),
-                clubKeys.roles(slug),
-                clubKeys.members(clubId),
-            ],
+    const queryClient = useQueryClient();
+    const roleKey = clubKeys.role(clubId, roleId);
+    const rolesKey = clubKeys.roles(slug);
+    const membersKey = clubKeys.members(clubId);
+    const { onMutate, onError, onSettled, ...rest } = overrides;
+
+    return useMutation<Data<typeof club.assign_role>, Err, Member[], AssignSnapshot>({
+        ...rest,
+        mutationFn: (members) => club.assign_role(clubId, roleId, members.map((m) => m.user_id)),
+        onMutate: async (members, context) => {
+            await Promise.all([roleKey, rolesKey, membersKey].map((queryKey) => queryClient.cancelQueries({ queryKey })));
+            const snapshot: AssignSnapshot = {
+                role: queryClient.getQueryData<RoleDetailCache>(roleKey),
+                roles: queryClient.getQueryData<ClubRolesResponse>(rolesKey),
+                members: queryClient.getQueryData<ClubMembershipResponse>(membersKey),
+            };
+
+            const role = snapshot.role?.data?.data;
+            const holders = new Set((role?.memberships ?? []).map((m) => String(m.member.id)));
+            const added = members.filter((m) => !holders.has(String(m.user_id)));
+            const addedUserIds = new Set(added.map((m) => String(m.user_id)));
+
+            if (snapshot.role && role) {
+                queryClient.setQueryData<RoleDetailCache>(roleKey, {
+                    ...snapshot.role,
+                    data: {
+                        ...snapshot.role.data,
+                        data: {
+                            ...role,
+                            user_count: role.user_count + added.length,
+                            memberships: [
+                                ...role.memberships,
+                                ...added.map((m) => ({
+                                    id: Number(m.id),
+                                    member: { id: m.user_id, username: m.username, avatar: m.avatar ?? "" } as UserMinimal,
+                                })),
+                            ],
+                        },
+                    },
+                });
+            }
+            if (snapshot.roles) {
+                queryClient.setQueryData<ClubRolesResponse>(rolesKey, {
+                    ...snapshot.roles,
+                    roles: snapshot.roles.roles.map((r) =>
+                        r.id === roleId ? { ...r, user_count: r.user_count + added.length } : r),
+                });
+            }
+            if (snapshot.members && role) {
+                const details: RoleDetails = {
+                    id: role.id, name: role.name, rank: role.rank, is_default: role.is_default,
+                    color: role.color, user_count: role.user_count + added.length,
+                    permissions: {} as RoleDetails["permissions"],
+                };
+                queryClient.setQueryData<ClubMembershipResponse>(membersKey, {
+                    ...snapshot.members,
+                    results: {
+                        ...snapshot.members.results,
+                        members: snapshot.members.results.members.map((m) =>
+                            addedUserIds.has(String(m.user_id))
+                                ? {
+                                    ...m,
+                                    roles: [...m.roles, role.id],
+                                    role_names: [...m.role_names, role.name],
+                                    role_details: [...m.role_details, details],
+                                }
+                                : m),
+                    },
+                });
+            }
+            await onMutate?.(members, context);
+            return snapshot;
         },
-        overrides,
-    );
+        onError: (error, members, snapshot, context) => {
+            if (snapshot?.role) queryClient.setQueryData(roleKey, snapshot.role);
+            if (snapshot?.roles) queryClient.setQueryData(rolesKey, snapshot.roles);
+            if (snapshot?.members) queryClient.setQueryData(membersKey, snapshot.members);
+            return onError?.(error, members, snapshot, context);
+        },
+        onSettled: async (data, error, members, snapshot, context) => {
+            await Promise.all([roleKey, rolesKey, membersKey].map((queryKey) =>
+                queryClient.invalidateQueries({ queryKey })));
+            return onSettled?.(data, error, members, snapshot, context);
+        },
+    });
 }

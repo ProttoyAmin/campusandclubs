@@ -6,7 +6,6 @@ from apps.clubs.dtos.club_create import ClubUpdateSettingsDTO
 from apps.clubs.models import MembershipScope
 from apps.clubs.models.club.club import _ALLOWED_JOIN_MODES
 from rest_framework.exceptions import PermissionDenied
-from uuid import UUID
 from apps.clubs.repositories.form.f_submission_repo import FormSubmissionRepository
 from apps.taxonomy.models import FormQuestion, FormSubmission
 from typing import Iterable
@@ -75,7 +74,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         self._email_repo = EmailRepository()
         self.email_service = EmailService(self.actor, self._email_repo)
 
-    def _get_object(self, pk: UUID) -> Club:
+    def _get_object(self, pk: int) -> Club:
         return self.repository.get_queryset().filter(pk=pk).get()
 
     def _clubs_list_key(self, viewer: User, filters: ClubListFilters) -> str:
@@ -134,7 +133,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
 
     # ---------- Club: view / edit / delete ----------
 
-    def get_club(self, pk: UUID | str) -> Club:
+    def get_club(self, pk: int | str) -> Club:
         """Any non-deleted club by id (no visibility check)."""
         from rest_framework.exceptions import NotFound
         club = self.repository.get_queryset().filter(pk=pk).first()
@@ -161,7 +160,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         club.delete()
         bump_clubs_list_version()
 
-    def update_settings(self, pk: UUID, dto: ClubUpdateSettingsDTO) -> Club:
+    def update_settings(self, pk: int, dto: ClubUpdateSettingsDTO) -> Club:
         club = self._get_object(pk)
         self.authorize(self.policy_for(club).can_edit_settings())
         if dto.status != club.status:
@@ -673,22 +672,13 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         return application
 
     def _send_approval_email(self, application: MembershipApplication, reviewer: User) -> None:
-        """The approval email (on top of the in-app notice). Sent synchronously
-        for now; a failure is logged, never raised, so the approval stands.
-        TODO(celery): send from a task."""
+        """The approval email (on top of the in-app notice). It is queued and
+        sent after the approval commits (by Celery when EMAIL_SEND_ASYNC is
+        on); a failure is logged, never raised, so the approval stands."""
         try:
-            email = self.email_service.send_club_email(
-                sender=reviewer,
-                club=application.club,
-                target_users=[application.applicant],
-                subject=f'Application approved for {application.club.name}',
-            )
+            self.email_service.send_membership_approval(application, reviewer)
         except Exception:
             logger.exception("Approval email failed for application %s", application.id)
-            return
-        if not email:
-            logger.error(
-                f"Unable to send email for application {application.id}")
 
     def reject_application(self, application: MembershipApplication, reviewer: User) -> MembershipApplication:
         self.authorize(self.policy_for(
@@ -789,45 +779,30 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
                        "You do not have permission to update club media.")
         return self._store_media(club, file, kind)
 
+    _MEDIA_ROLES = {"avatar": "avatar", "banner": "banner"}
+
     def _store_media(self, club: Club, file: UploadedFile | None, kind: str) -> Club:
-        from cloudinary import uploader
-        from apps.media.models import Media, MediaRole
-        from django.contrib.contenttypes.models import ContentType
+        """Upload a new avatar/banner through MediaService (local disk in dev,
+        Cloudinary in prod). The newest one is shown; older ones are kept so
+        they can be picked again."""
+        from apps.media.services import MediaService
 
-        if file is None:
+        role = self._MEDIA_ROLES.get(kind)
+        if file is None or role is None:
             return club
-
-        role_map = {"avatar": MediaRole.AVATAR, "banner": MediaRole.BANNER}
-        role = role_map.get(kind, MediaRole.OTHER)
-
-        upload = uploader.upload(file, folder=f"clubs/{club.id}")
-
-        Media.objects.create(
-            content_type=ContentType.objects.get_for_model(club),
-            object_id=club.id,
-            file=upload['url'],
-            role=role,
-        )
+        MediaService(actor=self.actor).upload(file, targets=club, role=role)
         return club
 
     def clear_media(self, club: Club, kind: str) -> Club:
-        """Remove the club's avatar or banner Media record (row only, no storage/Cloudinary deletion)."""
-        from apps.media.models import Media, MediaRole
+        """Stop showing the club's avatar or banner. The rows are soft-removed;
+        the files stay in storage."""
+        from apps.media.services import MediaService
         self.authorize(self.policy_for(club).can_edit_settings(),
                        "You do not have permission to delete club media.")
-        from django.contrib.contenttypes.models import ContentType
-
-        role_map = {"avatar": MediaRole.AVATAR, "banner": MediaRole.BANNER}
-        role = role_map.get(kind)
+        role = self._MEDIA_ROLES.get(kind)
         if role is None:
             return club
-
-        Media.objects.filter(
-            content_type=ContentType.objects.get_for_model(club),
-            object_id=club.id,
-            role=role,
-        ).delete()
-
+        MediaService(actor=self.actor).remove_role(club, role)
         return club
 
     # ---------- Membership ----------
@@ -859,8 +834,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             self.membership_repository.filter(club=club, left_at__isnull=True)
             .filter(
                 Q(user__username__icontains=query)
-                | Q(user__first_name__icontains=query)
-                | Q(user__last_name__icontains=query)
+                | Q(user__name__icontains=query)
                 | Q(user__email__icontains=query)
             )
             .select_related("user", "club", "primary_role")

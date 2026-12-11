@@ -1,156 +1,218 @@
 /**
  * Auth feature: every write in one place.
  *
- * Sign-in and sign-out change WHO the browser cache belongs to, so those hooks
- * call `clearUserCache()` before anything else: the next user never sees data
- * the previous user loaded in this tab.
- *
- * MIGRATION TRACK — old hook (still in ../hooks, still used) -> new hook -> callers
- *  useAuth().login                -> useLoginMutation
- *      features/auth/pages/public/sign-in.tsx
- *  useAuth().logout               -> useLogoutMutation
- *      features/auth/components/logout-dialog.tsx
- *  useAuth().signUp               -> useSignUpMutation
- *      features/auth/pages/public/sign-up.tsx
- *  useAuth().verifyEmail          -> useVerifyEmailMutation
- *      features/auth/pages/private/verify-email.tsx
- *  useAuth().forgotPassword       -> useForgotPasswordMutation
- *      features/auth/pages/private/forgot-password.tsx
- *  useAuth().resetPassword        -> useResetPasswordMutation
- *      features/auth/pages/private/reset-password.tsx
- *  useAuth().resetPasswordVerify  -> useResetPasswordVerifyMutation
- *      features/auth/pages/public/verify-password-reset-otp.tsx
- *  useProviderLogin()             -> useProviderLoginMutation   (no caller found)
- *  useSocials().socialLogin       -> useSocialLoginMutation
- *      features/auth/components/forms/sign-in.tsx, sign-up-form.tsx
+ * Any step that can sign someone in writes its `AuthState` straight into the
+ * session query (no refetch round trip), and clears the previous user's cache
+ * first when the answer is "signed in": the next user never sees data the
+ * previous one loaded in this tab.
  */
-import type { AxiosResponse } from "axios";
-import type { AccountsAuthJwtRefreshCreateResponse, RegisterRequestWritable } from "@campus/api";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { AppError } from "@/settings/app/error";
 import { clearUserCache } from "@/config/query-client";
 import { useFeatureMutation, type MutationOverrides } from "@/shared/query/define-mutation";
-import { authentication, type SocialProvider } from "../services/authentication";
-import type {
-    AllauthError,
-    LoginRequest,
-    ResetPasswordRequestResponse,
-    SignUpError,
-    SignUpResponse,
-} from "../api/auth.client";
+import { authentication, ANONYMOUS_SESSION } from "../services/authentication";
 import { authKeys } from "../queries/keys";
+import type {
+  ApiErrorBody,
+  AppSession,
+  LoginRequest,
+  PasswordResetConfirmRequest,
+  ProviderSignupRequest,
+  SignUpRequest,
+  SocialProvider,
+} from "../types";
 
-type Err = AppError<AllauthError>;
+export type AuthError = AppError<ApiErrorBody>;
 type Data<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
+type Overrides<TData, TVars> = MutationOverrides<TData, AuthError, TVars>;
 
-/** Sign in. Clears the previous user's cache, then refetches the session. */
-export function useLoginMutation(
-    overrides?: MutationOverrides<AxiosResponse<AccountsAuthJwtRefreshCreateResponse>, Err, LoginRequest>,
+/** Put an auth answer in the cache; wipe the old user's data if it signed someone in. */
+export function applySession(queryClient: QueryClient, session: AppSession) {
+  if (session.data.authenticated) clearUserCache(queryClient);
+  queryClient.setQueryData(authKeys.session, session);
+}
+
+/* --------------------------------- session -------------------------------- */
+
+export function useLoginMutation(overrides?: Overrides<AppSession, LoginRequest>) {
+  return useFeatureMutation(
+    {
+      mutationFn: (data: LoginRequest) => authentication.login(data),
+      onSettledCache: (qc, session) => applySession(qc, session),
+    },
+    overrides,
+  );
+}
+
+export function useLogoutMutation(overrides?: Overrides<AppSession, void>) {
+  return useFeatureMutation(
+    {
+      mutationFn: () => authentication.logout(),
+      onSettledCache: (qc) => {
+        clearUserCache(qc);
+        qc.setQueryData(authKeys.session, ANONYMOUS_SESSION);
+      },
+    },
+    overrides,
+  );
+}
+
+/* ------------------------------- two-factor ------------------------------- */
+
+/** The code asked after the password when two-factor sign-in is on. */
+export function useTwoFactorAuthenticateMutation(overrides?: Overrides<AppSession, string>) {
+  return useFeatureMutation(
+    {
+      mutationFn: (code: string) => authentication.authenticate_two_factor(code),
+      onSettledCache: (qc, session) => applySession(qc, session),
+    },
+    overrides,
+  );
+}
+
+/** Confirm the password; the session then counts as recently signed in (5 minutes). */
+export function useReauthenticateMutation(overrides?: Overrides<AppSession, string>) {
+  return useFeatureMutation(
+    { mutationFn: (password: string) => authentication.reauthenticate(password) },
+    overrides,
+  );
+}
+
+/** Sign-in options: login methods, providers that can be connected, 2FA types. */
+export function useAuthConfig() {
+  return useQuery({
+    queryKey: authKeys.config,
+    queryFn: () => authentication.config(),
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
+/* --------------------------------- sign up -------------------------------- */
+
+export function useSignUpMutation(overrides?: Overrides<Data<typeof authentication.sign_up>, SignUpRequest>) {
+  return useFeatureMutation({ mutationFn: (data: SignUpRequest) => authentication.sign_up(data) }, overrides);
+}
+
+export function useConfirmEmailCodeMutation(
+  overrides?: Overrides<Data<typeof authentication.confirm_email_code>, string>,
 ) {
-    return useFeatureMutation(
-        {
-            mutationFn: (data: LoginRequest) => authentication.login(data),
-            onSettledCache: (queryClient) => clearUserCache(queryClient),
-            invalidates: () => [authKeys.session],
-        },
-        overrides,
-    );
+  return useFeatureMutation(
+    {
+      mutationFn: (code: string) => authentication.confirm_email_code(code),
+      onSettledCache: (qc, res) => {
+        if (res.data.authenticated) clearUserCache(qc);
+      },
+      invalidates: () => [authKeys.session],
+    },
+    overrides,
+  );
 }
 
-/** Sign out. Drops every cached query, then marks the visitor anonymous. */
-export function useLogoutMutation(overrides?: MutationOverrides<void, Err, void>) {
-    return useFeatureMutation(
-        {
-            mutationFn: async () => {
-                await authentication.logout();
-            },
-            onSettledCache: (queryClient) => {
-                clearUserCache(queryClient);
-                queryClient.setQueryData(authKeys.session, false);
-            },
-            invalidates: () => [authKeys.session],
-        },
-        overrides,
-    );
+export function useResendEmailCodeMutation(
+  overrides?: Overrides<Data<typeof authentication.resend_email_code>, void>,
+) {
+  return useFeatureMutation({ mutationFn: () => authentication.resend_email_code() }, overrides);
 }
 
-/** Google auth-code sign in. Same cache rules as useLoginMutation. */
+/* ----------------------------- sign in by code ---------------------------- */
+
+export function useRequestLoginCodeMutation(
+  overrides?: Overrides<Data<typeof authentication.request_login_code>, string>,
+) {
+  return useFeatureMutation(
+    {
+      mutationFn: (email: string) => authentication.request_login_code(email),
+      invalidates: () => [authKeys.session],
+    },
+    overrides,
+  );
+}
+
+export function useConfirmLoginCodeMutation(overrides?: Overrides<AppSession, string>) {
+  return useFeatureMutation(
+    {
+      mutationFn: (code: string) => authentication.confirm_login_code(code),
+      onSettledCache: (qc, session) => applySession(qc, session),
+    },
+    overrides,
+  );
+}
+
+export function useResendLoginCodeMutation(
+  overrides?: Overrides<Data<typeof authentication.resend_login_code>, void>,
+) {
+  return useFeatureMutation({ mutationFn: () => authentication.resend_login_code() }, overrides);
+}
+
+/* ----------------------------- password reset ----------------------------- */
+
+export function useRequestPasswordResetMutation(
+  overrides?: Overrides<Data<typeof authentication.request_password_reset>, string>,
+) {
+  return useFeatureMutation(
+    { mutationFn: (email: string) => authentication.request_password_reset(email) },
+    overrides,
+  );
+}
+
+export function useVerifyPasswordResetCodeMutation(
+  overrides?: Overrides<Data<typeof authentication.verify_password_reset_code>, string>,
+) {
+  return useFeatureMutation(
+    { mutationFn: (code: string) => authentication.verify_password_reset_code(code) },
+    overrides,
+  );
+}
+
+export function useConfirmPasswordResetMutation(overrides?: Overrides<AppSession, PasswordResetConfirmRequest>) {
+  return useFeatureMutation(
+    {
+      mutationFn: (data: PasswordResetConfirmRequest) => authentication.confirm_password_reset(data),
+      onSettledCache: (qc, session) => applySession(qc, session),
+    },
+    overrides,
+  );
+}
+
+/* -------------------------------- providers ------------------------------- */
+
 export function useProviderLoginMutation(
-    overrides?: MutationOverrides<Data<typeof authentication.provider_login_by_code>, Err, string>,
+  overrides?: Overrides<AppSession, { provider: SocialProvider; code: string }>,
 ) {
-    return useFeatureMutation(
-        {
-            mutationFn: (code: string) => authentication.provider_login_by_code(code),
-            onSettledCache: (queryClient) => clearUserCache(queryClient),
-            invalidates: () => [authKeys.session],
-        },
-        overrides,
-    );
+  return useFeatureMutation(
+    {
+      mutationFn: ({ provider, code }: { provider: SocialProvider; code: string }) =>
+        authentication.provider_login(provider, code),
+      onSettledCache: (qc, session) => applySession(qc, session),
+    },
+    overrides,
+  );
 }
 
-/** Starts the provider redirect; the session changes on the callback page, not here. */
-export function useSocialLoginMutation(
-    overrides?: MutationOverrides<Data<typeof authentication.submitSocialLogin>, Err, SocialProvider>,
-) {
-    return useFeatureMutation(
-        { mutationFn: (provider: SocialProvider) => authentication.submitSocialLogin(provider) },
-        overrides,
-    );
+export function usePendingProviderSignup(enabled = true) {
+  return useQuery({
+    queryKey: [...authKeys.session, "provider-signup"],
+    queryFn: () => authentication.pending_provider_signup(),
+    enabled,
+    retry: false,
+    staleTime: 0,
+  });
 }
 
-export function useSignUpMutation(
-    overrides?: MutationOverrides<AxiosResponse<SignUpResponse>, AppError<SignUpError>, RegisterRequestWritable>,
-) {
-    return useFeatureMutation(
-        { mutationFn: (data: RegisterRequestWritable) => authentication.sign_up(data) },
-        overrides,
-    );
+export function useCompleteProviderSignupMutation(overrides?: Overrides<AppSession, ProviderSignupRequest>) {
+  return useFeatureMutation(
+    {
+      mutationFn: (data: ProviderSignupRequest) => authentication.complete_provider_signup(data),
+      onSettledCache: (qc, session) => applySession(qc, session),
+    },
+    overrides,
+  );
 }
 
-export function useVerifyEmailMutation(
-    overrides?: MutationOverrides<AxiosResponse<void>, Err, string>,
-) {
-    return useFeatureMutation(
-        {
-            mutationFn: (key: string) => authentication.verify_email(key),
-            invalidates: () => [authKeys.session],
-        },
-        overrides,
-    );
-}
-
-export function useForgotPasswordMutation(
-    overrides?: MutationOverrides<ResetPasswordRequestResponse, Err, string>,
-) {
-    return useFeatureMutation(
-        {
-            mutationFn: (email: string) => authentication.request_password_reset(email),
-            invalidates: () => [authKeys.session],
-        },
-        overrides,
-    );
-}
-
-type ResetVars = { key: string; new_password: string };
-
-export function useResetPasswordMutation(overrides?: MutationOverrides<AxiosResponse, Err, ResetVars>) {
-    return useFeatureMutation(
-        {
-            mutationFn: ({ key, new_password }: ResetVars) =>
-                authentication.reset_password(key, new_password),
-            invalidates: () => [authKeys.session],
-        },
-        overrides,
-    );
-}
-
-export function useResetPasswordVerifyMutation(
-    overrides?: MutationOverrides<AxiosResponse, Err, { code: string }>,
-) {
-    return useFeatureMutation(
-        {
-            mutationFn: ({ code }: { code: string }) => authentication.reset_password_verify(code),
-            invalidates: () => [authKeys.session],
-        },
-        overrides,
-    );
+/** allauth full-page redirect; the session changes on the callback page. */
+export function useSocialLoginMutation(overrides?: Overrides<void, SocialProvider>) {
+  return useFeatureMutation(
+    { mutationFn: (provider: SocialProvider) => authentication.submitSocialLogin(provider) },
+    overrides,
+  );
 }

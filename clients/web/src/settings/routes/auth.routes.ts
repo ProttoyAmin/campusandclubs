@@ -2,15 +2,21 @@ export const authRoutes = {
   public: {
     sign_in: "/auth/sign-in",
     sign_up: "/auth/sign-up",
+    /** Sign in with an emailed code instead of the password. */
+    login_code: "/auth/sign-in/code",
+    forgot_password: "/auth/forgot-password",
+    /** One code page for every emailed code; `:flow` is a `CodeFlow`. */
+    verify_code: "/auth/verify/:flow",
+    /** Second sign-in step when two-factor sign-in is on. */
+    two_factor: "/auth/two-factor",
+    /** Choose a new password, after the reset code was confirmed. */
+    reset_password: "/auth/reset-password",
     social_callback: "/auth/callback",
-    reset_password_otp: "/auth/reset-password/verify/",
-
+    /** A provider account needs a username before the account exists. */
+    provider_signup: "/auth/callback/signup",
   },
   private: {
-    activation: "/activate/:uuid/:token",
+    /** @deprecated Use `public.forgot_password`. */
     forgot_password: "/auth/forgot-password",
-    reset_password: "/auth/account/reset-password/:key",
-    verify_email: "/auth/account/verify-email/:key",
-    verify_email_otp: "/auth/account/email/verify/",
   },
 } as const;

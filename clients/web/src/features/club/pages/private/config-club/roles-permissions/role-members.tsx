@@ -13,7 +13,9 @@ import EmptyState from "@/shared/components/empty-state";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import AddMembersToRole from "../../../../components/club/add-members-to-role";
 import type { Member } from "@/features/club/http/membership.http";
-
+import { useAssignRoleMutation } from "@/features/club/mutations/role.mutations";
+import { toast } from "design/components/ui/toast";
+import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
 
 type MemberRow = {
     key: string;
@@ -24,7 +26,8 @@ type MemberRow = {
 };
 
 const RoleMembers = () => {
-    const { role, club, editedRole, isDraft, draftMembers, setDraftMembers } = useRoleLayoutOutlet();
+    const { role, club, editedRole, isDraft, draftMembers, setDraftMembers } =
+        useRoleLayoutOutlet();
     const [search, setSearch] = useState("");
     const [open, setOpen] = useState(false);
     // Selection inside the dialog; only applied to the draft on "Save".
@@ -32,7 +35,12 @@ const RoleMembers = () => {
 
     // Saved roles list their memberships; a draft lists the members picked so far.
     const rows: MemberRow[] = isDraft
-        ? draftMembers.map((m) => ({ key: m.id, username: m.username, avatar: m.avatar, draftId: m.id }))
+        ? draftMembers.map((m) => ({
+            key: m.id,
+            username: m.username,
+            avatar: m.avatar,
+            draftId: m.id,
+        }))
         : (role?.memberships ?? []).map((m) => ({
             key: String(m.id),
             username: m.member.username,
@@ -41,19 +49,46 @@ const RoleMembers = () => {
     const color = (isDraft ? editedRole?.color : role?.color) ?? "transparent";
 
     const filteredMemberships = rows.filter((row) =>
-        row.username.toLowerCase().includes(search.toLowerCase())
+        row.username.toLowerCase().includes(search.toLowerCase()),
     );
 
+    // Who already has the role (user ids), so the picker doesn't offer them.
+    const assignedUserIds = React.useMemo(
+        () => new Set(isDraft
+            ? draftMembers.map((m) => String(m.user_id))
+            : (role?.memberships ?? []).map((m) => String(m.member.id))),
+        [isDraft, draftMembers, role?.memberships],
+    );
+
+    // Saved roles: the cache updates at once and rolls back if this fails.
+    const assignRole = useAssignRoleMutation(club?.id ?? "", role?.id ?? "", club?.slug ?? "", {
+        onSuccess: (result) => {
+            const count = result.assigned.length;
+            toast.add({ title: `Role given to ${count} member${count === 1 ? "" : "s"}`, type: "success" });
+        },
+        onError: (error) => {
+            toast.add({ title: "Couldn't assign the role", description: apiErrorMessage(error), type: "error" });
+        },
+    });
+
+    const closeDialog = () => {
+        setPending([]);
+        setOpen(false);
+    };
+
     const applyPending = () => {
-        if (isDraft && pending.length > 0) {
+        if (pending.length === 0) return closeDialog();
+        if (isDraft) {
+            // A new role: members are assigned when the role is created.
             setDraftMembers((current) => {
                 const byId = new Map(current.map((m) => [m.id, m]));
                 pending.forEach((m) => byId.set(m.id, m));
                 return [...byId.values()];
             });
+        } else if (role) {
+            assignRole.mutate(pending);
         }
-        setPending([]);
-        setOpen(false);
+        closeDialog();
     };
 
     const removeDraftMember = (id: string) =>
@@ -71,11 +106,32 @@ const RoleMembers = () => {
                 <ResponsiveDialog
                     open={open}
                     onOpenChange={setOpen}
-                    trigger={<Button>Add members</Button>} showCloseButton={false}>
-                    <AddMembersToRole clubId={club.id} onChange={setPending} />
+                    trigger={<Button>Add members</Button>}
+                    showCloseButton={false}
+                >
+                    <AddMembersToRole
+                        clubId={club.id}
+                        onChange={setPending}
+                        assignedUserIds={assignedUserIds}
+                    />
                     <div className="w-full flex items-center justify-between gap-2.5">
-                        <Button type="button" variant="ghost" className={'w-1/2'} onClick={() => { setPending([]); setOpen(false); }}>Cancel</Button>
-                        <Button type="button" variant="outline" className={'w-1/2'} onClick={applyPending}>Save</Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            className={"w-1/2"}
+                            onClick={closeDialog}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className={"w-1/2"}
+                            onClick={applyPending}
+                            disabled={assignRole.isPending}
+                        >
+                            Save
+                        </Button>
                     </div>
                 </ResponsiveDialog>
             </div>
@@ -98,10 +154,7 @@ const RoleMembers = () => {
                         <div
                             key={membership.key}
                             className={`w-full flex justify-between items-center p-4 border-border/50 ${index % 2 === 0 ? "md:border-r" : ""
-                                } ${index < filteredMemberships.length - 2
-                                    ? "md:border-b"
-                                    : ""
-                                }`}
+                                } ${index < filteredMemberships.length - 2 ? "md:border-b" : ""}`}
                         >
                             <div className="flex items-center gap-2.5">
                                 <div
@@ -115,33 +168,25 @@ const RoleMembers = () => {
                                         }
                                     >
                                         <Avatar className="size-8">
-                                            <AvatarImage
-                                                src={
-                                                    membership.avatar ??
-                                                    undefined
-                                                }
-                                            />
+                                            <AvatarImage src={membership.avatar ?? undefined} />
                                             <AvatarFallback>
                                                 {membership.username[0].toUpperCase()}
                                             </AvatarFallback>
                                         </Avatar>
                                     </React.Suspense>
 
-                                    <p className="font-semibold text-sm">
-                                        {membership.username}
-                                    </p>
+                                    <p className="font-semibold text-sm">{membership.username}</p>
                                 </div>
                             </div>
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => membership.draftId && removeDraftMember(membership.draftId)}
+                                onClick={() =>
+                                    membership.draftId && removeDraftMember(membership.draftId)
+                                }
                             >
-                                <HugeiconsIcon
-                                    icon={Cancel01Icon}
-                                    className="size-5"
-                                />
+                                <HugeiconsIcon icon={Cancel01Icon} className="size-5" />
                             </Button>
                         </div>
                     ))}

@@ -40,7 +40,6 @@ DJANGO_APPS = [
 THIRD_PARTY_APPS = [
     "cloudinary",
     "rest_framework",
-    "djoser",
     "corsheaders",
     "rest_framework.authtoken",
     "rest_framework_simplejwt.token_blacklist",
@@ -50,6 +49,7 @@ THIRD_PARTY_APPS = [
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
+    "allauth.mfa",
     "allauth.headless",
     "allauth.socialaccount.providers.google",
 ]
@@ -87,12 +87,14 @@ MIDDLEWARE = [
 
 
     "core.middlewares.device_middleware.DeviceCookieMiddleware",
+    "apps.accounts.middleware.SessionActivityMiddleware",
 ]
 
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        # core/templates holds the layouts every app extends (emails/base.html).
+        "DIRS": [BASE_DIR / "core" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -100,6 +102,10 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
+            # Design-system template tags, usable from any app's templates.
+            "libraries": {
+                "email_ui": "core.design.templatetags.email_ui",
+            },
         },
     },
 ]
@@ -110,7 +116,7 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 # --------------------------------------------------------------------------
-# DRF / JWT / Djoser / drf-spectacular
+# DRF / JWT / drf-spectacular
 # --------------------------------------------------------------------------
 
 SPECTACULAR_SETTINGS = {
@@ -124,6 +130,9 @@ SPECTACULAR_SETTINGS = {
     # ],
 }
 
+# Only used by apps.notifications.consumers (websocket token). Web auth is
+# Django sessions; the mobile app will use allauth's headless JWT strategy
+# (HEADLESS_TOKEN_STRATEGY below), not simplejwt.
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": datetime.timedelta(minutes=60),
     "REFRESH_TOKEN_LIFETIME": datetime.timedelta(days=30),
@@ -131,30 +140,6 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
     "ALGORITHM": "HS256",
     "AUTH_HEADER_TYPES": ("Bearer",),
-    "TOKEN_REFRESH_SERIALIZER": "apps.accounts.serialize.auth.token.RefreshTokenSerializer",
-}
-
-DJOSER = {
-    "USER_CREATE_PASSWORD_RETYPE": True,
-    "SEND_ACTIVATION_EMAIL": True,
-    "SEND_CONFIRMATION_EMAIL": True,
-    "PASSWORD_CHANGED_EMAIL_CONFIRMATION": True,
-    "ACTIVATION_URL": "/activate/{uid}/{token}",
-    "PASSWORD_RESET_CONFIRM_URL": "/password-reset/{uid}/{token}",
-    "USERNAME_RESET_CONFIRM_URL": "/username-reset/{uid}/{token}",
-    "PASSWORD_RESET_CONFIRM_RETYPE": True,
-    "PASSWORD_RESET_SHOW_EMAIL_NOT_FOUND": True,
-    "SERIALIZERS": {
-        "user_create_password_retype": "apps.accounts.serialize.auth.register.RegisterSerializer",
-        "user_create": "apps.accounts.serialize.auth.register.RegisterSerializer",
-        "user": "apps.accounts.serialize.user.profile.UserMinimalSerializer",
-        "current_user": "apps.accounts.serialize.user.profile.UserProfileSerializer",
-        "user_delete": "djoser.serializers.UserDeleteSerializer",
-    },
-    "EMAIL": {
-        "activation": "apps.accounts.emails.CustomActivationEmail",
-        "confirmation": "djoser.email.ConfirmationEmail",
-    },
 }
 
 # --------------------------------------------------------------------------
@@ -194,10 +179,23 @@ ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_RESEND = True    # True = 2 resends per code; or an int like 3
 
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
-ACCOUNT_EMAIL_NOTIFICATIONS  = True
+# Security emails (apps/accounts/templates/account/email/*): password changed,
+# set or reset, primary email changed, email removed, Google connected or
+# disconnected. "Email added" is sent by apps.accounts itself.
+ACCOUNT_EMAIL_NOTIFICATIONS = True
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Campus & Clubs] "
+# Renders every allauth email with the design system (apps/accounts/adapters.py).
+ACCOUNT_ADAPTER = "apps.accounts.adapters.AccountAdapter"
 ACCOUNT_EMAIL_VERIFICATION_MAX_RESEND_COUNT = 5
 
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True
+# POST accounts/reauthenticate/ (password) marks the session as recently
+# authenticated for this many seconds. Turn REQUIRED on once the frontend
+# shows the password prompt on a "reauthentication_required" error: then
+# adding/removing emails, changing the primary one and (dis)connecting
+# Google ask for the password again.
+ACCOUNT_REAUTHENTICATION_TIMEOUT = 300
+ACCOUNT_REAUTHENTICATION_REQUIRED = False
 ACCOUNT_LOGIN_ON_PASSWORD_RESET = True
 
 ACCOUNT_LOGIN_BY_CODE_ENABLED = True
@@ -207,7 +205,24 @@ ACCOUNT_LOGIN_BY_CODE_TIMEOUT = 600
 ACCOUNT_PASSWORD_RESET_BY_CODE_ENABLED = True
 ACCOUNT_PASSWORD_RESET_BY_CODE_TIMEOUT = 600
 
-# SOCIALACCOUNT_ADAPTER = "apps.accounts.adapters.CustomSocialAccountAdapter"
+# Rate limits. allauth's defaults stay on (login, signup, failed logins,
+# password reset, email changes, reauthentication); the accounts services
+# apply them with services.auth.kit.consume_rate_limit. Counted in the cache,
+# so prod (Redis) shares the counts across workers. These add two actions for
+# the code endpoints. Never set this to False in prod.
+ACCOUNT_RATE_LIMITS = {
+    "confirm_code": "10/m/ip",          # entering a sign-in / email / reset code
+    "resend_code": "3/m/ip,20/h/ip",    # asking for a new code
+}
+
+# Two-factor sign-in (allauth.mfa): an authenticator app (TOTP) plus
+# one-time backup codes. Turned on from Password & Security
+# (accounts/me/2fa/); the second sign-in step is accounts/2fa/authenticate/.
+MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
+MFA_TOTP_ISSUER = "Campus & Clubs"
+MFA_RECOVERY_CODE_COUNT = 10
+
+SOCIALACCOUNT_ADAPTER = "apps.accounts.adapters.SocialAccountAdapter"
 SOCIALACCOUNT_AUTO_SIGNUP = True
 
 
@@ -282,6 +297,11 @@ USE_TZ = True
 # --------------------------------------------------------------------------
 # App-specific (Campus & Clubs)
 # --------------------------------------------------------------------------
+
+# Design tokens for everything rendered server-side (emails today). Nested
+# dict with the shape of core.design.DesignTokens().as_dict(); see
+# docs/design-system.md. EMAIL_THEME (same shape) applies to emails only.
+DESIGN_SYSTEM: dict = {}
 
 ACTIVITY_TIMEOUT = int(getenv("ACTIVITY_TIMEOUT", 300))  # 5 minutes
 HEARTBEAT_INTERVAL = int(getenv("HEARTBEAT_INTERVAL", 60))  # 1 minute

@@ -7,6 +7,7 @@ interface Props {
     items: {
         id: number | string;
         label: string;
+        icon: React.ReactNode;
         link: string | ((id: string) => string);
         description?: string;
     }[]
@@ -22,7 +23,9 @@ const Menu = (props: Props) => {
                 }}>
                     <div className='flex items-center gap-2.5'>
                         <div className=''>
-                            <p className='text-md'>{menu.label}</p>
+                            <p className='text-md flex gap-2 items-center'>
+                                {menu.label}
+                            </p>
                             <p className='text-muted-foreground text-xs'>{menu.description}</p>
                         </div>
                     </div>

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from typing import Optional, Sequence, Any
+from typing import Any, Optional, Sequence
 
 
 @dataclass
@@ -25,31 +25,44 @@ class MessageAttachmentDTO:
 
 @dataclass
 class MessageSendDTO:
-    """Input DTO for sending a message.
+    """Input for sending a message.
 
-    ``attachments`` is a list of :class:`MessageAttachmentDTO` objects —
-    i.e. already-persisted references (used when the client uploads via
-    ``/media/`` first). ``files`` carries raw uploaded files from a
-    multipart request; the service will persist them through
-    :class:`MediaRepository` and attach them to the new message.
+    ``files`` are raw uploads (multipart), stored through MediaService.
+    ``media_ids`` reuse the sender's earlier ready uploads.
+    ``client_msg_id`` makes retries safe: the same id never creates twice.
+    ``is_encrypted`` / ``encryption``: reserved for end-to-end encryption.
     """
 
-    content: str
+    content: str = ""
     reply_to: Optional[uuid.UUID] = None
     client_msg_id: Optional[uuid.UUID] = None
+    files: Sequence[Any] = field(default_factory=list)
+    media_ids: Sequence[uuid.UUID] = field(default_factory=list)
+    is_encrypted: bool = False
+    encryption: Optional[dict] = None
 
 
 @dataclass
 class MessageEditDTO:
+    message_id: uuid.UUID
     content: str
+    encryption: Optional[dict] = None
+
+
+@dataclass
+class MessageDeleteDTO:
+    message_id: uuid.UUID
+    for_everyone: bool = False
 
 
 @dataclass
 class ReactionDTO:
-    """Toggle a reaction on a message."""
+    """Add an emoji reaction of mine, or remove one (``remove=True``).
+    ``remove=True`` with no emoji clears all of my reactions on the message."""
 
     message_id: uuid.UUID
-    emoji: str
+    emoji: Optional[str]
+    remove: bool = False
 
 
 @dataclass
@@ -59,11 +72,11 @@ class MessageListQueryDTO:
     chat_id: uuid.UUID
     cursor: Optional[uuid.UUID] = None
     before: bool = True
-    limit: int = 50
+    limit: int = 30
 
 
 @dataclass
 class ReceiptDTO:
     chat_id: uuid.UUID
-    message_id: uuid.UUID
+    message_id: Optional[uuid.UUID] = None  # None = the latest message in the chat
     status: str = "seen"

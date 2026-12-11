@@ -1,10 +1,10 @@
 
-import uuid
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
 from django.contrib.contenttypes.fields import GenericRelation
 
+from core.ids import UUIDv7PrimaryKey
 from apps.posts.models.utils import (
     post_image_upload_path,
     post_video_upload_path
@@ -20,8 +20,7 @@ class Post(models.Model):
         ('MIXED', 'Mixed Media'),
     ]
 
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False)
+    id = UUIDv7PrimaryKey()
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='posts')
 

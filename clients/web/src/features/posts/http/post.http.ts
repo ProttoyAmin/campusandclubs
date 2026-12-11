@@ -1,6 +1,6 @@
+import type { AxiosInstance } from "axios";
 import type { PostCreateInput } from "validation/post";
-import { BaseClient } from "@/settings/api";
-import { config } from "@/settings/app";
+import { BaseClient, endpoints } from "@/settings/api";
 import type { PostExtended } from "../components/post-card";
 
 export class PostsClient extends BaseClient<
@@ -8,8 +8,8 @@ export class PostsClient extends BaseClient<
   PostCreateInput,
   Partial<PostCreateInput>
 > {
-  constructor() {
-    super(config.api.v1.posts.base);
+  constructor(client?: AxiosInstance) {
+    super(endpoints.v1.posts.base, client);
   }
 
   public async getPostsWithMedia() {

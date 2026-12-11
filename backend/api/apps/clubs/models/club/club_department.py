@@ -1,11 +1,9 @@
-import uuid
 from django.db import models
 
 class ClubDepartment(models.Model):
     """
     A department within a club.
     """
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     club = models.ForeignKey(
         "clubs.Club", on_delete=models.CASCADE, related_name="departments"
     )

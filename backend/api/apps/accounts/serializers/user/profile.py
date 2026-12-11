@@ -1,433 +1,284 @@
+"""How users are shown.
+
+* UserMinimalSerializer   a user in lists (members, authors, search).
+* UserProfileSerializer   a full profile page (own or someone else's).
+* UserUpdateSerializer    what PATCH accounts/me/ accepts.
+* UserSessionSerializer   the user inside the auth state.
+
+Counts (follower_count, user_post_count, ...) are annotations from
+UserRepository.with_profile_stats(); the model has no query helpers.
+Fields about the viewer read `viewer_from(context)` and fall back to
+False/None for visitors.
+"""
 from __future__ import annotations
 
-from core.policies.public_access import HideFromVisitorsMixin
 from typing import Any
-from apps.accounts import models
+
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from rest_framework.request import Request
 from rest_framework.reverse import reverse
-from core.policies.utils import current_user
+
+from apps.accounts import models
+from core.policies.public_access import HideFromVisitorsMixin, viewer_from
+
 from .club_membership import UserClubMembershipSerializer
+from .preferences_serializer import UserPreferencesSerializer
+from .sessions import RevokeSessionSerializer, UserSessionsSerializer  # noqa: F401  (old import path)
 
-class UserSessionsSerializer(serializers.ModelSerializer):
-    is_active = serializers.SerializerMethodField()
-    class Meta:
-        model = models.UserSession
-        fields = [
-            "id",
-            "kind",
-            "is_active",
-            "ip_address",
-            "browser",
-            "os",
-            "last_seen_at"
-        ]
-        read_only_fields = fields
-    
-    def get_is_active(self, obj: models.UserSession) -> bool:
-        request: Request | None = self.context.get("request")
-        
-        if request is None:
-            return False
 
-        return obj.session_key == request.session.session_key
+class ProfileEmailSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    primary = serializers.BooleanField()
+    verified = serializers.BooleanField()
 
-class RevokeSessionSerializer(serializers.Serializer):
-    id = serializers.UUIDField()
+
+def _media_list_field():
+    from apps.media.serializers import MediaListSerializer
+    return MediaListSerializer(many=True)
+
+
+def _avatar(obj: models.User) -> str | None:
+    from apps.media.selectors import current_media_url
+    return current_media_url(obj, "avatar") or obj.avatar
+
+
+def _other_viewer(context: dict[str, Any] | None, obj: models.User) -> models.User | None:
+    """The signed-in viewer, unless they're looking at themselves."""
+    viewer = viewer_from(context)
+    if viewer is None or viewer.pk == obj.pk:
+        return None
+    return viewer
+
+
+def _visible_status(context: dict[str, Any] | None, obj: models.User) -> str | None:
+    """The user's online status, or None when they chose to hide it."""
+    from apps.accounts.policies import UserPolicy
+    from django.core.exceptions import ObjectDoesNotExist
+    try:
+        allowed = UserPolicy(viewer_from(context), obj).can_see_online_status()
+    except ObjectDoesNotExist:  # no preference row yet: defaults (visible)
+        allowed = True
+    return obj.status if allowed else None
+
+
+def _is_following(follower: models.User, following: models.User) -> bool:
+    from apps.connections.models import Follow
+    return Follow.is_following(follower, following)
+
+
+def _follow_status(follower: models.User, following: models.User) -> Any | None:
+    from apps.connections.models import Follow
+    return Follow.get_follow_status(follower, following)
+
 
 class UserSessionSerializer(serializers.ModelSerializer):
+    """The signed-in user in the auth state."""
     has_usable_password = serializers.SerializerMethodField()
+
     class Meta:
         model = models.User
-        fields = ['id', 'username', 'email', 'avatar', 'has_usable_password', 'status']
+        fields = ['id', 'username', 'name', 'email', 'avatar', 'has_usable_password', 'status']
 
     def get_has_usable_password(self, obj: models.User) -> bool:
         return obj.has_usable_password()
 
+
 class UserUpdateSerializer(serializers.ModelSerializer):
+    """The profile fields a user may change themselves (all optional)."""
 
     class Meta:
         model = models.User
-        fields = ['first_name', 'last_name', 'gender', 'bio']
-        read_only_fields = fields
+        fields = ['name', 'bio', 'gender', 'location', 'website', 'date_of_birth']
+        extra_kwargs = {name: {'required': False} for name in fields}
 
-
-class UserSerializer(serializers.ModelSerializer):
-
-    class Meta:
-        model = models.User
-        exclude = ['password']
-        read_only_fields = ['password']
+    def validate_name(self, value: str | None) -> str | None:
+        value = (value or "").strip()
+        return value or None
 
 
 class UserMinimalSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
-    # Logged-out visitors never get an email (see core.policies.public_access).
+    """A user in a list. `email` is only ever the viewer's own."""
     visitor_hidden_fields = ("email",)
     avatar = serializers.SerializerMethodField()
     is_following = serializers.SerializerMethodField()
     is_followed_by = serializers.SerializerMethodField()
     follow_status = serializers.SerializerMethodField()
     email = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         model = models.User
-        fields = ['id', 'username', 'email', 'avatar', 'status', "is_private",
+        fields = ['id', 'username', 'name', 'email', 'avatar', 'status', "is_private",
                   'is_following', 'is_followed_by', 'follow_status']
 
-    def get_email(self, obj: models.User):
-        from apps.accounts.services.user_service import AccountService
-        account = AccountService()
-        email_address = account.emails(obj).filter(primary=True).first()
+    def get_email(self, obj: models.User) -> str | None:
+        viewer = viewer_from(self.context)
+        return obj.email if viewer is not None and viewer.pk == obj.pk else None
 
-        if email_address:
-            return email_address.email
-        return None
+    def get_status(self, obj: models.User) -> str | None:
+        return _visible_status(self.context, obj)
 
-    def get_avatar(self, obj: models.User):
-        # from apps.media.serializers import MediaListSerializer
-        media = obj.media.filter(role="avatar").first()
+    def get_avatar(self, obj: models.User) -> str | None:
+        return _avatar(obj)
 
-        if not media:
-            return obj.avatar
+    def get_is_following(self, obj: models.User) -> bool:
+        """Does the viewer follow this user?"""
+        viewer = _other_viewer(self.context, obj)
+        return _is_following(viewer, obj) if viewer else False
 
-        # serializer = MediaListSerializer(media, context=self.context)
-        return media.secure_url
-
-    def get_is_following(self, obj: models.User) -> bool | None:
-        """Is current user following this user?"""
-
-        request = self.context.get('request')
-        if request and request.user.is_authenticated and request.user != obj:
-            return obj.is_followed_by(request.user) if hasattr(obj, 'is_followed_by') else False
-        return False
-
-    def get_is_followed_by(self, obj: models.User) -> bool | None:
-        """Is this user following current user?"""
-
-        request = self.context.get('request')
-        if request and request.user.is_authenticated and request.user != obj:
-            return obj.is_following(request.user) if hasattr(obj, 'is_following') else False
-        return False
+    def get_is_followed_by(self, obj: models.User) -> bool:
+        """Does this user follow the viewer?"""
+        viewer = _other_viewer(self.context, obj)
+        return _is_following(obj, viewer) if viewer else False
 
     def get_follow_status(self, obj: models.User) -> Any | None:
-        """Get follow status (pending, accepted, None)"""
-
-        from apps.connections.models import Follow
-        request = self.context.get('request')
-
-        if request and request.user.is_authenticated and request.user != obj:
-            return Follow.get_follow_status(request.user, obj)
-        return None
+        viewer = _other_viewer(self.context, obj)
+        return _follow_status(viewer, obj) if viewer else None
 
 
 class UserProfileSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
-    """Detailed user profile with club, post, and follow information"""
-    # Personal and account data logged-out visitors don't get
-    # (see core.policies.public_access).
+    """A full profile. Account details (emails, preferences, birthday, last
+    login, pending requests) are only included for the owner."""
     visitor_hidden_fields = (
         "email", "emails", "preferences", "date_of_birth", "last_login",
         "is_status_manual", "status", "last_active", "pending_requests_count",
     )
+    owner_only_fields = (
+        "email", "emails", "preferences", "date_of_birth", "last_login",
+        "is_status_manual", "pending_requests_count",
+    )
     from apps.institutes.serializers.affiliates import InstituteAffiliateForUserSerializer
-    # Personal info
-    # department = serializers.SerializerMethodField()
-    preferences = serializers.SerializerMethodField(read_only=True)
 
-    # Institute info
+    preferences = serializers.SerializerMethodField()
+    affiliations = InstituteAffiliateForUserSerializer(many=True, read_only=True)
 
-    affiliations = InstituteAffiliateForUserSerializer(
-        many=True, read_only=True)
+    # Counts: annotations from UserRepository.with_profile_stats()
+    club_count = serializers.IntegerField(read_only=True, default=0)
+    user_post_count = serializers.IntegerField(read_only=True, default=0)
+    follower_count = serializers.IntegerField(read_only=True, default=0)
+    following_count = serializers.IntegerField(read_only=True, default=0)
+    pending_requests_count = serializers.IntegerField(read_only=True, default=0)
 
-    # Club stats
-    club_count = serializers.SerializerMethodField()
     clubs = serializers.SerializerMethodField()
     clubs_url = serializers.SerializerMethodField()
-
-    # Media
     media = serializers.SerializerMethodField()
-
-    # Post stats
-    user_post_count = serializers.IntegerField(read_only=True)
-    # club_post_count = serializers.SerializerMethodField()
-    total_posts_count = serializers.IntegerField(read_only=True)
     posts_url = serializers.SerializerMethodField()
-
-    # Follow stats
-    follower_count = serializers.IntegerField(read_only=True)
-    following_count = serializers.IntegerField(read_only=True)
-    pending_requests_count = serializers.IntegerField(read_only=True)
     followers_url = serializers.SerializerMethodField()
     following_url = serializers.SerializerMethodField()
 
-    # Current user's relationship with this user
+    # The viewer's relationship with this user
     is_following = serializers.SerializerMethodField()
     is_followed_by = serializers.SerializerMethodField()
     is_mutual = serializers.SerializerMethodField()
     follow_status = serializers.SerializerMethodField()
     can_view_profile = serializers.SerializerMethodField()
 
-    # Activity stats
-    # likes_given = serializers.IntegerField(
-    #     source='total_likes_given', read_only=True)
-    # comments_made = serializers.IntegerField(
-    #     source='total_comments_made', read_only=True)
-    # shares_made = serializers.IntegerField(
-    #     source='total_shares_made', read_only=True)
-    # likes_received = serializers.IntegerField(
-    #     source='total_likes_received', read_only=True)
-
-    # URLs
     url = serializers.SerializerMethodField()
     avatar = serializers.SerializerMethodField()
     emails = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
-        visible_fields = [
-            'id', 'username', 'first_name', 'last_name', 'email', 'avatar', 'url', 'gender', 'affiliations', 'emails', 'preferences',
-            'media', 'bio', 'location', 'website', 'date_of_birth',
+        model = models.User
+        fields = [
+            'id', 'username', 'name', 'email', 'avatar', 'url', 'gender', 'affiliations',
+            'emails', 'preferences', 'media', 'bio', 'location', 'website', 'date_of_birth',
             'is_private', 'status', 'is_status_manual',
             'club_count', 'clubs', 'clubs_url',
-            'user_post_count', 'total_posts_count', 'posts_url',
+            'user_post_count', 'posts_url',
             'follower_count', 'following_count', 'pending_requests_count',
             'followers_url', 'following_url',
             'is_following', 'is_followed_by', 'is_mutual', 'follow_status', 'can_view_profile',
-            # 'likes_given', 'comments_made', 'shares_made', 'likes_received',
-            'last_active', 'created_at', 'updated_at', 'last_login'
+            'last_active', 'created_at', 'updated_at', 'last_login',
+        ]
+        read_only_fields = fields
+
+    def get_status(self, obj: models.User) -> str | None:
+        return _visible_status(self.context, obj)
+
+    def _is_owner(self, obj: models.User) -> bool:
+        viewer = viewer_from(self.context)
+        return viewer is not None and viewer.pk == obj.pk
+
+    def to_representation(self, instance: models.User) -> dict[str, Any]:
+        data = super().to_representation(instance)  # strips visitor fields
+        if not self._is_owner(instance):
+            for name in self.owner_only_fields:
+                data.pop(name, None)
+        return data
+
+    @extend_schema_field(ProfileEmailSerializer(many=True, allow_null=True))
+    def get_emails(self, obj: models.User) -> list[dict] | None:
+        if not self._is_owner(obj):
+            return None
+        from apps.accounts.repositories import UserRepository
+        return [
+            {'email': a.email, 'primary': a.primary, 'verified': a.verified}
+            for a in UserRepository().emails(obj)
         ]
 
-        model = models.User
-        fields = visible_fields
-        read_only_fields = [
-            'id', 'email',
-            'created_at', 'updated_at', 'last_login'
-        ]
+    @extend_schema_field(UserPreferencesSerializer(allow_null=True))
+    def get_preferences(self, obj: models.User) -> dict[str, Any] | None:
+        if not self._is_owner(obj):
+            return None
+        preference = getattr(obj, 'preferences', None)
+        return UserPreferencesSerializer(preference).data if preference else None
 
-    def __init__(self, *args: Any, **kwargs: Any):
-        # Remove 'fields' from kwargs if present to avoid passing to super
-        fields_param = kwargs.pop('fields', None)
-        super().__init__(*args, **kwargs)
+    def get_avatar(self, obj: models.User) -> str | None:
+        return _avatar(obj)
 
-        # If fields_param is provided, use it
-        if fields_param is not None:
-            # Get the existing set of fields from the Meta class
-            existing_fields = set(self.fields)
-
-            # Determine the fields to be removed
-            removable_fields = existing_fields - set(fields_param)
-
-            # Remove fields not present in the 'fields' argument
-            for field_name in removable_fields:
-                self.fields.pop(field_name)
-
-    def to_representation(self, instance: models.User) -> dict[str, Any] | dict[Any, Any]:
-        """Optimize representation based on requested fields"""
-        # Get requested fields from context
-        requested_fields = self.context.get('fields')
-
-        # If no specific fields requested, return full representation
-        if not requested_fields:
-            return super().to_representation(instance)  # strips via HideFromVisitorsMixin
-
-        # Build representation only for requested fields
-        representation = {}
-
-        # Use cached values where possible
-        for field_name in requested_fields:
-            if field_name in self.fields:
-                try:
-                    # Try to get from instance if it's a model field
-                    if hasattr(instance, field_name):
-                        value = getattr(instance, field_name)
-                        representation[field_name] = value
-                    else:
-                        # Otherwise use the serializer field
-                        field = self.fields[field_name]
-                        representation[field_name] = field.get_attribute(
-                            instance)
-                except Exception:
-                    # Fallback to serializer method
-                    field = self.fields.get(field_name)
-                    if field and hasattr(field, 'get_attribute'):
-                        representation[field_name] = field.get_attribute(
-                            instance)
-
-        return self.strip_for_visitors(representation)
-
-    def update(self, instance: models.User, validated_data):
-        # If status is being updated, it's a manual change
-        if 'status' in validated_data:
-            instance.is_status_manual = True
-            # Special case: if manually setting to online, we actually clear manual flag
-            # as per the user's request that online should always go to away on leave.
-            if validated_data['status'] == 'online':
-                instance.is_status_manual = False
-
-        return super().update(instance, validated_data)
-
-    # Helper method to check if field should be included
-    def _should_include(self, field_name: str):
-        """Check if a field should be included in the response"""
-        requested_fields = self.context.get('fields')
-        if not requested_fields:
-            return True
-        return field_name in requested_fields
-
-    def get_emails(self, obj: models.User):
-        from apps.accounts.services.user_service import AccountService
-        account = AccountService()
-        emails = []
-        email_addresses = account.emails(obj)
-        for email_address in email_addresses:
-            emails.append({
-                'email': email_address.email,
-                'primary': email_address.primary,
-                'verified': email_address.verified,
-            })
-        return emails
-
-    def get_avatar(self, obj: models.User):
-        # from apps.media.serializers import MediaListSerializer
-        media = obj.media.filter(role="avatar").first()
-
-        if not media:
-            return obj.avatar
-
-        # serializer = MediaListSerializer(media, context=self.context)
-        return media.secure_url
-
+    @extend_schema_field(_media_list_field())
     def get_media(self, obj: models.User):
         from apps.media.serializers import MediaListSerializer
-        media = obj.media.all()
-        return MediaListSerializer(media, many=True, context=self.context).data
+        return MediaListSerializer(obj.media.all(), many=True, context=self.context).data
 
-    def get_url(self, obj: models.User):
+    def _reverse(self, name: str, **kwargs: Any) -> str | None:
         request = self.context.get('request')
-        if request:
-            return reverse(
-                'accounts:user_details_by_username',
-                kwargs={
-                    'username': obj.username
-                },
-                request=request,
-            )
-        return None
+        return reverse(name, kwargs=kwargs, request=request) if request else None
 
-    def get_clubs_url(self, obj: models.User):
+    def get_url(self, obj: models.User) -> str | None:
+        return self._reverse('accounts:user_details_by_username', username=obj.username)
+
+    def get_clubs_url(self, obj: models.User) -> str | None:
+        return self._reverse('accounts:user_clubs', username=obj.username)
+
+    def get_posts_url(self, obj: models.User) -> str | None:
+        return self._reverse('accounts:user_posts', user_id=obj.id)
+
+    def get_followers_url(self, obj: models.User) -> str | None:
         request = self.context.get('request')
-        if request:
-            return reverse(
-                'accounts:user_clubs',
-                kwargs={
-                    'username': obj.username
-                },
-                request=request,
-            )
-        return None
+        return request.build_absolute_uri(f'/api/v1/connections/{obj.id}/followers/') if request else None
 
-    def get_posts_url(self, obj: models.User):
+    def get_following_url(self, obj: models.User) -> str | None:
         request = self.context.get('request')
-        if request:
-            return reverse(
-                'accounts:user_posts',
-                kwargs={
-                    'user_id': obj.id
-                },
-                request=request,
-            )
-        return None
+        return request.build_absolute_uri(f'/api/v1/connections/{obj.id}/following/') if request else None
 
-    def get_followers_url(self, obj: models.User):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/connections/{obj.id}/followers/')
-        return None
-
-    def get_following_url(self, obj: models.User):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/connections/{obj.id}/following/')
-        return None
-
+    @extend_schema_field(UserClubMembershipSerializer(many=True))
     def get_clubs(self, obj: models.User):
-        """Return lightweight club info - only if requested"""
-        if not self._should_include('clubs'):
-            return []
-
         from apps.clubs.models import Membership
-        memberships = Membership.objects.filter(
-            user=obj, left_at__isnull=True).select_related('club').prefetch_related('roles')
-        return UserClubMembershipSerializer(
-            memberships,
-            many=True,
-            context=self.context
-        ).data
+        memberships = (
+            Membership.objects.filter(user=obj, left_at__isnull=True)
+            .select_related('club').prefetch_related('roles')
+        )
+        return UserClubMembershipSerializer(memberships, many=True, context=self.context).data
 
-    def get_club_count(self, obj: models.User) -> int:
-        """Get club count from property"""
-        return obj.club_count if hasattr(obj, 'club_count') else 0
+    def get_is_following(self, obj: models.User) -> bool:
+        viewer = _other_viewer(self.context, obj)
+        return _is_following(viewer, obj) if viewer else False
 
-    # def get_club_post_count(self, obj: models.User) -> int:
-    #     return obj.get_club_posts_count() if hasattr(obj, 'get_club_posts_count') else 0
+    def get_is_followed_by(self, obj: models.User) -> bool:
+        viewer = _other_viewer(self.context, obj)
+        return _is_following(obj, viewer) if viewer else False
 
-    def get_is_following(self, obj: models.User) -> bool | None:
-        """Is current user following this user?"""
-        if not self._should_include('is_following'):
-            return None
-
-        request = self.context.get('request')
-        if request and request.user.is_authenticated and request.user != obj:
-            return obj.is_followed_by(request.user) if hasattr(obj, 'is_followed_by') else False
-        return False
-
-    def get_is_followed_by(self, obj: models.User) -> bool | None:
-        """Is this user following current user?"""
-        if not self._should_include('is_followed_by'):
-            return None
-
-        request = self.context.get('request')
-        if request and request.user.is_authenticated and request.user != obj:
-            return obj.is_following(request.user) if hasattr(obj, 'is_following') else False
-        return False
-
-    def get_is_mutual(self, obj: models.User) -> bool | None:
-        """Are they mutual followers?"""
-        if not self._should_include('is_mutual'):
-            return None
-
-        request = self.context.get('request')
-        if request and request.user.is_authenticated and request.user != obj:
-            return obj.are_mutual_followers(request.user) if hasattr(obj, 'are_mutual_followers') else False
-        return False
+    def get_is_mutual(self, obj: models.User) -> bool:
+        viewer = _other_viewer(self.context, obj)
+        return bool(viewer) and _is_following(viewer, obj) and _is_following(obj, viewer)
 
     def get_follow_status(self, obj: models.User) -> Any | None:
-        """Get follow status (pending, accepted, None)"""
-        if not self._should_include('follow_status'):
-            return None
-
-        request = self.context.get('request')
-        if request and request.user.is_authenticated and request.user != obj:
-            from apps.connections.models import Follow
-            return Follow.get_follow_status(request.user, obj) if hasattr(Follow, 'get_follow_status') else None
-        return None
+        viewer = _other_viewer(self.context, obj)
+        return _follow_status(viewer, obj) if viewer else None
 
     def get_can_view_profile(self, obj: models.User) -> bool:
-        """Can current user view this profile?"""
-        from apps.accounts.policies.user import UserPolicy
+        from apps.accounts.policies import UserPolicy
         request = self.context.get('request')
-        if request:
-            if request.user.is_authenticated:
-                policy = UserPolicy(current_user(request), obj)
-                return policy.can_view_profile(viewer=request.user) if hasattr(policy, 'view') else True
-            else:
-                # Anonymous users - only public profiles
-                return not obj.is_private if hasattr(obj, 'is_private') else True
-        return not obj.is_private if hasattr(obj, 'is_private') else True
-
-    def get_preferences(self, obj: models.User) -> dict[str, Any] | None:
-        """Get user's preferences"""
-        from .preferences_serializer import UserPreferencesSerializer
-
-        if not self._should_include('preferences'):
-            return None
-
-        return UserPreferencesSerializer(obj.preferences).data if hasattr(obj, 'preferences') else None
+        return bool(UserPolicy(getattr(request, 'user', None), obj).can_view_profile())

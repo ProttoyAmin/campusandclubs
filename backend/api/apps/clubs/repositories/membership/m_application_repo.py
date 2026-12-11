@@ -1,5 +1,4 @@
 from apps.taxonomy.models import FormSubmission
-import uuid
 
 from django.db.models import QuerySet
 from apps.clubs.models.membership.form.enums import ApplicationStatus
@@ -33,7 +32,7 @@ class MembershipApplicationRepository(BaseRepository[MembershipApplication]):
         return self.get_queryset().filter(club=club)
 
     def get_application(
-        self, club_id: uuid.UUID, application_id: uuid.UUID
+        self, club_id: int, application_id: int
     ) -> MembershipApplication:
         return self.get(club_id=club_id, pk=application_id)
     

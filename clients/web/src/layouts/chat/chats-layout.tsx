@@ -1,30 +1,61 @@
 import { useSectionId } from '@/shared/hooks/id';
 import { Outlet, useLocation, useMatch, Navigate } from 'react-router-dom';
 import { paths, routes } from '@/settings/routes';
-import { useChats } from '@/features/chat/hooks/chat.hooks';
+import { CHAT_RESERVED_SEGMENTS } from '@/settings/routes/chat.routes';
+import { useChatList } from '@/features/chat/queries';
 import Chats from '@/features/chat/pages/chats';
-import ChatRequests from '@/features/chat/pages/chat-requests';
+import ChatFolderList from '@/features/chat/pages/chat-requests';
+import type { ChatFolder } from '@/features/chat/http/chat.http';
 import type { UserMinimal } from '@campus/api';
 import { Spinner } from 'design/components/ui/spinner';
 import BottomBar from '@/components/bottom-bar';
 
+const isChatId = (id: string | undefined): id is string =>
+    !!id && !(CHAT_RESERVED_SEGMENTS as readonly string[]).includes(id);
+
+/**
+ * /chats/* shell.
+ *
+ *  left column   the list for the current folder:
+ *                  /chats/requests[/:id]  -> message requests
+ *                  /chats/archived[/:id]  -> archived chats
+ *                  anything else          -> inbox
+ *  right column  the outlet (conversation, new chat or the empty placeholder)
+ *
+ * On mobile only one column shows: the conversation when one is open,
+ * otherwise the list (so /chats/requests is the full requests page).
+ */
 const ChatsLayout = () => {
-    // All hooks declared unconditionally at the very top
     const location = useLocation();
     const sectionId = useSectionId("section-layout", 20);
-    const { chats } = useChats();
-    const chatDetailMatch = useMatch(routes.chat.inbox);
-    const chatInfoMatch = useMatch(routes.chat.info);
+
+    const inboxMatch = useMatch(routes.chat.inbox);
+    const infoMatch = useMatch(routes.chat.info);
+    const requestMatch = useMatch(routes.chat.requestInbox);
+    const archivedMatch = useMatch(routes.chat.archivedInbox);
+
+    const folder: ChatFolder = location.pathname.startsWith(routes.chat.requests)
+        ? "requests"
+        : location.pathname.startsWith(routes.chat.archived)
+            ? "archived"
+            : "inbox";
+
+    // "/chats/:id" also matches "/chats/requests", so ignore reserved segments.
+    const activeChatId =
+        requestMatch?.params.id ??
+        archivedMatch?.params.id ??
+        (isChatId(inboxMatch?.params.id) ? inboxMatch?.params.id : undefined) ??
+        infoMatch?.params.id;
+
+    const inbox = useChatList("inbox");
 
     const initialUser = (location.state as { initialUser?: UserMinimal } | null)?.initialUser;
-
-    const isRequests = location.pathname.startsWith(routes.chat.requests);
     const isNewChat = location.pathname.startsWith(routes.chat.new);
-    const isConversationActive = Boolean(chatDetailMatch || chatInfoMatch);
-    const isRightPaneActive = Boolean(isConversationActive || isNewChat);
+    const isConversationActive = Boolean(activeChatId);
+    const isRightPaneActive = isConversationActive || isNewChat;
 
-    const chatsData = chats.data?.data ?? [];
-    const isLoading = chats.isLoading;
+    const chatsData = inbox.data ?? [];
+    const isLoading = inbox.isLoading;
 
     if (initialUser && !isNewChat && !isConversationActive) {
         if (isLoading) {
@@ -51,32 +82,32 @@ const ChatsLayout = () => {
             id={sectionId}
             className="flex h-[calc(100vh-1rem)] w-full overflow-hidden bg-background"
         >
-            {/* Left Column (Chat list on root/new/inbox, or Message Requests when on /requests) */}
+            {/* Left column: the list for the current folder */}
             <div
                 className={`
                     w-full md:w-90 lg:w-100 xl:w-105 shrink-0 md:border-r border-border h-full flex flex-col overflow-hidden
                     ${isRightPaneActive ? 'hidden md:flex' : 'flex'}
                 `}
             >
-                {isRequests ? (
-                    <ChatRequests />
+                {folder === "inbox" ? (
+                    <Chats chats={chatsData} isLoading={isLoading} activeChatId={activeChatId} />
                 ) : (
-                    <Chats chats={chatsData} isLoading={isLoading} />
+                    <ChatFolderList folder={folder} activeChatId={activeChatId} />
                 )}
             </div>
 
-            {/* Right Column (New chat / Conversation inbox / Empty placeholder) */}
+            {/* Right column: conversation / new chat / empty placeholder */}
             <div
                 className={`
                     flex-1 h-full flex flex-col min-w-0 overflow-hidden bg-background
                     ${isRightPaneActive ? 'flex' : 'hidden md:flex'}
                 `}
             >
-                <Outlet context={{ chats: chatsData, isLoading }} />
+                <Outlet context={{ chats: chatsData, isLoading, folder }} />
             </div>
 
-            {/* Mobile Bottom Bar (only shown on root list when no conversation or new chat is open) */}
-            {!isRightPaneActive && !isRequests && (
+            {/* Mobile bottom bar: only on the inbox list */}
+            {!isRightPaneActive && folder === "inbox" && (
                 <div className="md:hidden fixed bottom-0 w-full z-50 h-10 bg-background">
                     <BottomBar />
                 </div>

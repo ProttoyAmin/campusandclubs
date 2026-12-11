@@ -1,0 +1,20 @@
+{% extends "emails/base.html" %}
+{% load email_ui %}
+{% comment %}
+  Layout for allauth's one-time-code emails. Fill in:
+    badge     the small label above the heading
+    heading   what the code is for
+    intro     one or two sentences before the code
+{% endcomment %}
+
+{% block preheader %}Your code is {{ code }}. It expires soon.{% endblock %}
+{% block eyebrow %}{% block badge_text %}Verification code{% endblock %}{% endblock %}
+
+{% block content %}
+  {% email_heading heading_text %}
+  {% block intro %}{% endblock %}
+  {% email_code code %}
+  {% email_text "" "muted" %}This code expires in a few minutes and can only be used once. If you didn't ask for it, you can ignore this email: nobody can get in without the code.{% endemail_text %}
+{% endblock %}
+
+{% block footer_note %}This is an automated email from {{ theme.brand.name }}. Never share this code with anyone, including people who say they work for us.{% endblock %}

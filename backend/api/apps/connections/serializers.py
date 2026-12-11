@@ -9,10 +9,8 @@ class FollowerSerializer(serializers.ModelSerializer):
     user_id = serializers.UUIDField(source='follower.id', read_only=True)
     username = serializers.CharField(
         source='follower.username', read_only=True)
-    first_name = serializers.CharField(
-        source='follower.first_name', read_only=True)
-    last_name = serializers.CharField(
-        source='follower.last_name', read_only=True)
+    name = serializers.CharField(
+        source='follower.name', read_only=True)
     is_private = serializers.BooleanField(
         source='follower.is_private', read_only=True)
     # Follow status: pending, accepted, or blocked
@@ -26,7 +24,7 @@ class FollowerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Follow
-        fields = ['user_id', 'username', 'first_name', 'last_name', 'avatar', 'bio',
+        fields = ['user_id', 'username', 'name', 'avatar', 'bio',
                   'you_follow_them', 'your_follow_status',
                   'is_private', 'user_url', 'status', 'created_at']
 
@@ -75,19 +73,15 @@ class FollowingSerializer(serializers.ModelSerializer):
     is_following_back = serializers.SerializerMethodField()
     you_follow_them = serializers.SerializerMethodField()
     your_follow_status = serializers.SerializerMethodField()
-    first_name =serializers.CharField(
-        source='following.first_name', read_only=True
-    )
-    last_name =serializers.CharField(
-        source='following.last_name', read_only=True
-    )
+    name = serializers.CharField(
+        source='following.name', read_only=True)
 
     is_private = serializers.BooleanField(
         source='following.is_private', read_only=True)
 
     class Meta:
         model = Follow
-        fields = ['user_id', 'username', 'first_name', 'last_name', 'avatar', 'bio', 'is_follower', 'is_following_back', 'you_follow_them',
+        fields = ['user_id', 'username', 'name', 'avatar', 'bio', 'is_follower', 'is_following_back', 'you_follow_them',
                   'your_follow_status', 'is_private', 'user_url', 'status', 'created_at']
 
     def get_you_follow_them(self, obj):

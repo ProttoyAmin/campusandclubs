@@ -1,15 +1,41 @@
 import EmptyState from "@/shared/components/empty-state";
 import ChatList from "../components/chat-list";
-import { useChats } from "../hooks/chat.hooks";
+import { useChatList } from "../queries";
 import { useNavigate } from "react-router-dom";
 import { routes } from "@/settings/routes";
 import { Button } from "design/components/ui/button";
 import { ArrowLeftIcon } from "lucide-react";
 import { Spinner } from "design/components/ui/spinner";
+import type { ChatFolder } from "../http/chat.http";
 
-const ChatRequests = () => {
-    const { pendingChats } = useChats();
+const COPY: Record<Exclude<ChatFolder, "inbox">, { title: string; description: string; emptyTitle: string; emptyDescription: string }> = {
+    requests: {
+        title: "Message requests",
+        description: "Messages from people you may know",
+        emptyTitle: "No message requests",
+        emptyDescription: "You don't have any message requests right now.",
+    },
+    archived: {
+        title: "Archived",
+        description: "Chats you've archived",
+        emptyTitle: "No archived chats",
+        emptyDescription: "Archived chats show up here. A new message moves a chat back to your inbox.",
+    },
+};
+
+type Props = {
+    folder?: Exclude<ChatFolder, "inbox">;
+    activeChatId?: string;
+};
+
+/**
+ * The sidebar list for a non-inbox folder (requests, archived). It stays in
+ * the sidebar while a chat from it is open; the back button returns to the inbox.
+ */
+const ChatFolderList = ({ folder = "requests", activeChatId }: Props) => {
+    const { data, isLoading } = useChatList(folder);
     const navigate = useNavigate();
+    const copy = COPY[folder];
 
     return (
         <div className="flex flex-col h-full overflow-hidden">
@@ -19,30 +45,28 @@ const ChatRequests = () => {
                     variant="ghost"
                     className="rounded-full"
                     onClick={() => navigate(routes.chat.chats)}
+                    aria-label="Back to chats"
                 >
                     <ArrowLeftIcon className="size-5" />
                 </Button>
                 <div>
-                    <h2 className="text-lg font-semibold leading-tight">Message requests</h2>
-                    <p className="text-xs text-muted-foreground">Messages from people you may know</p>
+                    <h2 className="text-lg font-semibold leading-tight">{copy.title}</h2>
+                    <p className="text-xs text-muted-foreground">{copy.description}</p>
                 </div>
             </div>
 
             <div className="flex-1 overflow-y-auto">
-                {pendingChats.isLoading ? (
+                {isLoading ? (
                     <div className="flex items-center justify-center p-8">
                         <Spinner />
                     </div>
-                ) : (pendingChats.data?.length ?? 0) > 0 ? (
+                ) : (data?.length ?? 0) > 0 ? (
                     <div className="mt-2">
-                        <ChatList chats={pendingChats.data ?? []} />
+                        <ChatList chats={data ?? []} folder={folder} activeChatId={activeChatId} />
                     </div>
                 ) : (
                     <div className="p-8">
-                        <EmptyState
-                            title="No message requests"
-                            description="You don't have any message requests right now."
-                        />
+                        <EmptyState title={copy.emptyTitle} description={copy.emptyDescription} />
                     </div>
                 )}
             </div>
@@ -50,4 +74,4 @@ const ChatRequests = () => {
     );
 };
 
-export default ChatRequests;
+export default ChatFolderList;

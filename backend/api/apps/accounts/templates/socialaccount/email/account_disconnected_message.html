@@ -1,0 +1,5 @@
+{% extends "account/email/base_notification.html" %}
+{% load email_ui %}
+{% block preheader %}{{ provider.name }} was disconnected from your account.{% endblock %}
+{% block content %}{% with heading_text="A sign-in method was removed" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block notice %}{% email_text %}Your {{ provider.name }} account <strong>{{ account }}</strong> was disconnected from {{ theme.brand.name }}. You can no longer sign in with it.{% endemail_text %}{% endblock %}

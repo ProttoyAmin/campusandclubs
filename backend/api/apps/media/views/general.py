@@ -1,7 +1,6 @@
 from rest_framework.parsers import FormParser
 from rest_framework.parsers import MultiPartParser
 from rest_framework.decorators import parser_classes
-from django.core.exceptions import ValidationError
 from apps.media.services.media_service import MediaService
 from rest_framework import status
 from rest_framework.response import Response
@@ -49,10 +48,8 @@ class ListCreateMediaAPIView(ServiceMixin[MediaService], ListCreateAPIView):
             file=serializer.validated_data["file"],
         )
 
-        try:
-            media = self.get_service(request).upload_media(dto)
-        except ValidationError as e:
-            return Response(e.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        # MediaService raises DRF ValidationError (rendered as a 400).
+        media = self.get_service(request).upload_media(dto)
 
         output_serializer = MediaListSerializer(media, context=self.get_serializer_context())
         return Response(output_serializer.data, status=status.HTTP_201_CREATED)

@@ -6,29 +6,22 @@ import { Button } from "design/components/ui/button";
 import { Spinner } from "design/components/ui/spinner";
 import { Separator } from "design/components/ui/separator";
 import { Field, FieldError, FieldGroup } from "design/components/ui/field";
-import type { AllauthError, LoginRequest } from "../../api/auth.client";
+import type { ApiErrorBody, LoginRequest } from "../../types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { routes } from "@/settings/routes";
-import googleIconLogo from "../../../../assets/google-icon-logo.svg";
-import { useSocials } from "@/features/auth/hooks/session.hook";
 import { Link } from "react-router-dom";
 import PasswordInput from "@/shared/components/password-input";
-import { GoogleLogin } from "@react-oauth/google";
-import { useReactGoogleLogin } from "@/features/auth/hooks/session.hook";
-import { useNavigate } from "react-router-dom";
+import { GoogleButton } from "../google-button";
 
 
 type SignInFormProps = {
   onSubmit: (data: LoginRequest) => void;
-  serverErrors?: AllauthError | null;
+  serverErrors?: ApiErrorBody | null;
   pending: boolean;
 };
 
 
 const SignInForm = (props: SignInFormProps) => {
-  const { socialLogin } = useSocials();
-  const navigate = useNavigate();
-  const googleLogin = useReactGoogleLogin();
   const form = useForm<SignInSchemaType>({
     resolver: zodResolver(signInSchema),
     defaultValues: {
@@ -59,7 +52,7 @@ const SignInForm = (props: SignInFormProps) => {
                   <FieldError
                     errors={[
                       ...(props.serverErrors.errors || [])
-                        .filter((item) => item.param === "username")
+                        .filter((item) => item.param === "login")
                         .map((item) => new Error(item.message || "")),
                     ]}
                   />
@@ -92,13 +85,14 @@ const SignInForm = (props: SignInFormProps) => {
             <FieldError
               errors={[
                 ...(props.serverErrors.errors || [])
+                  .filter((item) => !item.param)
                   .map((item) => new Error(item.message || "")),
               ]}
             />
           )}
           <CardAction className="flex justify-between w-full">
             <Link
-              to={routes.auth.private.forgot_password}
+              to={routes.auth.public.forgot_password}
               className={"place-items-end-safe text-primary cursor-pointer w-fit transition-all duration-200 border-b border-transparent hover:border-b hover:border-primary/50"}
             >
               Forgotten password?
@@ -122,47 +116,18 @@ const SignInForm = (props: SignInFormProps) => {
             )}
             {props.pending ? "Signing in..." : "Sign in"}
           </Button>
+          <Button
+            variant="ghost"
+            className="rounded-full"
+            size="lg"
+            render={<Link to={routes.auth.public.login_code} />}
+          >
+            Sign in with an emailed code
+          </Button>
         </FieldGroup>
       </form>
       <Separator className="my-4" />
-      <div className="flex flex-col gap-2 items-center">
-        {/* <GoogleLogin
-        theme="filled_black"
-        shape="pill"
-        text="continue_with"
-        logo_alignment="center"
-        size="large"
-        containerProps={{ className: "w-full" }}
-        cancel_on_tap_outside={true}
-        onSuccess={(res) => {
-          console.log(res);
-        }}
-        /> */}
-        <Button
-          type="button"
-          variant="glass"
-          className={"rounded-full w-full"}
-          size="lg"
-          disabled={props.pending || socialLogin.isPending}
-          onClick={() => {
-            socialLogin.mutate("google");
-            // googleLogin();
-          }}
-        >
-          {socialLogin.isPending ? (
-            <Spinner className="size-4" data-icon="inline-start" />
-          ) : (
-            <img
-              src={googleIconLogo}
-              alt=""
-              className="mr-2"
-              width={14}
-              height={14}
-            />
-          )}
-          {socialLogin.isPending ? "Connecting to Google..." : "Google"}
-        </Button>
-      </div>
+      <GoogleButton disabled={props.pending} />
     </CardContent>
   );
 };

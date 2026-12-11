@@ -4,6 +4,8 @@ scripts:
   docker:down: cd backend/api && docker compose down
   docker:redis: cd backend/api && docker start campusandclubs-redis
   docker:redis:stop: cd backend/api && docker stop campusandclubs-redis
+  docker:pg: cd backend/api && docker start campusandclubs-postgres
+  docker:pg:stop: cd backend/api && docker stop campusandclubs-postgres
 
   superuser: cd backend/api && uv run python manage.py createsuperuser
 

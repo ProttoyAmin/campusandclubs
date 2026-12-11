@@ -1,11 +1,11 @@
 # apps/notifications/models.py
-import uuid
 from typing import TYPE_CHECKING
 from django.db import models
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from .enums import NotificationVerb
+from core.ids import UUIDv7PrimaryKey
 
 if TYPE_CHECKING:
     from django.db.models.fields.related_descriptors import RelatedManager
@@ -17,8 +17,7 @@ class Notification(models.Model):
     Supports multiple notification types with polymorphic targets.
     """
 
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False)
+    id = UUIDv7PrimaryKey()
     
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -30,7 +29,8 @@ class Notification(models.Model):
     target_ct = models.ForeignKey(
         ContentType, on_delete=models.CASCADE, null=True, blank=True
     )
-    target_id = models.UUIDField(null=True, blank=True)
+    # Text: targets can be clubs (integer key) or posts (UUID key).
+    target_id = models.CharField(max_length=64, null=True, blank=True)
     target = GenericForeignKey('target_ct', 'target_id')
 
 
@@ -57,6 +57,8 @@ class Notification(models.Model):
             models.Index(fields=['recipient', 'seen_at']),
             models.Index(fields=['recipient', 'verb']),
             models.Index(fields=['created_at']),
+            models.Index(fields=['recipient', '-created_at']),
+            models.Index(fields=['target_ct', 'target_id']),
         ]
         verbose_name = 'Notification'
         verbose_name_plural = 'Notifications'

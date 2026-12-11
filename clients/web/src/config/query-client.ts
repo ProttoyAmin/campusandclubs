@@ -22,6 +22,14 @@ import {
   type DehydratedState,
 } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { AppError } from "@/settings/app/error";
+
+/** HTTP status of a failed request, whether it surfaced as an AppError or a raw AxiosError. */
+function errorStatus(error: unknown): number | undefined {
+  if (error instanceof AppError) return error.status;
+  return isAxiosError(error) ? error.response?.status : undefined;
+}
+import { AUTH_UNAUTHENTICATED_EVENT } from "@/settings/api/auth-transport";
 
 const isServer = typeof window === "undefined";
 
@@ -30,9 +38,9 @@ export function createQueryClient() {
     queryCache: new QueryCache({
       onError: (error, query) => {
         if (
-          isAxiosError(error) &&
-          error.response?.status === 401 &&
-          query.queryKey[0] !== sessionKeys.all[0]
+          errorStatus(error) === 401 &&
+          query.queryKey[0] !== sessionKeys.all[0] &&
+          client.getQueryData(sessionKeys.all) !== undefined
         ) {
           client.setQueryData(sessionKeys.all, ANONYMOUS_SESSION);
         }
@@ -42,7 +50,7 @@ export function createQueryClient() {
       queries: {
         staleTime: 5 * 60 * 1000, // must be > 0 with SSR or the client refetches on hydrate
         retry: (count, error) => {
-          const status = isAxiosError(error) ? error.response?.status : undefined;
+          const status = errorStatus(error);
           if (status && [401, 403, 404].includes(status)) return false;
           return count < 1;
         },
@@ -50,6 +58,18 @@ export function createQueryClient() {
       mutations: { retry: false },
     },
   });
+
+  // The session ended on the server (signed out elsewhere, revoked, expired):
+  // forget this user's data and mark the visitor anonymous. The route guard
+  // then sends them to sign in.
+  if (!isServer) {
+    window.addEventListener(AUTH_UNAUTHENTICATED_EVENT, () => {
+      const current = client.getQueryData<{ data?: { authenticated?: boolean } }>(sessionKeys.all);
+      if (!current?.data?.authenticated) return;
+      clearUserCache(client);
+      client.setQueryData(sessionKeys.all, ANONYMOUS_SESSION);
+    });
+  }
 
   return client;
 }

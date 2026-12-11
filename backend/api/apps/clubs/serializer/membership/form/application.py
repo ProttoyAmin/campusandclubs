@@ -12,7 +12,7 @@ from apps.accounts.serializers.user.profile import UserMinimalSerializer
 class AnswerPayloadSerializer(serializers.Serializer):
     """{ question_id, answer }"""
 
-    question_id = serializers.UUIDField()
+    question_id = serializers.IntegerField()
     answer = serializers.CharField(
         required=False, allow_blank=True, allow_null=True, default=""
     )
@@ -33,18 +33,18 @@ class MembershipApplicationCreateSerializer(serializers.ModelSerializer):
         fields = ["message", "answers"]
 
 class _AnswerOutSerializer(serializers.Serializer):
-    question_id = serializers.UUIDField(source="question.id")
+    question_id = serializers.IntegerField(source="question.id")
     question = serializers.CharField(source="question.question")
     type = serializers.CharField(source="question.type")
     options = serializers.ListField(source="question.options")
     answer = serializers.CharField()
 
 class MembershipBulkApproveSerializer(serializers.Serializer):
-    application_ids = serializers.ListField(child=serializers.UUIDField(), write_only=True)
+    application_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True)
 
 
 class FormSubmissionOutSerializer(serializers.Serializer):
-    id = serializers.UUIDField()
-    form_id = serializers.UUIDField(source="form.id")
+    id = serializers.IntegerField()
+    form_id = serializers.IntegerField(source="form.id")
     submitted_at = serializers.DateTimeField()
     answers = _AnswerOutSerializer(many=True)

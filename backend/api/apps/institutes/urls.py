@@ -11,7 +11,7 @@ from apps.institutes.views.generics import (
 
 urlpatterns = [
     path('', InstituteListCreateView.as_view(), name='institute_list'),
-    path('<uuid:pk>/', InstituteDetailUpdateDeleteView.as_view(),
+    path('<int:pk>/', InstituteDetailUpdateDeleteView.as_view(),
          name='institute_info'),
     path('claim/', AffiliateClaimView.as_view(), name='claim_affiliation'),
     path('affiliations/',

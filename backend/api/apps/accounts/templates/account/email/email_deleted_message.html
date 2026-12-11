@@ -1,0 +1,5 @@
+{% extends "account/email/base_notification.html" %}
+{% load email_ui %}
+{% block preheader %}An email address was removed from your account.{% endblock %}
+{% block content %}{% with heading_text="An email address was removed" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block notice %}{% email_text %}<strong>{{ deleted_email }}</strong> was removed from your {{ theme.brand.name }} account.{% endemail_text %}{% endblock %}

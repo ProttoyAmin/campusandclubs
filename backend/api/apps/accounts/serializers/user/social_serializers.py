@@ -19,3 +19,10 @@ class ProviderTokenSerializer(serializers.Serializer):
 class DisconnectProviderSerializer(serializers.Serializer):
     provider = serializers.CharField()
     account = serializers.CharField()
+
+class ConnectedProviderSerializer(serializers.Serializer):
+    """A third-party account (Google) linked to the user."""
+    id = serializers.IntegerField()
+    provider = serializers.CharField()
+    uid = serializers.CharField()
+    display = serializers.CharField(help_text="Usually the account's email.")

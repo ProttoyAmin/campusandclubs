@@ -7,10 +7,30 @@ import {
     FieldDescription,
     FieldLabel,
 } from "design/components/ui/field"
+import { Spinner } from 'design/components/ui/spinner';
+import { toast } from 'design/components/ui/toast';
+import { usePrivacySettings } from '@/features/user/hooks/settings.hooks';
+import { useUpdatePrivacyMutation } from '@/features/user/mutations/settings';
 import React from 'react'
 
+const options = [
+    {
+        value: "visible",
+        label: "Show when I'm online",
+        description: "People can see when you're online, away or busy.",
+    },
+    {
+        value: "hidden",
+        label: "Hide my online status",
+        description: "Nobody sees your status. You still see your own.",
+    },
+] as const;
+
+/** Online status. PATCH me/privacy/ {show_active_status}. */
 const OnlineStatusPrivacy = () => {
     const pageHeader = usePageHeader();
+    const { data: privacy, isLoading } = usePrivacySettings();
+    const update = useUpdatePrivacyMutation();
 
     React.useEffect(() => {
         const id = pageHeader.push(
@@ -28,33 +48,30 @@ const OnlineStatusPrivacy = () => {
             pageHeader.pop(id)
         };
     }, [pageHeader.push, pageHeader.pop]);
+
+    if (isLoading || !privacy) return <Spinner className="mx-auto" />;
+
     return (
-        <RadioGroup defaultValue="comfortable" className="w-fit">
-            <Field orientation="horizontal">
-                <RadioGroupItem value="default" id="desc-r1" />
-                <FieldContent>
-                    <FieldLabel htmlFor="desc-r1">Default</FieldLabel>
-                    <FieldDescription>
-                        Standard spacing for most use cases.
-                    </FieldDescription>
-                </FieldContent>
-            </Field>
-            <Field orientation="horizontal">
-                <RadioGroupItem value="comfortable" id="desc-r2" />
-                <FieldContent>
-                    <FieldLabel htmlFor="desc-r2">Comfortable</FieldLabel>
-                    <FieldDescription>More space between elements.</FieldDescription>
-                </FieldContent>
-            </Field>
-            <Field orientation="horizontal">
-                <RadioGroupItem value="compact" id="desc-r3" />
-                <FieldContent>
-                    <FieldLabel htmlFor="desc-r3">Compact</FieldLabel>
-                    <FieldDescription>
-                        Minimal spacing for dense layouts.
-                    </FieldDescription>
-                </FieldContent>
-            </Field>
+        <RadioGroup
+            value={privacy.show_active_status ? "visible" : "hidden"}
+            className="w-fit"
+            disabled={update.isPending}
+            onValueChange={(value) =>
+                update.mutate(
+                    { show_active_status: value === "visible" },
+                    { onError: () => toast.add({ type: "error", description: "Couldn't update your online status." }) },
+                )
+            }
+        >
+            {options.map((option) => (
+                <Field orientation="horizontal" key={option.value}>
+                    <RadioGroupItem value={option.value} id={`status-${option.value}`} />
+                    <FieldContent>
+                        <FieldLabel htmlFor={`status-${option.value}`}>{option.label}</FieldLabel>
+                        <FieldDescription>{option.description}</FieldDescription>
+                    </FieldContent>
+                </Field>
+            ))}
         </RadioGroup>
     )
 }

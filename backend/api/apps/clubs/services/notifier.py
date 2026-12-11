@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import logging
 from typing import Any
-from uuid import UUID
 
 from django.db import transaction
 
@@ -26,7 +25,7 @@ def _deliver(
     description: str,
     actor_id: Any | None,
     target_ct_id: int | None,
-    target_id: UUID | None,
+    target_id: Any | None,
 ) -> None:
     from apps.accounts.models import User
     from apps.notifications.models import Notification, NotificationActor, NotificationDelivery

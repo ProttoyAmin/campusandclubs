@@ -2,13 +2,11 @@
 from django.db import models
 from .enums import QuestionType
 from .form import Form
-import uuid
 from .form_submission import FormSubmission
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
 class FormQuestion(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     form = models.ForeignKey(Form, on_delete=models.CASCADE, related_name="questions")
     question = models.TextField()
     type = models.CharField(max_length=30, choices=QuestionType.choices)
@@ -54,7 +52,6 @@ class FormQuestion(models.Model):
 class FormAnswer(models.Model):
     """One answer to one question within a FormSubmission."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     submission = models.ForeignKey(
         FormSubmission, on_delete=models.CASCADE, related_name="answers"
     )

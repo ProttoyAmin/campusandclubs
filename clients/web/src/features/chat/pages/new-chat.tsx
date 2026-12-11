@@ -8,7 +8,7 @@ import {
     AvatarGroupCount,
 } from "design/components/ui/avatar";
 import SendMessage from "../components/send-message";
-import { useChats } from "../hooks/chat.hooks";
+import { useStartChatMutation } from "../mutations";
 import type { ChatStartDTO } from "../http/chat.http";
 import { useNavigate, useLocation } from "react-router-dom";
 import { paths, routes } from "@/settings/routes";
@@ -20,10 +20,9 @@ import { XIcon } from "lucide-react";
 const NewChat = () => {
     const location = useLocation();
     const initialUser = (location.state as { initialUser?: UserMinimal } | null)?.initialUser;
-    const [users, setUsers] = useState<UserMinimal[]>(initialUser ? [initialUser] : []);
     const [selectedUsers, setSelectedUsers] = useState<UserMinimal[]>(initialUser ? [initialUser] : []);
     const [message, setMessage] = useState("");
-    const { startChat } = useChats();
+    const startChat = useStartChatMutation();
     const navigate = useNavigate();
 
     const handleSend = () => {
@@ -48,8 +47,6 @@ const NewChat = () => {
                 <NavigateButtons hideForward className="md:hidden" />
                 <div className="flex-1">
                     <UsersSearchInput
-                        users={users}
-                        setUsers={setUsers}
                         selectedUsers={selectedUsers}
                         setSelectedUsers={setSelectedUsers}
                     />

@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "design/components/ui/alert-dialog";
-import { useAuth } from "../hooks/session.hook";
+import { useLogoutMutation } from "../mutations";
 import { useNavigate } from "react-router-dom";
 import { routes } from "@/settings/routes";
 
@@ -19,7 +19,7 @@ export const LogoutAlertDialog = ({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
-  const { logout } = useAuth();
+  const logout = useLogoutMutation();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -27,7 +27,6 @@ export const LogoutAlertDialog = ({
       onSuccess: () => {
         onOpenChange(false);
         navigate(routes.auth.public.sign_in, { replace: true });
-
       },
       onError: () => {
         onOpenChange(false);

@@ -8,6 +8,7 @@ export type ClubConfigSectionKey =
     | "info"
     | "roles"
     | "members"
+    | "emails"
     | "invites"
     | "submissions"
     | "leaves"
@@ -37,6 +38,9 @@ export const CLUB_CONFIG_SECTIONS: Record<ClubConfigSectionKey, ClubConfigSectio
     info: { pattern: config.info, anyOf: [] },
     roles: { pattern: config.roles, anyOf: ["roles.manage"] },
     members: { pattern: config.members, anyOf: [] },
+    // "Send emails" (implied by "Manage members" and "Administrator"). The
+    // server shows admins every email, other senders only their own.
+    emails: { pattern: config.emails, anyOf: ["emails.send"] },
     // Everyone with invites.create opens it; the page shows the list,
     // pause and revoke only to invites.manage.
     invites: { pattern: config.invites.base, anyOf: ["invites.create", "invites.manage"] },

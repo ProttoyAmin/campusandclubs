@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-import uuid
+from core.ids import UUIDv7PrimaryKey
 
 # Create your models here.
 
@@ -11,7 +11,6 @@ class Like(models.Model):
     Generic Like model that works with ANY content (ClubPost, UserPost, etc.)
     Uses Django's ContentType framework for flexibility
     """
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='likes')
 
     # Generic relation to any content type, allows liking different models (Post, ClubPost, etc)
@@ -38,7 +37,7 @@ class Comment(models.Model):
     Generic Comment model that works with ANY content (ClubPost, UserPost, etc.)
     Supports nested replies via parent field
     """
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = UUIDv7PrimaryKey()
     author = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='comments')
     content = models.TextField()
 
@@ -83,7 +82,6 @@ class Share(models.Model):
     """
     Generic Share model for sharing posts (future implementation)
     """
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='shares')
     
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)

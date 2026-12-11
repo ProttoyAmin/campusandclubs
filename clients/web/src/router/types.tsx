@@ -5,6 +5,7 @@ import type {
     ShouldRevalidateFunction,
 } from "react-router-dom";
 import type { QueryClient } from "@tanstack/react-query";
+import type { Api } from "@/settings/api/api";
 
 /* -------------------------------------------------------------------------- */
 /*                                   Runtime                                  */
@@ -29,6 +30,12 @@ export interface RouteRuntime {
      * Forward only what a backend call needs; never serialize it.
      */
     request?: Request;
+    /**
+     * Versioned API clients for this runtime. Server: built per request and
+     * forwarding only this visitor's cookies (`createServerApi`). Browser: the
+     * tab's clients. Pass `api.v1.user` (etc.) into a feature client in loaders.
+     */
+    api: Api;
 }
 
 /* -------------------------------------------------------------------------- */

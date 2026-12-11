@@ -1,12 +1,11 @@
-import { BaseClient } from "@/settings/api";
-import type { AxiosResponse } from "axios";
-import { config } from "@/settings/app/config";
+import { BaseClient, endpoints } from "@/settings/api";
+import type { AxiosResponse, AxiosInstance } from "axios";
 
 
 class InteractionHttp extends BaseClient<any, any, any> {
-    constructor() {
-        super(config.api.v1.interactions.base);
-    }
+    constructor(client?: AxiosInstance) {
+    super(endpoints.v1.interactions.base, client);
+  }
 
     public async commentReplies(comment_id: string) {
         const res = await this.client.get(`${this.endpoint}comments/${comment_id}/replies/`);

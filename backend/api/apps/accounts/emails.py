@@ -1,44 +1,27 @@
-# In myapp/emails.py
+"""Account emails we send ourselves (allauth sends the rest, see adapters.py).
 
-from djoser import email
-from djoser.compat import get_user_email
-from django.contrib.auth import get_user_model
+Each one is an EmailContent from apps.communications: it goes through the
+communications pipeline (recorded, sent by the delivery strategy) and its
+template, under apps/accounts/templates/emails/accounts/, extends the core
+layout emails/base.html.
+"""
+from __future__ import annotations
 
-User = get_user_model()
+from dataclasses import dataclass
+from typing import ClassVar
 
-# checked and working
-class CustomActivationEmail(email.ActivationEmail):
-
-    def send(self, to, *args, **kwargs):
-        user = self.context.get("user")
-        
-        to = [get_user_email(user)]
-
-        super().send(to, *args, **kwargs)
-
-# Repeat for other emails like PasswordResetEmail if needed
+from apps.communications.emails.content import EmailContent
 
 
-class CustomPasswordResetEmail(email.PasswordResetEmail):
-    def send(self, to, *args, **kwargs):
-        user = self.context.get("user")
+@dataclass(frozen=True)
+class LoginAlertEmail(EmailContent):
+    template_name: ClassVar[str] = "emails/accounts/new_login_alert.html"
 
-        # Use user's preferred email for password reset
-        if user:
-            to = [user.get_notification_email()]
-            print(f"Sending password reset email to: {to[0]}")
+    username: str
+    device: str
+    ip_address: str
+    login_time: str
+    security_link: str
 
-        super().send(to, *args, **kwargs)
-        
-        
-class CustomConfirmationEmail(email.ConfirmationEmail):
-    def send(self, to, *args, **kwargs):
-        user = self.context.get("user")
-
-        # Use user's preferred email for password reset
-        if user and user.type in ['student', 'faculty', 'staff'] and user.professional_email:
-            to = [user.professional_email] if user.professional_email else [get_user_email(user)]
-        elif user:
-            to = [get_user_email(user)]
-
-        super().send(to, *args, **kwargs)
+    def subject(self) -> str:
+        return "New sign-in to your account"

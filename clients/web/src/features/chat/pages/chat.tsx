@@ -1,7 +1,8 @@
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import React, { useState } from 'react';
-import { useChat } from '../hooks/chat.hooks';
-import { useSession } from '@/features/auth/hooks';
+import { useChatMessages } from '../queries';
+import { useAcceptChatRequestMutation, useDeclineChatRequestMutation, useSendMessage } from '../mutations';
+import { paths } from '@/settings/routes';
 import SendMessage from '../components/send-message';
 import ChatIntro from '../components/chat-intro';
 import ChatMessageList from '../components/chat-message-list';
@@ -55,43 +56,71 @@ const ChatLoadingSkeleton = () => {
 
 const Chat = () => {
     const { id } = useParams();
+    const chatId = id as string;
+    const navigate = useNavigate();
     const { chat, isLoading: isChatLoading } = useDMOutlet();
-    const { replying, setReplying } = useChatContext();
-    const { messagesData, messageSend, acceptPendingChat, declinePendingChat } = useChat(id as string);
+    const { replying, setReplying, me } = useChatContext();
+    const messagesQuery = useChatMessages(chatId);
+    const { send } = useSendMessage(chatId, me);
+    const acceptPendingChat = useAcceptChatRequestMutation();
+    const declinePendingChat = useDeclineChatRequestMutation();
     const [newMessage, setNewMessage] = useState<string>("");
-    const { data: session } = useSession();
-    const currentUserId = session?.data.user?.id;
+    const currentUserId = me?.id;
     const chatData = chat
 
     const participants = chatData?.participants.filter((p) => p.user.id !== currentUserId) ?? [];
     const userChat = chatData?.participants.find((p) => p.user.id === currentUserId);
     const isGroup = chatData?.type === "GROUP";
+    const myStatus = chatData?.me?.status ?? userChat?.status;
 
     const queryClient = useQueryClient();
-    const messages = messagesData.data?.data?.data;
-    const latestMessageId = messages?.[0]?.id ?? null; // list is newest first
+    const messages = messagesQuery.messages; // newest first
+    const isLoaded = messagesQuery.isSuccess;
+
+    // Newest message from someone else (the one "seen" points at).
+    const latestIncoming = messages.find((m) => !m._local && m.sender?.id !== currentUserId);
     const seenSentFor = React.useRef<string | null>(null);
 
-    // SENT: "chat:seen" exactly once per DM visit, as soon as its messages are loaded.
-    // The ref survives StrictMode's double effect run and re-renders, and resets
-    // naturally when the user switches to another chat (different id).
+    // SENT: "chat:seen"
+    //  - once when the user opens the DM (as soon as messages are loaded), and
+    //  - again only when a new message from someone else arrives while the
+    //    chat is open and the tab is visible.
+    // The server marks everything up to that message seen (a watermark).
     React.useEffect(() => {
-        if (!id || messages === undefined) return;
-        if (seenSentFor.current === id) return;
-        seenSentFor.current = id;
-
-        socket.send(ClientEvent.ChatSeen, { chat_id: id, message_id: latestMessageId });
-        // Update our own cache right away (unread dot in the inbox, has_user_seen)
-        // so we don't wait for, or refetch from, the server.
-        if (currentUserId) {
-            applySeen(queryClient, {
-                chat_id: id,
-                user_id: currentUserId,
-                message_id: latestMessageId,
-                seen_at: new Date().toISOString(),
-            }, currentUserId);
+        if (!chatId || !isLoaded) return;
+        const key = `${chatId}:${latestIncoming?.id ?? "none"}`;
+        if (seenSentFor.current === key) return;
+        const firstVisit = !seenSentFor.current?.startsWith(`${chatId}:`);
+        if (!firstVisit && (!latestIncoming || latestIncoming.has_user_seen)) {
+            seenSentFor.current = key;
+            return;
         }
-    }, [id, messages, latestMessageId, currentUserId, queryClient]);
+
+        const markSeen = () => {
+            seenSentFor.current = key;
+            const messageId = latestIncoming?.id ?? null;
+            socket.send(ClientEvent.ChatSeen, { chat_id: chatId, message_id: messageId });
+            // Update our own cache right away (unread dot, has_user_seen).
+            if (currentUserId) {
+                applySeen(queryClient, {
+                    chat_id: chatId,
+                    user_id: currentUserId,
+                    message_id: messageId,
+                    seen_at: new Date().toISOString(),
+                }, currentUserId);
+            }
+        };
+
+        if (typeof document === "undefined" || !document.hidden) {
+            markSeen();
+            return;
+        }
+        const onVisible = () => {
+            if (!document.hidden) markSeen();
+        };
+        document.addEventListener("visibilitychange", onVisible);
+        return () => document.removeEventListener("visibilitychange", onVisible);
+    }, [chatId, isLoaded, latestIncoming, currentUserId, queryClient]);
 
     const {
         handleKeystroke,
@@ -100,17 +129,19 @@ const Chat = () => {
         typingLabel,
     } = useTypingIndicator(id, currentUserId);
 
-    const sendMessage = () => {
+    const sendMessage = (files: File[] = []) => {
+        if (!newMessage.trim() && files.length === 0) return;
         const data: MessageSendDTO = {
             reply_to: replying?.id ?? null,
-            content: newMessage
+            content: newMessage,
+            files,
         }
-        messageSend.mutate(data);
+        // REST saves it (idempotent by client_msg_id); the message shows right
+        // away as "sending" and can be retried if it fails.
+        send(data, replying ? { id: replying.id, sender: replying.sender, content: replying.content } : null);
         setNewMessage("");
         stopTyping();
         setReplying(null)
-        // SENT: REST above saves it; this socket copy is only printed by the backend for now.
-        socket.send(ClientEvent.ChatMessage, { chat_id: id as string, data })
     }
 
     if (isChatLoading) {
@@ -122,7 +153,7 @@ const Chat = () => {
     }
 
     if (replying) {
-        document.getElementById("message-send-input").focus({ preventScroll: true });
+        document.getElementById("message-send-input")?.focus({ preventScroll: true });
     }
 
     return (
@@ -130,9 +161,13 @@ const Chat = () => {
             {/* <pre>{JSON.stringify(userChat, null, 2)}</pre> */}
             {/* <div className='border p-10 border-amber-400 h-full'> */}
             <ChatMessageList
-                messages={messages ?? []}
-                isLoading={messagesData.isLoading}
+                messages={messages}
+                isLoading={messagesQuery.isLoading}
                 currentUserId={currentUserId}
+                chat={chatData}
+                hasMore={messagesQuery.hasNextPage}
+                isLoadingMore={messagesQuery.isFetchingNextPage}
+                onLoadMore={() => messagesQuery.fetchNextPage()}
                 header={<ChatIntro participants={participants} isGroup={isGroup} />}
             />
             {/* </div> */}
@@ -163,17 +198,23 @@ const Chat = () => {
                     </Button>
                 </div>
             )}
-            {userChat?.status === "accepted" ? (
+            {myStatus === "accepted" ? (
                 <SendMessage
                     message={newMessage}
                     setMessage={setNewMessage}
-                    sendMessage={() => sendMessage()}
+                    sendMessage={sendMessage}
                     onKeystroke={handleKeystroke}
                 />
+            ) : myStatus && myStatus !== "pending" ? (
+                <p className="text-center text-sm text-muted-foreground py-3">
+                    You can't reply to this conversation.
+                </p>
             ) : (
                 <div className="flex justify-center gap-2">
                     <Button
-                        onClick={() => acceptPendingChat.mutate(id as string)}
+                        onClick={() => acceptPendingChat.mutate(chatId, {
+                            onSuccess: () => navigate(paths.private.chat.inbox(chatId), { replace: true }),
+                        })}
                         disabled={acceptPendingChat.isPending}
                         size='lg'
                         variant='glass'
@@ -181,7 +222,9 @@ const Chat = () => {
                         Accept
                     </Button>
                     <Button
-                        onClick={() => declinePendingChat.mutate(id as string)}
+                        onClick={() => declinePendingChat.mutate(chatId, {
+                            onSuccess: () => navigate(paths.private.chat.requests, { replace: true }),
+                        })}
                         disabled={declinePendingChat.isPending}
                         variant="destructive"
                         size='lg'

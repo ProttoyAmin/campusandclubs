@@ -33,11 +33,9 @@ const ProfileUpdateForm = (
   const form = useForm<z.infer<typeof updateProfileSchema>>({
     resolver: zodResolver(updateProfileSchema),
     defaultValues: {
-      first_name: props.data.first_name || "",
-      last_name: props.data.last_name || "",
+      name: props.data.name || "",
       gender: props.data.gender || null,
       bio: props.data.bio || "",
-      is_private: props.data.is_private || false,
     },
   });
 
@@ -54,50 +52,24 @@ const ProfileUpdateForm = (
   return (
     <form id="profile-update-form" onSubmit={form.handleSubmit(submit)}>
       <FieldGroup>
-        <div className="flex gap-2">
-          <Controller
-            name="first_name"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="profile-update-form-first_name">
-                  First Name
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="first_name"
-                  aria-invalid={fieldState.invalid}
-                  placeholder="First Name"
-                  autoComplete="off"
-                />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-          <Controller
-            name="last_name"
-            control={form.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="profile-update-form-last_name">
-                  Last Name
-                </FieldLabel>
-                <Input
-                  {...field}
-                  id="last_name"
-                  aria-invalid={fieldState.invalid}
-                  placeholder="Last Name"
-                  autoComplete="off"
-                />
-                {fieldState.invalid && (
-                  <FieldError errors={[fieldState.error]} />
-                )}
-              </Field>
-            )}
-          />
-        </div>
+        <Controller
+          name="name"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="profile-update-form-name">Name</FieldLabel>
+              <Input
+                {...field}
+                value={field.value ?? ""}
+                id="profile-update-form-name"
+                aria-invalid={fieldState.invalid}
+                placeholder="Your name"
+                autoComplete="name"
+              />
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
         <Controller
           name="gender"
           control={form.control}
@@ -139,6 +111,7 @@ const ProfileUpdateForm = (
               <FieldLabel htmlFor="profile-update-form-bio">Bio</FieldLabel>
               <Textarea
                 {...field}
+                value={field.value ?? ""}
                 id="profile-update-form-bio"
                 aria-invalid={fieldState.invalid}
                 placeholder="Bio goes here..."

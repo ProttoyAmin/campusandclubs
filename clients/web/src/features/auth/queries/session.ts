@@ -1,14 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
-import { authentication } from "../services/authentication";
+import { authentication, ANONYMOUS_SESSION } from "../services/authentication";
+import { authKeys } from "./keys";
 
-export const ANONYMOUS_SESSION = { authenticated: false } as const;
+export { ANONYMOUS_SESSION };
 
-export const sessionKeys = { all: ["session"] as const };
+export const sessionKeys = { all: authKeys.session };
 
+/** The signed-in state. Every auth step writes its result here. */
 export const sessionQueryOptions = queryOptions({
-    queryKey: sessionKeys.all,
+    queryKey: authKeys.session,
     queryFn: () => authentication.check_session(),
-    staleTime: Infinity,
-    gcTime: Infinity,
+    staleTime: 5 * 60 * 1000,
     retry: false,
 });

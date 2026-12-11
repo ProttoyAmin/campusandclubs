@@ -7,6 +7,8 @@ import { isRouteActive } from "@/utils/route";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Key01Icon,
+  Link04Icon,
+  Settings02Icon,
   Mail01Icon,
   MessagesSquare,
   SquareLock01Icon,
@@ -73,6 +75,24 @@ export const userAccountSettingsMenu = (): MenuItemType[] => [
     iconActive: <HugeiconsIcon icon={Key01Icon} />,
     link: () => routes.settings.account.sessions,
     isActive: (currentPath) => isRouteActive(routes.settings.account.sessions, currentPath),
+  },
+  {
+    id: 4,
+    label: "Connected accounts",
+    description: "Sign in with Google",
+    icon: <HugeiconsIcon icon={Link04Icon} />,
+    iconActive: <HugeiconsIcon icon={Link04Icon} />,
+    link: () => routes.settings.account.connections,
+    isActive: (currentPath) => isRouteActive(routes.settings.account.connections, currentPath),
+  },
+  {
+    id: 5,
+    label: "Preferences",
+    description: "Search visibility and who sees new posts",
+    icon: <HugeiconsIcon icon={Settings02Icon} />,
+    iconActive: <HugeiconsIcon icon={Settings02Icon} />,
+    link: () => routes.settings.account.preference,
+    isActive: (currentPath) => isRouteActive(routes.settings.account.preference, currentPath),
   },
 ];
 

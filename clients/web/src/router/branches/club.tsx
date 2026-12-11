@@ -19,14 +19,18 @@ const configPage = (title: string, description: string): MetaDescriptor =>
  * server it is dehydrated into the page with the rest of the cache).
  * The service is imported lazily to keep it out of the router chunk.
  */
-const clubLoader: NodeLoader = ({ params }, { queryClient, env }) =>
+const clubLoader: NodeLoader = ({ params }, { queryClient, env, api }) =>
     loadForMeta(async () => {
-        const { club } = await import("@/features/club/services/clubs");
+        const { ClubClient } = await import("@/features/club/http/club.http");
+        // This runtime's client: per request on the server, the tab's in the browser.
+        const http = new ClubClient(api.v1.user);
         return queryClient.query<ClubDetailExtended>({
-            // The server fetches as a logged-out visitor, so it caches under its
-            // own key: a member's page must not hydrate with the visitor's view.
+            // The server forwards the visitor's cookies, but whether the API accepts
+            // them depends on the deployment (same site or not). Until that is
+            // settled the server keeps its own key, so a member never hydrates a
+            // visitor's view.
             queryKey: env === "server" ? ["club", params.slug, "public"] : ["club", params.slug],
-            queryFn: () => club.club(params.slug!),
+            queryFn: async () => (await http.fetchClub(params.slug!)).data,
         });
     });
 
@@ -144,6 +148,12 @@ export const clubBranch: RouteNode[] = [
                 path: config.members,
                 page: () => import("@/features/club/pages/private/config-club/members-page"),
                 meta: clubTitle("Members"),
+            },
+            {
+                id: "club-emails",
+                path: config.emails,
+                page: () => import("@/features/club/pages/private/config-club/emails/emails-page"),
+                meta: configPage("Emails", "Emails sent to club members and how each delivery went."),
             },
             {
                 id: "club-submissions",

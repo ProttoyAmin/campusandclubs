@@ -33,7 +33,7 @@ import type { Member } from "@/features/club/http/membership.http";
 type Dialog = "kick" | "ban" | "timeout" | "leave" | null;
 
 /** Timeout lengths offered in the dialog, in minutes (max 28 days). */
-const TIMEOUTS: { label: string; minutes: number }[] = [
+export const TIMEOUTS: { label: string; minutes: number }[] = [
     { label: "10 minutes", minutes: 10 },
     { label: "1 hour", minutes: 60 },
     { label: "1 day", minutes: 60 * 24 },

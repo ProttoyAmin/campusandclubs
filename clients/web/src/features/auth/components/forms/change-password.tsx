@@ -50,9 +50,9 @@ const ChangePassword = (props: ChangePasswordProps) => {
                                 id: "change-password-form-current_password",
                                 placeholder: "Current password",
                                 autoComplete: "off",
-                                disabled: !session.data?.user.has_usable_password
+                                disabled: !session?.data?.user?.has_usable_password
                             }}/>
-                            {!session.data?.user.has_usable_password && 
+                            {!session?.data?.user?.has_usable_password && 
                                 <FieldDescription className='text-amber-600'>Account connected by third party. Proceed with password reset without current password.</FieldDescription>
                             }
                             {fieldState.invalid && (

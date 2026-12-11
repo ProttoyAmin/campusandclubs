@@ -1,16 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accounts } from "../services/account.service";
 import type {
-  PatchedUserProfileRequest,
+  PatchedUserUpdateRequest,
   UserEmail,
 } from "@campus/api";
 import type { AppError } from "@/settings/app/error";
-import type { AllauthError } from "@/features/auth/api/auth.client";
+import type { ApiErrorBody as AllauthError } from "@/features/auth/types";
 import type { PaginaatedClubPostsResponse } from "@/features/club/http/club.http";
-import type { AxiosResponse } from "axios";
 import type { ChangePasswordSchemaType } from "validation/auth";
 import type { UserEmailList } from "../api/user.client";
-import type { AppSession } from "@/features/auth/services/authentication";
+import type { AppSession } from "@/features/auth/types";
 
 export const useUsers = () => {
   return useQuery({
@@ -33,32 +32,25 @@ export const useAccount = () => {
   });
 
   const verifyAccountEmail = useMutation<
-    AxiosResponse<void>,
+    Awaited<ReturnType<typeof accounts.verify_email>>,
     AppError<AllauthError>,
     string
   >({
-    mutationFn: (key: string) => {
-      return accounts.verify_email(key);
-    },
+    mutationFn: (code: string) => accounts.verify_email(code),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["emails"] });
     },
   });
 
   const resendVerification = useMutation<
-    AxiosResponse<void>,
+    Awaited<ReturnType<typeof accounts.resend_email_verification>>,
     AppError<AllauthError>,
-    void
+    string
   >({
-    mutationFn: () => {
-      return accounts.resend_email_verification();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["emails"] });
-    },
+    mutationFn: (email: string) => accounts.resend_email_verification(email),
   });
 
-  const deleteEmail = useMutation<UserEmail[], AppError<AllauthError>, string>({
+  const deleteEmail = useMutation<UserEmailList, AppError<AllauthError>, string>({
     mutationFn: (email: string) => {
       return accounts.delete_email(email);
     },
@@ -152,7 +144,7 @@ export const useProfile = (username?: string) => {
   });
 
   const updateProfile = useMutation({
-    mutationFn: (data: PatchedUserProfileRequest) => {
+    mutationFn: (data: PatchedUserUpdateRequest) => {
       return accounts.user.update(data);
     },
     onSuccess: () => {
@@ -223,7 +215,7 @@ export const useMeSessions = () => {
 
 export const useRevokeSession = () => {
   return useMutation({
-    mutationFn: (sessionId: string) => {
+    mutationFn: (sessionId: number) => {
       return accounts.user.revoke_session(sessionId);
     },
   });
@@ -241,7 +233,7 @@ export const useUpdateProfile = (username: string) => {
   const queryClient = useQueryClient();
   console.log(username);
   return useMutation({
-    mutationFn: (data: PatchedUserProfileRequest) => {
+    mutationFn: (data: PatchedUserUpdateRequest) => {
       return accounts.user.update(data);
     },
     onSuccess: () => {

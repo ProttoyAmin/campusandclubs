@@ -129,6 +129,21 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         """Club info, privacy, access, preferences and media."""
         return self.require(P.CLUB_SETTINGS, "You don't have permission to change this club's settings.")
 
+    def can_email_members(self) -> Decision:
+        """Email the club's members (and see emails the club sent). Granted by
+        "Send emails", which "Manage members" and "Administrator" imply.
+        It allows nothing else: kicking, banning and timeouts keep their own
+        permissions."""
+        return self.require(P.EMAILS_SEND, "You need the \"Send emails\" permission to email members.")
+
+    def can_view_all_club_emails(self) -> Decision:
+        """See every email the club sent, not only your own: the owner and
+        members with "Manage members" or "Administrator". Someone with only
+        "Send emails" sees just the emails they sent."""
+        if self.has_permission(P.MEMBERS_MANAGE) or self.has_permission(P.CLUB_ADMIN):
+            return Decision(True, "")
+        return Decision(False, "Only club admins can see emails other members sent.")
+
     def can_change_status(self) -> Decision:
         """Pause or reactivate the club: the owner only."""
         return Decision(self.is_owner, "Only the club owner can pause or reactivate the club.")

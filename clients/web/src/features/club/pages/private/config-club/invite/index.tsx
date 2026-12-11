@@ -57,6 +57,7 @@ import { apiErrorMessage } from "@/features/club/components/forms/settings-save-
 import { DEFAULT_INVITE_DAYS, type InviteCreatePayload } from "@/features/club/types/admin";
 import { useIsMobile } from "design/hooks/use-mobile";
 import { Card, CardContent, CardFooter } from "design/components/ui/card";
+import { Field, FieldLabel } from "design/components/ui/field";
 
 type RoleOption = { id: string; label: string };
 
@@ -170,7 +171,7 @@ const Invites = () => {
             )}
             {canCustomize && (
                 <div className="space-y-3 p-2">
-                    <div>
+                    <Field className="">
                         <label htmlFor="invite-expires-in">Expires in (days)</label>
                         <Input
                             id="invite-expires-in"
@@ -180,9 +181,9 @@ const Invites = () => {
                             value={draft.expires_in}
                             onChange={(e) => setDraft({ ...draft, expires_in: Number(e.target.value) })}
                         />
-                    </div>
-                    <div>
-                        <label htmlFor="invite-max-uses">Max uses (empty = unlimited)</label>
+                    </Field>
+                    <Field>
+                        <FieldLabel htmlFor="invite-max-uses">Max uses (empty = unlimited)</FieldLabel>
                         <Input
                             id="invite-max-uses"
                             type="number"
@@ -190,8 +191,8 @@ const Invites = () => {
                             value={draft.max_uses}
                             onChange={(e) => setDraft({ ...draft, max_uses: e.target.value })}
                         />
-                    </div>
-                    <div>
+                    </Field>
+                    <Field>
                         <label htmlFor="invite-message">Message</label>
                         <textarea
                             id="invite-message"
@@ -200,8 +201,8 @@ const Invites = () => {
                             value={draft.message}
                             onChange={(e) => setDraft({ ...draft, message: e.target.value })}
                         />
-                    </div>
-                    <div>
+                    </Field>
+                    <Field>
                         <label>Role given on join</label>
                         <Combobox
                             items={roleOptions}
@@ -224,7 +225,7 @@ const Invites = () => {
                                 </ComboboxList>
                             </ComboboxContent>
                         </Combobox>
-                    </div>
+                    </Field>
                 </div>
             )}
             <Button
@@ -425,7 +426,7 @@ const Invites = () => {
                                             removeInvite.mutate(invite.code);
                                         }}
                                         className={
-                                            "p-0 m-0 absolute -right-3 -top-2 rounded-full hidden group-hover:flex"
+                                            "p-0 m-0 absolute border-2 -right-3 -top-2 rounded-full hidden group-hover:flex"
                                         }
                                         variant="ghost"
                                     >

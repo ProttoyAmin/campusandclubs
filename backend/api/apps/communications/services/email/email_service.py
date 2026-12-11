@@ -1,288 +1,484 @@
-from django.core.exceptions import ValidationError
+"""Sending email.
 
-from apps.institutes.models.choices import VerificationMethod
-from django.utils import timezone
-from django.conf import settings
-from apps.institutes.models import InstituteAffiliate
-from anymail.message import AnymailMessage
-from django.core.mail import send_mail
-from django.db.models import QuerySet
-from apps.communications.models.email.enums import EmailProvider
-from django.template.loader import render_to_string
-import uuid
-from django.db import transaction
-from apps.clubs.models import Club
-from apps.accounts.models import User
+Every email goes through the same three steps, whether it's one login alert
+or a broadcast to 800 club members:
+
+1. compose   one Email row (subject, rendered HTML + text) and one
+             EmailRecipient row per address, status PENDING. Inside the
+             caller's transaction.
+2. dispatch  once that transaction commits: inline when
+             settings.EMAIL_SEND_ASYNC is False, else `send_email_task`.
+3. process   split the sendable recipients into chunks of the strategy's
+             batch size, send each chunk, record what the provider said,
+             then work out the Email's status. With Celery, each chunk is its
+             own `send_email_chunk_task`, retried on its own.
+
+Only PENDING and FAILED recipients are ever picked up (and are locked while
+sending), so retries never send anyone the same email twice.
+
+How the email leaves (console, Resend, SMTP) is the delivery strategy's
+business: see apps/communications/delivery.
+"""
+from __future__ import annotations
+
 import logging
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Iterable, Optional, Sequence
+from uuid import UUID
+
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Count, QuerySet
+from django.utils import timezone
+from rest_framework.exceptions import NotFound, ValidationError
+
+from apps.accounts.models import User
+from apps.clubs.models import Club, Membership
+from apps.clubs.policies.club import ClubPolicy
+from apps.communications.delivery import (
+    DeliveryResult,
+    EmailDeliveryStrategy,
+    OutboundEmail,
+    get_email_strategy,
+)
+from apps.communications.emails import (
+    AffiliationConfirmationEmail,
+    ClubAnnouncementEmail,
+    EmailContent,
+    MembershipApprovalEmail,
+    RenderedEmail,
+)
+from apps.communications.models import (
+    Email,
+    EmailRecipient,
+    EmailRecipientStatus,
+    EmailRecipientType,
+    EmailStatus,
+    EmailType,
+)
+from apps.communications.repositories import EmailRecipientRepository, EmailRepository
+from apps.communications.services.email.stats import build_stats, count_expressions
+from core.mixins import PolicyMixin
 from core.services import BaseService
-from apps.communications.models import Email, EmailRecipient, EmailRecipientStatus, EmailRecipientType, EmailStatus, EmailType
-from apps.communications.repositories import EmailRepository, EmailRecipientRepository
-from apps.accounts.repositories.user_repo import UserRepository
-from apps.institutes.models import Institute
-from apps.clubs.repositories import ClubRepository
-from apps.accounts.services.security_service import LoginCheck, RecordResult
+
+if TYPE_CHECKING:
+    from apps.clubs.models import MembershipApplication
+    from apps.institutes.models import InstituteAffiliate
 
 logger = logging.getLogger(__name__)
 
 
-class EmailService(BaseService[Email, EmailRepository]):
+def send_async() -> bool:
+    """Hand sending to Celery? Off unless settings.EMAIL_SEND_ASYNC is set."""
+    return bool(getattr(settings, "EMAIL_SEND_ASYNC", False))
+
+
+@dataclass(frozen=True, slots=True)
+class Recipient:
+    address: str
+    user: Optional[User] = None
+    type: str = EmailRecipientType.TO
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkResult:
+    sent: int = 0
+    failed: int = 0
+    #: failed recipients worth another try (provider/network errors)
+    retryable_ids: list[int] = field(default_factory=list)
+
+
+class EmailService(PolicyMixin[ClubPolicy, Club], BaseService[Email, EmailRepository]):
     repository_class = EmailRepository
-    club_repo = ClubRepository()
-    recipient_repo = EmailRecipientRepository()
-    user_repo = UserRepository()
+    policy_class = ClubPolicy
+
+    def __init__(
+        self,
+        actor: Optional[User] = None,
+        repository: Optional[EmailRepository] = None,
+        strategy: Optional[EmailDeliveryStrategy] = None,
+    ) -> None:
+        super().__init__(actor, repository)
+        self.recipient_repo = EmailRecipientRepository()
+        self._strategy = strategy
+
+    @property
+    def strategy(self) -> EmailDeliveryStrategy:
+        if self._strategy is None:
+            self._strategy = get_email_strategy()
+        return self._strategy
+
+    # ==================================================================
+    # Reading
+    # ==================================================================
 
     def list_emails(self) -> QuerySet[Email]:
-        return self.repository.get_queryset()
+        """Emails the signed-in user sent or received."""
+        return self.repository.visible_to(self.require_actor())
 
-    def send_affiliate_confirmation_email(self, affiliate: InstituteAffiliate, email: str):
+    def _visible_club_emails(self, club: Club) -> QuerySet[Email]:
+        """The club's emails the actor may see: all of them for the owner and
+        admins ("Manage members" / "Administrator"), otherwise only the ones
+        they sent. Needs "Send emails" either way."""
+        actor = self.require_actor()
+        policy = self.policy_for(club)
+        self.authorize(policy.can_email_members())
+        emails = self.repository.for_club(club)
+        if not policy.can_view_all_club_emails().allowed:
+            emails = emails.filter(sender=actor)
+        return emails
+
+    def list_club_emails(self, club: Club, *, status: Optional[str] = None,
+                         search: Optional[str] = None) -> QuerySet[Email]:
+        """The list page: newest first, each row with its delivery counts
+        annotated (see services/email/stats.py), so no recipient is loaded."""
+        emails = self._visible_club_emails(club)
+        if status:
+            emails = emails.filter(status=status)
+        if search:
+            emails = emails.filter(subject__icontains=search.strip())
+        return (emails.select_related("sender")
+                .annotate(**count_expressions("recipients__", name_prefix="stat_"))
+                .order_by("-created_at"))
+
+    def get_club_email(self, club: Club, email_id: UUID | str) -> Email:
+        """One email with its recipients, for the detail view."""
+        emails = (self._visible_club_emails(club)
+                  .select_related("sender")
+                  .prefetch_related("recipients__user")
+                  .annotate(**count_expressions("recipients__", name_prefix="stat_")))
+        email = emails.filter(pk=email_id).first()
+        if email is None:
+            raise NotFound("Email not found.")
+        return email
+
+    def club_email_stats(self, club: Club) -> dict[str, Any]:
+        """Totals over every email the actor can see in this club."""
+        emails = self._visible_club_emails(club)
+        recipients = EmailRecipient.objects.filter(email__in=emails.values("pk"))
+        counts = recipients.aggregate(**count_expressions())
+        by_status = dict(emails.order_by().values_list("status").annotate(n=Count("pk")))
+        last = emails.order_by("-created_at").values_list("created_at", flat=True).first()
+        return {
+            "emails": sum(by_status.values()),
+            "emails_by_status": by_status,
+            "last_sent_at": last,
+            "recipients": build_stats(counts),
+        }
+
+    # ==================================================================
+    # The emails
+    # ==================================================================
+
+    def send_membership_approval(self, application: "MembershipApplication",
+                                 reviewer: Optional[User] = None) -> Optional[Email]:
+        club, applicant = application.club, application.applicant
+        address = applicant.get_notification_email()
+        if not address:
+            logger.info(
+                "Approval email skipped: %s has no email address", applicant.pk)
+            return None
+        content = MembershipApprovalEmail(
+            username=applicant.username,
+            club_name=club.name,
+            visit_link=f"{settings.FRONTEND_URL}/@/clubs/{club.slug}",
+        )
+        return self.send(content, [Recipient(address, applicant)], type=EmailType.CLUB, club=club,
+                         sender=reviewer)
+
+    def send_affiliate_confirmation_email(self, affiliate: "InstituteAffiliate", email: str) -> Email:
         user: User = affiliate.user
-        institute: Institute = affiliate.institute
-        role = affiliate.role
+        content = AffiliationConfirmationEmail(
+            username=user.username,
+            institute_name=affiliate.institute.name,
+            role=str(affiliate.role),
+            verification_link=f"{settings.FRONTEND_URL}/verify-affiliation/{affiliate.verification_token}/",
+        )
+        sent = self.send(
+            content, [Recipient(email, user)], type=EmailType.SYSTEM)
 
-        recipient = self.recipient_repo.create(user_id=user.id, email=email)
-
-        verification_link = f"{settings.FRONTEND_URL}/verify-affiliation/{affiliate.verification_token}/"
-
-        subject = "Affiliation Confirmation"
-        body = render_to_string("emails/affiliation_confirmation.html", {
-            "username": user.username,
-            "institute_name": institute.name,
-            "role": role,
-            "verification_link": verification_link,
-        })
-
-        email = self.repository.create(
-            subject=subject + " for " + institute.name, body=body, type=EmailType.SYSTEM, status=EmailStatus.PENDING)
-
-        sent_email = self._send_email(email, [recipient.email])
-        recipient.sent_at = timezone.now()
-        recipient.status = EmailStatus.SENT
-        recipient.save()
-
+        from apps.institutes.models.choices import VerificationMethod
         affiliate.verification_method = VerificationMethod.EMAIL
-        affiliate.save()
-
-        return sent_email
-
-    def send_club_email(self, sender: User, club: Club, subject: str, target_users: list[User], **kwargs) -> Email:
-        sent_emails_log: list[Email] = []
-        visit_url = f"{settings.FRONTEND_URL}/@/clubs/{club.slug}"
-
-        with transaction.atomic():
-            user_email_map: dict[int, tuple[Email, EmailRecipient]] = {}
-
-            for user in target_users:
-                personalized_body = render_to_string("emails/membership_approval.html", {
-                    "username" : user.username,
-                    "club_name" : club.name if hasattr(club, "name") else "",
-                    "visit_link" : visit_url
-                })
-
-                email_record = self.get_repository().create(
-                    club=club,
-                    sender=sender,
-                    type=EmailType.CLUB,
-                    subject=subject,
-                    body=personalized_body,
-                    status=EmailStatus.PENDING
-                )
-
-                recipient_node = self.recipient_repo.create(
-                    email=email_record,
-                    user=user,
-                    recipient_type=EmailRecipientType.TO,
-                    status=EmailRecipientStatus.PENDING,
-                )
-
-                user_email_map[user.id] = (email_record, recipient_node)
-        
-        for user in target_users:
-            email_record, recipient_node = user_email_map[user.id]
-
-            sent_instance = self._send_email(
-                email=email_record,
-                to=[user.email]
-            )
-            sent_emails_log.append(sent_instance)
-        
-        return sent_instance
-
-    def send_login_alert_email(self, target_user: User, subject: str, record: RecordResult):
-
-        if not isinstance(target_user, User) or not target_user.is_authenticated:
-            raise ValidationError("User is anonymous. Aborting sending email")
-
-        security_url = "/something/dummy/for-now"
-        recipient_email = target_user.get_notification_email()
-
-        if not recipient_email:
-            raise ValidationError(
-                "No verified notification email address is available."
-            )
-
-        body = render_to_string(
-            "emails/new_login_alert.html",
-            {
-                "username": target_user.username,
-                "device": (
-                    f"{record.device.browser} "
-                    f"{record.device.browser_version} "
-                    f"on {record.device.os} "
-                    f"{record.device.os_version}"
-                ),
-                "ip_address": record.check.ip or "Unavailable",
-                "login_time": timezone.localtime().strftime(
-                    "%Y-%m-%d %H:%M %Z"
-                ),
-                "security_link": security_url,
-            },
-        )
-        
-
-        with transaction.atomic():
-
-            email_record = self.get_repository().create(
-                type=EmailType.SYSTEM,
-                subject=subject,
-                body=body,
-                status=EmailStatus.PENDING
-            )
-
-            self.recipient_repo.create(
-                email=email_record,
-                user=target_user,
-                recipient_type=EmailRecipientType.TO,
-                status=EmailRecipientStatus.PENDING
-            )
-
-        sent = self._send_email(
-            email=email_record,
-            to=[target_user.get_notification_email()]
-        )
+        affiliate.save(update_fields=["verification_method"])
         return sent
 
-    def _send_email(self, email: Email, to: list[str]) -> Email:
-        django_email = AnymailMessage(
-            subject=email.subject,
-            body=email.body,
-            to=to
+    def preview_club_email(self, club: Club, *, subject: str, body: str) -> "RenderedEmail":
+        """The email exactly as members would get it, for the compose dialog."""
+        sender = self.require_actor()
+        self.authorize(self.policy_for(club).can_email_members())
+        return self._announcement(club, sender, subject, body).render()
+
+    def broadcast_to_club(self, club: Club, *, subject: str, body: str,
+                          member_ids: Optional[Sequence[UUID | str]] = None,
+                          role_ids: Optional[Sequence[UUID |
+                                                      int | str]] = None,
+                          cc: Sequence[str] = (), bcc: Sequence[str] = ()) -> Email:
+        """An admin's email to club members, recorded with them as sender.
+
+        To: the active members in `member_ids` (membership ids), or, without
+        it, every active member but the sender (only holders of `role_ids`
+        when given). cc / bcc: extra addresses that get a copy.
+
+        Every address gets its own copy, so members never see each other's
+        addresses. Everyone gets the same email, so Resend sends it in
+        batches of 100."""
+        sender = self.require_actor()
+        self.authorize(self.policy_for(club).can_email_members())
+
+        members = Membership.objects.filter(
+            club=club, left_at__isnull=True).select_related("user")
+        if member_ids:
+            wanted = {str(m) for m in member_ids}
+            members = members.filter(id__in=wanted)
+            found = {str(m.id) for m in members}
+            if missing := wanted - found:
+                raise ValidationError(
+                    {"member_ids": [f"Not active members of this club: {', '.join(sorted(missing))}"]})
+        else:
+            members = members.exclude(user=sender)
+            if role_ids:
+                members = members.filter(
+                    roles__id__in=list(role_ids)).distinct()
+
+        recipients = [Recipient(address, m.user)
+                      for m in members if (address := m.user.get_notification_email())]
+        if not recipients:
+            raise ValidationError(
+                {"detail": "None of these members has an email address."})
+        recipients += [Recipient(a, None, EmailRecipientType.CC) for a in cc]
+        recipients += [Recipient(a, None, EmailRecipientType.BCC) for a in bcc]
+
+        audience = {
+            "kind": "members" if member_ids else ("roles" if role_ids else "all"),
+            "member_ids": [str(m) for m in member_ids or []],
+            "role_ids": [str(r) for r in role_ids or []],
+            "cc": list(cc), "bcc": list(bcc),
+        }
+        return self.send(self._announcement(club, sender, subject, body), recipients, type=EmailType.CLUB,
+                         club=club, sender=sender, audience=audience)
+
+    def _announcement(self, club: Club, sender: User, subject: str, body: str) -> ClubAnnouncementEmail:
+        return ClubAnnouncementEmail(
+            club_name=club.name,
+            club_link=f"{settings.FRONTEND_URL}/clubs/{club.slug}",
+            title=subject,
+            message=body,
+            sender_name=getattr(sender, "full_name", "") or sender.username,
         )
-        django_email.content_subtype = "html"
-        logger.info("Initiating email dispatch sequence")
 
-        try:
-            django_email.send()
-            logger.info("Network payload sent successfully")
-            
-            if hasattr(django_email, "anymail_status") and django_email.anymail_status.recipients:
-                status_meta = django_email.anymail_status
-                email.provider = EmailProvider.RESEND
-                email.provider_message_id = getattr(
-                    status_meta, "message_id", None
-                )
-                # FIXED: Corrected logging string serialization formatting
-                logger.info(f"Provider metadata resolved message ID: {email.provider_message_id}")
+    # ==================================================================
+    # 1 + 2: compose and dispatch
+    # ==================================================================
+
+    def send(self, content: EmailContent, to: Iterable[Recipient], *, type: str = EmailType.SYSTEM,
+             club: Optional[Club] = None, sender: Optional[User] = None, subject: Optional[str] = None,
+             audience: Optional[dict[str, Any]] = None) -> Email:
+        """Compose `content` for `to` and send it once the current transaction
+        commits. Returns the Email (QUEUED until then)."""
+        email = self.compose(content, to, type=type, club=club, sender=sender, subject=subject,
+                             audience=audience)
+        self._dispatch(email)
+        return email
+
+    def compose(self, content: EmailContent, to: Iterable[Recipient], *, type: str = EmailType.SYSTEM,
+                club: Optional[Club] = None, sender: Optional[User] = None, subject: Optional[str] = None,
+                audience: Optional[dict[str, Any]] = None) -> Email:
+        recipients = _dedupe(to)
+        if not recipients:
+            raise ValidationError(
+                {"detail": "An email needs at least one recipient."})
+        rendered = content.render()
+        with transaction.atomic():
+            email = self.repository.create(
+                club=club, sender=sender, type=type,
+                subject=(subject or rendered.subject)[:255],
+                body=rendered.html, text_body=rendered.text,
+                from_email=settings.DEFAULT_FROM_EMAIL or "",
+                template=rendered.template, context=_jsonable(
+                    rendered.context),
+                audience=audience or {}, status=EmailStatus.QUEUED,
+            )
+            EmailRecipient.objects.bulk_create([
+                EmailRecipient(email=email, user=r.user, address=r.address, recipient_type=r.type,
+                               status=EmailRecipientStatus.PENDING)
+                for r in recipients
+            ])
+        return email
+
+    def _dispatch(self, email: Email) -> None:
+        email_id = str(email.id)
+        if send_async():
+            from apps.communications.tasks import send_email_task
+            transaction.on_commit(
+                lambda: send_email_task.delay(email_id), robust=True)
+        else:
+            transaction.on_commit(lambda: self.process(email_id), robust=True)
+
+    # ==================================================================
+    # 3: process (what the Celery tasks call)
+    # ==================================================================
+
+    def process(self, email_id: UUID | str) -> Email:
+        """Send every sendable recipient of the email: in chunks inline, or
+        one Celery task per chunk."""
+        email = self.repository.get(id=email_id)
+        ids = self.recipient_repo.sendable_ids(email)
+        if not ids:
+            return self.finalize(email)
+
+        email.status = EmailStatus.SENDING
+        email.provider = self.strategy.name
+        email.save(update_fields=["status", "provider", "updated_at"])
+
+        size = max(1, self.strategy.batch_size)
+        chunks = [ids[i:i + size] for i in range(0, len(ids), size)]
+        if send_async():
+            from apps.communications.tasks import send_email_chunk_task
+            for chunk in chunks:
+                send_email_chunk_task.delay(str(email.id), chunk)
+            return email
+        for chunk in chunks:
+            self.process_chunk(email.id, chunk)
+        email.refresh_from_db()
+        return email
+
+    def process_chunk(self, email_id: UUID | str, recipient_ids: list[int]) -> ChunkResult:
+        email = self.repository.get(id=email_id)
+        recipients = self.recipient_repo.claim(recipient_ids)
+        if not recipients:
+            self.finalize(email)
+            return ChunkResult()
+
+        messages = [self._outbound(email, r) for r in recipients]
+        results = {r.ref: r for r in self.strategy.send_batch(messages)}
+        now = timezone.now()
+        sent = failed = 0
+        retryable: list[int] = []
+        for recipient in recipients:
+            result = results.get(str(recipient.id)) or DeliveryResult(
+                # type: ignore[arg-type]
+                ref=str(recipient.id), status="failed", error="No result from the delivery strategy.")
+            recipient._raw = _jsonable(result.raw)
+            recipient.provider_message_id = result.provider_message_id
+            if result.ok:
+                sent += 1
+                recipient.status = EmailRecipientStatus.SENT
+                recipient.sent_at = now
+                recipient.last_error = ""
             else:
-                email.provider = EmailProvider.SMTP
-                email.provider_message_id = None
+                failed += 1
+                recipient.status = EmailRecipientStatus.FAILED
+                recipient.failed_at = now
+                recipient.last_error = result.error
+                if _retryable(result):
+                    retryable.append(recipient.id)
+        EmailRecipient.objects.bulk_update(
+            recipients, ["status", "sent_at", "failed_at", "last_error", "provider_message_id", "_raw", "updated_at"])
 
-            email.status = EmailStatus.SENT
-            email.sent_at = timezone.now()
-            logger.info("Internal delivery state set to SENT")
+        self._record_call(email.id, list(results.values()))
+        self.finalize(email)
+        logger.info("Email %s chunk: %d sent, %d failed",
+                    email.id, sent, failed)
+        return ChunkResult(sent=sent, failed=failed, retryable_ids=retryable)
 
-            status_data = (
-                {
-                    "message_id": getattr(status_meta, "message_id", None),
-                    "status": list(status_meta.status) if hasattr(status_meta, "status") else [],  # type: ignore
-                }
-                if "status_meta" in locals() and status_meta
-                else None
-            )
-            
-            logger.info("Base status dictionary payload constructed")
-            esp_extra_raw = getattr(django_email, "esp_extra", None)
-            # Check if esp_extra exists and is not the internal sentinel class
-            # if esp_extra_raw and esp_extra_raw.__class__.__name__ != "UNSET":
-            #     safe_esp_extra = dict(esp_extra_raw)
-            # else:
-            #     safe_esp_extra = {}
+    def retry_failed(self, email: Email) -> Email:
+        """Send again to everyone the email failed for."""
+        self._dispatch(email)
+        return email
 
-            
+    def finalize(self, email: Email) -> Email:
+        """The Email's status from its recipients'."""
+        counts = self.recipient_repo.status_counts(email)
+        total = sum(counts.values())
+        waiting = counts.get(EmailRecipientStatus.PENDING, 0) + \
+            counts.get(EmailRecipientStatus.SENDING, 0)
+        failed = counts.get(EmailRecipientStatus.FAILED, 0)
+        fields = ["status", "updated_at"]
+        if waiting:
+            status = EmailStatus.SENDING if waiting < total else email.status
+        elif failed == total:
+            status = EmailStatus.FAILED
+        else:
+            status = EmailStatus.PARTIALLY_FAILED if failed else EmailStatus.SENT
+            if not email.sent_at:
+                email.sent_at = timezone.now()
+                fields.append("sent_at")
+        if total == 1 and not waiting:
+            email.provider_message_id = (self.recipient_repo.filter(email=email)
+                                         .values_list("provider_message_id", flat=True).first())
+            fields.append("provider_message_id")
+        email.status = status
+        email.save(update_fields=fields)
+        return email
+
+    # ---- helpers ------------------------------------------------------
+
+    def _outbound(self, email: Email, recipient: EmailRecipient) -> OutboundEmail:
+        return OutboundEmail(
+            ref=str(recipient.id),
+            to=recipient.address,
+            subject=email.subject,
+            html=email.body,
+            text=email.text_body,
+            from_email=email.from_email or None,
+            tags=(str(email.type),),
+            metadata={"email_id": str(
+                email.id), "recipient_id": str(recipient.id)},
+        )
+
+    def _record_call(self, email_id: UUID | str, results: list[DeliveryResult]) -> None:
+        """Append what the provider returned to Email._raw (each distinct
+        response once: a batch call returns one response for 100 messages)."""
+        seen: set[str] = set()
+        responses: list[Any] = []
+        for result in results:
+            payload = result.raw.get(
+                "esp_response", result.raw) if result.raw else None
+            key = repr(payload)
+            if payload and key not in seen:
+                seen.add(key)
+                responses.append(_jsonable(payload))
+        entry = {
+            "at": timezone.now().isoformat(),
+            "strategy": self.strategy.name,
+            "results": [{"recipient_id": r.ref, "status": str(r.status), "message_id": r.provider_message_id,
+                         "error": r.error} for r in results],
+            "responses": responses,
+        }
+        with transaction.atomic():
+            email = Email.objects.select_for_update().get(id=email_id)
+            raw = email._raw if isinstance(email._raw, dict) else {}
+            raw.setdefault("calls", []).append(entry)
+            email._raw = raw
             email.provider_metadata = {
-                "subject": django_email.subject,
-                "body": django_email.body,
-                "to": django_email.to,
-                "cc": getattr(django_email, "cc", []),
-                "bcc": getattr(django_email, "bcc", []),
-                "from_email": django_email.from_email,
-                "extra_headers": getattr(django_email, "extra_headers", {}),
-                "anymail_status": status_data,
-                # "esp_extra": safe_esp_extra,
+                "strategy": self.strategy.name,
+                "calls": len(raw["calls"]),
+                "message_ids": [r.provider_message_id for r in results if r.provider_message_id][:100],
             }
-            
-            # FIXED: Corrected logger structure syntax
-            logger.info(f"Provider metadata snapshot ready: {email.provider_metadata}")
-            
-            safe_attachments = []
-            for att in getattr(django_email, "attachments", []):
-                if isinstance(att, tuple) and len(att) > 0:
-                    safe_attachments.append(str(att[0]))
-                else:
-                    safe_attachments.append(str(att))
+            email.save(update_fields=[
+                       "_raw", "provider_metadata", "updated_at"])
 
-            safe_alternatives = [
-                {"content": alt[0], "mimetype": alt[1]} 
-                for alt in getattr(django_email, "alternatives", [])
-                if isinstance(alt, tuple) and len(alt) >= 2
-            ]
-            logger.info("Safe alternative structures converted")
 
-            email._raw = {
-                "subject": django_email.subject,
-                "body": django_email.body,
-                "to": django_email.to,
-                "cc": getattr(django_email, "cc", []),
-                "bcc": getattr(django_email, "bcc", []),
-                "from_email": django_email.from_email,
-                "extra_headers": getattr(django_email, "extra_headers", {}),
-                "anymail_status": status_data,
-                "alternatives": safe_alternatives,
-                "content_subtype": django_email.content_subtype,
-                # "esp_extra": safe_esp_extra,
-                "attachments": safe_attachments,
-            }
-            
-            # FIXED: Corrected logger structure syntax
-            logger.info(f"Raw logging dictionary payload ready: {email._raw}")
-            
-            email.save(
-                update_fields=[
-                    "provider",
-                    "provider_message_id",
-                    "status",
-                    "sent_at",
-                    "provider_metadata",
-                    "_raw",
-                ]
-            )
-            logger.info("Parent email record successfully updated and saved")
+def _dedupe(recipients: Iterable[Recipient]) -> list[Recipient]:
+    seen: set[str] = set()
+    unique: list[Recipient] = []
+    for r in recipients:
+        address = (r.address or "").strip().lower()
+        if address and address not in seen:
+            seen.add(address)
+            unique.append(Recipient(address, r.user, r.type))
+    return unique
 
-            # FIXED: Changed from .recipients to .recieved_email to match your model's exact related_name definition
-            email.recipients.update(
-                status=EmailRecipientStatus.SENT, sent_at=timezone.now()
-            )
-            logger.info("Recipient nodes updated to SENT status state")
 
-            return email
+def _retryable(result: DeliveryResult) -> bool:
+    """Provider-side or network errors are worth retrying; a 4xx (bad
+    address, unverified domain) will fail the same way again. 429 is a rate
+    limit, so it's retried."""
+    code = result.raw.get("status_code") if result.raw else None
+    return code is None or code == 429 or code >= 500
 
-        except Exception as e:
-            # CRITICAL DEVELOPER BEST PRACTICE: Log the actual error stack trace message 'e' so you can catch issues instantly
-            logger.error(f"Execution failed inside the email processing exception block. Error details: {str(e)}")
-            email.status = EmailStatus.FAILED
-            email.save(update_fields=["status"])
-            
-            # FIXED: Changed from .recipients to .recieved_email
-            email.recipients.update(
-                status=EmailRecipientStatus.FAILED, failed_at=timezone.now()
-            )
-            return email
+
+def _jsonable(value: Any) -> Any:
+    import json
+    from django.core.serializers.json import DjangoJSONEncoder
+    return json.loads(json.dumps(value, cls=DjangoJSONEncoder, default=str))

@@ -1,4 +1,3 @@
-import uuid
 
 from django.conf import settings
 from django.db import models
@@ -14,7 +13,6 @@ class LeaveApplication(models.Model):
     clears the member's roles, then sets `left_at`.
     """
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     club = models.ForeignKey(
         "clubs.Club", on_delete=models.CASCADE, related_name="leave_applications"
     )

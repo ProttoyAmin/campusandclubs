@@ -1,19 +1,18 @@
-import { BaseClient } from "@/settings/api";
+import { BaseClient, endpoints } from "@/settings/api";
 import type {
   InstitutesListResponse,
   ClaimAffiliateRequest,
   PatchedInstituteDetailRequest,
 } from "@campus/api";
-import type { AxiosResponse } from "axios";
-import { config } from "@/settings/app/config";
+import type { AxiosResponse, AxiosInstance } from "axios";
 
 class InstituteClient extends BaseClient<
   InstitutesListResponse,
   any,
   PatchedInstituteDetailRequest
 > {
-  constructor() {
-    super(config.api.v1.institutes.base);
+  constructor(client?: AxiosInstance) {
+    super(endpoints.v1.institutes.base, client);
   }
 
   //   use comma separated valeus for fields. eg. code,name,etc

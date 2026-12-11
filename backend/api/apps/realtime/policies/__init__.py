@@ -1,4 +1,3 @@
-from .chat import ChatPolicy
-# from .message import MessagePolicy
+from .chat import ChatPolicy, MessagePolicy, read_receipts_enabled
 
-__all__ = ["ChatPolicy"]
+__all__ = ["ChatPolicy", "MessagePolicy", "read_receipts_enabled"]

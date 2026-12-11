@@ -7,30 +7,19 @@ import {
 } from "design/components/ui/avatar";
 import EmptyState from "@/shared/components/empty-state";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowRight01Icon,
-  TimeQuarter02Icon,
-  Timer01Icon,
-  UsersRoundIcon,
-} from "@hugeicons/core-free-icons";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "design/components/ui/table";
-import { getTimeAgo } from "@/utils/format-date";
-import { Badge } from "design/components/ui/badge";
+import { ArrowRight01Icon, UsersRoundIcon } from "@hugeicons/core-free-icons";
+import { DataTable } from "design/components/ui/data-table";
+import { membersTableColumns, roleFilterOptions } from "@/features/club/components/club/members-table-columns";
 import { useIsMobile } from "design/hooks/use-mobile";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useClubAccess } from "@/features/club/access";
 import { useSession } from "@/features/auth/hooks";
-import MemberActions from "@/features/club/components/club/member-actions";
-import { InviteCountdown } from "@/features/club/components/club/invite-countdown";
+import { useMemberSelection } from "@/features/club/hooks/use-member-selection";
+import type { BulkAction } from "@/features/club/hooks/use-bulk-moderation";
+import MembersSelectionSnackbar, { type SelectionAction } from "@/features/club/components/club/members-selection-snackbar";
+import BulkModerationDialog from "@/features/club/components/club/bulk-moderation-dialog";
+import SendMemberEmailDialog from "@/features/club/components/club/send-member-email-dialog";
 
 const ClubMembersPage = () => {
   const navigate = useNavigate();
@@ -41,18 +30,48 @@ const ClubMembersPage = () => {
   const { data: session } = useSession();
   const currentUserId = session?.data?.authenticated ? session.data.user?.id : undefined;
 
-  const getEmailAddress = (email: string) => {
-    if (can("club.admin")) {
-      return email;
-    }
-    return "•••••••••";
+  const members = React.useMemo(() => data?.results?.members ?? [], [data]);
+
+  // Selection and what's open on top of the table.
+  const selection = useMemberSelection(members);
+  const [bulkAction, setBulkAction] = React.useState<BulkAction | null>(null);
+  const [emailOpen, setEmailOpen] = React.useState(false);
+  /** You and the owner can't be kicked, banned or timed out. */
+  const moderatable = React.useMemo(
+    () => selection.selected.filter((m) => !m.is_owner && m.user_id !== currentUserId),
+    [selection.selected, currentUserId],
+  );
+  const onSelectionAction = (action: SelectionAction) => {
+    if (action === "email") setEmailOpen(true);
+    else setBulkAction(action);
   };
+  const sessionUser = session?.data?.authenticated ? session.data.user : undefined;
+  const roleOptions = React.useMemo(() => roleFilterOptions(members), [members]);
+  /**
+   * Checkboxes, the selection bar and its dialogs only exist for members who
+   * can act on a selection: "Send emails" (implied by "Manage members" and
+   * "Administrator"). Ban / kick / timeout in the bar still need their own
+   * permissions.
+   */
+  const selectable = can("emails.send");
+  const columns = React.useMemo(
+    () =>
+      membersTableColumns({
+        roleOptions,
+        clubId: club.id,
+        currentUserId,
+        leaveRequestsEnabled: Boolean(club.preferences?.leave_application),
+        showEmail: can("club.admin"),
+        selectable,
+      }),
+    [roleOptions, club.id, currentUserId, club.preferences?.leave_application, can, selectable],
+  );
 
   if (!data && isLoading) {
     return <>Loading...</>;
   }
 
-  if (!data && data?.results?.members.length === 0) {
+  if (!data || members.length === 0) {
     return (
       <div className="w-full">
         <EmptyState
@@ -65,47 +84,25 @@ const ClubMembersPage = () => {
   }
 
   if (isMobile) {
-    const Avatar = React.lazy(() =>
-      import("design/components/ui/avatar").then((m) => ({
-        default: m.Avatar,
-      })),
-    );
-    const AvatarImage = React.lazy(() =>
-      import("design/components/ui/avatar").then((m) => ({
-        default: m.AvatarImage,
-      })),
-    );
-    const AvatarFallback = React.lazy(() =>
-      import("design/components/ui/avatar").then((m) => ({
-        default: m.AvatarFallback,
-      })),
-    );
-
     return (
       <>
         <div className="rounded-md border divide-y divide-border">
-          {data.results.members.map((member, index) => (
+          {members.map((member, index) => (
             <div
               key={member.id}
-              className={`w-full flex justify-between items-center p-4 ${index !== data.results.members.length - 1 ? "border-border/50 border-b" : ""}`}
+              className={`w-full flex justify-between items-center p-4 ${index !== members.length - 1 ? "border-border/50 border-b" : ""}`}
             >
               <div className="flex items-center gap-2.5">
-                <React.Suspense
-                  fallback={
-                    <div className="size-8 rounded-full bg-muted animate-pulse"></div>
-                  }
-                >
-                  <Avatar className="size-8">
-                    <AvatarImage src={member.avatar ?? undefined} />
-                    <AvatarFallback>
-                      {member.username[0].toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                </React.Suspense>
+                <Avatar className="size-8">
+                  <AvatarImage src={member.avatar ?? undefined} />
+                  <AvatarFallback>
+                    {member.username[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
                 <div className="">
                   <p className="font-semibold text-sm">{member.username}</p>
                   <p className="text-muted-foreground text-xs">
-                    {member.role_details.map((role) => role.name).join(", ")}
+                    {member.role_details.filter((role) => !role.is_everyone).map((role) => role.name).join(", ")}
                   </p>
                 </div>
               </div>
@@ -119,102 +116,53 @@ const ClubMembersPage = () => {
 
   return (
     <div className="min-h-0 overflow-y-auto">
-      <Table>
-        <TableCaption>
-          <span className="text-muted-foreground">
-            Showing {data.count} members
-          </span>
-        </TableCaption>
-        <TableHeader>
-          <TableHead className="w-25">Username</TableHead>
-          <TableHead>Member since</TableHead>
-          <TableHead>Email</TableHead>
-          <TableHead>Join method</TableHead>
-          <TableHead>Roles</TableHead>
-          <TableHead className="text-right"></TableHead>
-        </TableHeader>
-        {/* <pre>{JSON.stringify(data, null, 2)}</pre> */}
-        {data?.results?.members.length > 0 ? (
-          data?.results?.members.map((member) => (
-            <>
-              <TableBody>
-                <TableRow
-                  className="cursor-pointer"
-                  onClick={() => {
-                    navigate(`/clubs/${club?.slug}/members/${member.username}`);
-                  }}
-                >
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-2">
-                      <Avatar>
-                        <AvatarImage
-                          src={member.avatar ?? undefined}
-                        ></AvatarImage>
-                        <AvatarFallback>
-                          {member.username[0].toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      {member.username}
-                      {member.timed_out_until && new Date(member.timed_out_until) > new Date() && (
-                        <Badge variant="outline" className="rounded-sm">
-                          <HugeiconsIcon icon={Timer01Icon} />
-                          <InviteCountdown expiresAt={member.timed_out_until} className="text-xs text-muted-foreground" />
-                        </Badge>
-                      )}
-                      {member.pending_leave_request && (
-                        <Badge variant="outline" className="rounded-sm">wants to leave</Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {getTimeAgo(member.joined_at)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm">
-                    {getEmailAddress(member.email)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {member.joined_method ? member.joined_method : 'unknown'}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center gap-1">
-                      {member.role_details.map((role) => (
-                        <Badge
-                          variant="outline"
-                          className="rounded-sm flex items-center gap-1"
-                        >
-                          <div
-                            className="size-2 rounded-full"
-                            style={{ backgroundColor: role.color }}
-                          ></div>
-                          {role.name}
-                        </Badge>
-                      ))}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right p-0">
-                    {member.user_id !== club.owner && member.user_id !== currentUserId && (
-                      <MemberActions
-                        clubId={club.id}
-                        member={member}
-                        leaveRequestsEnabled={Boolean(club.preferences?.leave_application)}
-                      />
-                    )}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </>
-          ))
-        ) : (
-          <div className="w-full">
-            <EmptyState
-              title="No Members"
-              description="No members joined yet"
-              icon={<HugeiconsIcon icon={UsersRoundIcon} />}
-            />
-          </div>
-        )}
-      </Table>
-      {/* </Table> */}
+      <DataTable
+        columns={columns}
+        data={members}
+        getRowId={(member) => member.id}
+        {...(selectable
+          ? { rowSelection: selection.rowSelection, onRowSelectionChange: selection.setRowSelection }
+          : { enableRowSelection: false })}
+        searchColumn="username"
+        searchPlaceholder="Search by username…"
+        onRowClick={(member) => navigate(`/clubs/${club?.slug}/members/${member.username}`)}
+        emptyMessage="No members match your search."
+        footer={
+          <p className="text-center text-sm text-muted-foreground">
+            Showing {members.length} of {data.count} members
+          </p>
+        }
+      />
+
+      {selectable && (
+        <>
+          <MembersSelectionSnackbar
+            count={selection.count}
+            skipped={selection.count - moderatable.length}
+            onAction={onSelectionAction}
+            onClear={selection.clear}
+          />
+
+          <BulkModerationDialog
+            clubId={club?.id ?? ""}
+            action={bulkAction}
+            members={moderatable}
+            onClose={() => setBulkAction(null)}
+            onDone={(succeeded) => {
+              // Kicked / banned members leave the list; timed-out ones stay selected.
+              if (bulkAction !== "timeout") selection.deselect(succeeded.map((m) => m.id));
+            }}
+          />
+
+          <SendMemberEmailDialog
+            open={emailOpen}
+            onOpenChange={setEmailOpen}
+            clubSlug={club?.slug ?? ""}
+            members={selection.selected}
+            sender={sessionUser ? { name: sessionUser.username, email: sessionUser.email ?? undefined } : undefined}
+          />
+        </>
+      )}
     </div>
   );
 };

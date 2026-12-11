@@ -42,6 +42,17 @@ export const clubKeys = {
     leaveApplications: (clubId: string) => ["club", clubId, "leave-applications"] as const,
     /** useMemberDetail(clubId, username) */
     memberDetail: (clubId: string, username: string) => ["club", clubId, "members", username] as const,
+    /** Prefix of every club email read: invalidate it after a send. */
+    emails: (slug: string) => ["club", slug, "emails"] as const,
+    /** useClubEmails(slug, params) */
+    emailList: (slug: string, params: object) => ["club", slug, "emails", "list", params] as const,
+    /** useClubEmail(slug, emailId) */
+    email: (slug: string, emailId: string) => ["club", slug, "emails", "detail", emailId] as const,
+    /** useClubEmailStats(slug) */
+    emailStats: (slug: string) => ["club", slug, "emails", "stats"] as const,
+    /** useClubEmailPreview(slug, draft) */
+    emailPreview: (slug: string, subject: string, body: string) =>
+        ["club", slug, "emails", "preview", subject, body] as const,
 };
 
 /** Keys owned by other features that club writes affect. */

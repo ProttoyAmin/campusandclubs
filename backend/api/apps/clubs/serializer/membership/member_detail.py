@@ -32,7 +32,7 @@ class MemberRoleSerializer(serializers.ModelSerializer):
 
 
 class MemberDepartmentSerializer(serializers.ModelSerializer):
-    id = serializers.UUIDField(source="department.id")
+    id = serializers.IntegerField(source="department.id")
     name = serializers.CharField(source="department.name")
     description = serializers.CharField(source="department.description")
     is_head = serializers.SerializerMethodField()

@@ -1,11 +1,11 @@
+import type { AxiosInstance } from "axios";
 import type {
   ClubsApplicationsCreateResponse,
   ClubsApplicationsList2Response,
   MembershipApplicationCreate,
   UserMinimal,
 } from "@campus/api";
-import { BaseClient } from "@/settings/api";
-import { config } from "@/settings/app";
+import { BaseClient, endpoints } from "@/settings/api";
 import type { QuestionType } from "../components/club/application-forms";
 
 
@@ -34,8 +34,8 @@ export class ClubsApplicationsClient extends BaseClient<
   ClubsApplicationsCreateResponse,
   unknown
 > {
-  constructor() {
-    super(config.api.v1.clubs.base);
+  constructor(client?: AxiosInstance) {
+    super(endpoints.v1.clubs.base, client);
   }
 
   /** Paginated since the admin-flow backend change; `status` filters on the server. */

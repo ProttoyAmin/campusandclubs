@@ -1,13 +1,14 @@
 import {
     createContext,
+    useCallback,
     useContext,
+    useMemo,
     useState,
     type Dispatch,
     type SetStateAction,
     type ReactNode
 } from "react";
-import type { Message } from "../http/chat.http";
-import React from "react";
+import type { ChatResponse, ChatUser, Message } from "../http/chat.http";
 
 export type ReplyMessage = Pick<
     Message,
@@ -16,21 +17,57 @@ export type ReplyMessage = Pick<
     "content"
 > | null
 
+/** Dialogs opened from a message's actions. Hosted once per chat. */
+export type MessageDialog =
+    | { type: "seen-by"; message: Message }
+    | { type: "delete"; message: Message; forEveryone: boolean };
+
 type ChatContextType = {
+    chatId: string;
+    chat: ChatResponse | undefined;
+    /** me, shaped like a message sender (for optimistic sends / reactions) */
+    me: ChatUser | undefined;
     replying: ReplyMessage;
     setReplying: Dispatch<SetStateAction<ReplyMessage>>;
+    dialog: MessageDialog | null;
+    /** the message being edited inline (one at a time) */
+    editingId: string | null;
+    setEditingId: Dispatch<SetStateAction<string | null>>;
+    openDialog: (dialog: MessageDialog) => void;
+    closeDialog: () => void;
 };
 
 const ChatContext = createContext<ChatContextType | null>(null);
 
-export function ChatProvider({ children }: { children: ReactNode }) {
+export function ChatProvider({
+    children,
+    chatId,
+    chat,
+    me,
+}: {
+    children: ReactNode;
+    chatId: string;
+    chat?: ChatResponse;
+    me?: ChatUser;
+}) {
     const [replying, setReplying] = useState<ReplyMessage>(null);
+    const [dialog, setDialog] = useState<MessageDialog | null>(null);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const closeDialog = useCallback(() => setDialog(null), []);
 
-    const value: ChatContextType = React.useMemo(
+    const value: ChatContextType = useMemo(
         () => ({
+            chatId,
+            chat,
+            me,
             replying,
-            setReplying
-        }), [replying]);
+            setReplying,
+            dialog,
+            editingId,
+            setEditingId,
+            openDialog: setDialog,
+            closeDialog,
+        }), [chatId, chat, me, replying, dialog, editingId, closeDialog]);
 
     return (
         <ChatContext.Provider value={value}>

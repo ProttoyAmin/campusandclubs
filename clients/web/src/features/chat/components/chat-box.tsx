@@ -5,22 +5,36 @@ import {
     AvatarGroup,
     AvatarGroupCount,
 } from "design/components/ui/avatar";
-import { type ChatResponse } from "../http/chat.http";
+import { type ChatResponse, type Message } from "../http/chat.http";
 import { getTimeAgo } from "@/utils/format-date";
-import { useLocation } from "react-router-dom";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { BellOffIcon, Pin02Icon } from "@hugeicons/core-free-icons";
 import { useTypingIndicator } from "../hooks/use-typing-indicator";
 import TypingBubble from "./type-indicator";
+import { isChatUnread } from "./chat-context-menu";
+
+/** One-line preview of the last message. */
+const previewOf = (m: Message | null | undefined) => {
+    if (!m) return "";
+    if (m.is_deleted) return "Message deleted";
+    if (m.is_encrypted) return "Encrypted message";
+    if (m.content) return m.content.length > 50 ? `${m.content.slice(0, 50)}...` : m.content;
+    if (m.media?.length) return m.media.length > 1 ? `${m.media.length} attachments` : "Sent an attachment";
+    return "";
+};
 
 const MAX_VISIBLE = 3;
 
 const ChatBox = ({
     chat,
     currentUserId,
+    isActive = false,
 }: {
     chat: ChatResponse;
-    currentUserId: string;
+    currentUserId?: string;
+    isActive?: boolean;
 }) => {
-    const location = useLocation();
+    const unread = isChatUnread(chat);
     const participants = chat.participants.filter(
         (p) => p.user.id !== currentUserId,
     );
@@ -33,7 +47,7 @@ const ChatBox = ({
 
     return (
         <div
-            className={`relative flex gap-4 py-6 md:px-4 rounded-2xl cursor-pointer hover:border-primary transition-all ease-linear hover:bg-card-foreground/5 ${location.pathname.includes(chat.id) && "bg-card-foreground/7"}`}
+            className={`relative flex gap-4 py-6 md:px-4 rounded-2xl cursor-pointer hover:border-primary transition-all ease-linear hover:bg-card-foreground/5 ${isActive ? "bg-card-foreground/7" : ""}`}
         >
             <div className="relative border rounded-full">
                 {chat?.type === "GROUP" ? (
@@ -74,24 +88,33 @@ const ChatBox = ({
             </div>
             <div className="flex-1">
                 <div className="flex items-center justify-between">
-                    <p className="text-base">{getChatLabel()}</p>
+                    <p className={`text-base flex items-center gap-1.5 ${unread ? "font-semibold" : ""}`}>
+                        {getChatLabel()}
+                        {chat.me?.is_muted && <HugeiconsIcon icon={BellOffIcon} className="size-3.5 text-muted-foreground" />}
+                        {chat.me?.is_pinned && <HugeiconsIcon icon={Pin02Icon} className="size-3.5 text-muted-foreground" />}
+                    </p>
                     <p className="text-xs text-muted-foreground">
-                        {getTimeAgo(chat?.last_message?.created_at)}
+                        {chat?.last_message?.created_at ? getTimeAgo(chat.last_message.created_at) : ""}
                     </p>
                 </div>
                 {/* <h3 className='text-sm font-semibold'>{chat?.id}</h3> */}
                 <h3
-                    className={`text-sm ${chat.last_message?.has_user_seen ? "text-muted-foreground" : ""} max-w-50 truncate`}
+                    className={`text-sm ${unread ? "font-medium" : "text-muted-foreground"} max-w-50 truncate`}
                 >
                     <span className="font-semibold">
                         {chat.last_message?.sender.id === currentUserId ? "You: " : ""}
                     </span>
-                    {chat.last_message?.content.slice(0, 50) +
-                        (chat.last_message?.content.length > 50 ? "..." : "")}
+                    {previewOf(chat.last_message)}
                 </h3>
             </div>
-            {!chat.last_message?.has_user_seen && (
-                <div className="absolute top-3/5 right-3 md:right-6 translate-y-[-50%] bg-blue-600 rounded-full w-2 h-2 flex items-center justify-center"></div>
+            {unread && (
+                (chat.unread_count ?? 0) > 1 ? (
+                    <div className="absolute top-3/5 right-3 md:right-6 translate-y-[-50%] min-w-5 h-5 px-1.5 rounded-full bg-blue-600 text-[11px] font-semibold text-white flex items-center justify-center">
+                        {(chat.unread_count ?? 0) > 99 ? "99+" : chat.unread_count}
+                    </div>
+                ) : (
+                    <div className="absolute top-3/5 right-3 md:right-6 translate-y-[-50%] bg-blue-600 rounded-full w-2 h-2 flex items-center justify-center"></div>
+                )
             )}
         </div>
     );

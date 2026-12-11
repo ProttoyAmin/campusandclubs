@@ -54,7 +54,7 @@ const AppSnackbar = ({
       aria-label="Notification"
       onAnimationEnd={handleAnimationEnd}
       className={cn(
-        "fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border bg-background p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between border border-gray-900",
+        "fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border bg-background p-4 shadow-lg sm:flex-row sm:items-center sm:justify-between",
         isExiting
           ? "animate-[slideOutDown_0.3s_ease-in_forwards]"
           : "animate-[slideInUp_0.3s_ease-out]",

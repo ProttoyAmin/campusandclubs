@@ -39,15 +39,15 @@ export const PrivateProfileHeader: React.FC<{ data: PrivateUserResponse }> = ({ 
       <CardHeader className="block md:flex md:flex-row-reverse justify-between">
         <CardTitle className="place-items-center">
           <Avatar size="3xl">
-            <AvatarImage src={data?.avatar} alt={data?.username} />
+            <AvatarImage src={data?.avatar ?? undefined} alt={data?.username} />
             <AvatarFallback>{data.username[0]}</AvatarFallback>
           </Avatar>
         </CardTitle>
         <CardDescription className="space-y-4">
           <div className="flex flex-col gap-2 text-center md:text-start mt-2">
-            {data.first_name && data.last_name && (
+            {data.name && (
               <h1 className="text-xl font-bold text-foreground">
-                {data.first_name} {data.last_name}
+                {data.name}
               </h1>
             )}
             <p className="text-muted-foreground">@{data.username}</p>

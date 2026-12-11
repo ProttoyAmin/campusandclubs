@@ -1,10 +1,13 @@
-from apps.accounts.models import UserPreference
 from rest_framework import serializers
-from typing import Any
+
+from apps.accounts.models import UserPreference
+
 
 class UserPreferencesSerializer(serializers.ModelSerializer):
+    """GET/PATCH accounts/me/preference/. Privacy settings (online status,
+    messages, read receipts) are in PrivacySettingsSerializer."""
+
     class Meta:
         model = UserPreference
-        fields = "__all__"
-        # exclude = ["user"]
-        # read_only_fields = ['id', 'created_at', 'updated_at']
+        fields = ["show_in_search", "default_post_visibility", "updated_at"]
+        read_only_fields = ["updated_at"]

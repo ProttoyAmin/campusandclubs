@@ -6,8 +6,6 @@ class AccountsConfig(AppConfig):
     name = 'apps.accounts'
 
     def ready(self):
-        try:
-            import apps.accounts.signals
-        except ImportError:
-            pass
-    
+        # Not wrapped in try/except: if the handlers can't load, sign-in
+        # tracking would silently stop, so fail loudly instead.
+        from . import signals  # noqa: F401

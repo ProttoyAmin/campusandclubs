@@ -37,8 +37,8 @@ class BaseRepository(Generic[T], ABC):
     def get_or_none(self, **kwargs: Any) -> Optional[T]:
         return self.get_queryset().filter(**kwargs).first()
 
-    def get_or_create(self, **kwargs: Any) -> T:
-        return self.get_or_create(**kwargs)
+    def get_or_create(self, defaults: Optional[dict[str, Any]] = None, **kwargs: Any) -> T:
+        return cast(T, self.get_queryset().get_or_create(defaults=defaults, **kwargs)[0])
 
     def exists(self, **kwargs: Any) -> bool:
         return self.get_queryset().filter(**kwargs).exists()

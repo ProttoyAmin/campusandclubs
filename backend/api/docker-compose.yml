@@ -113,6 +113,42 @@ services:
       timeout: 10s
       retries: 3
 
+  # ---------------------------------------------------------------------------
+  # PostgreSQL — the development database (prod runs Postgres too)
+  # ---------------------------------------------------------------------------
+  #
+  # Django connects to it with DEV_DATABASE_URL from .env.local, which
+  # defaults to:
+  #
+  #   postgresql://campus:campus@127.0.0.1:5432/campusandclubs
+  #
+  # The data lives in the "postgres-data" volume, so it survives restarts and
+  # `docker compose down`. Only `docker compose down -v` deletes it.
+  #
+  # Back up:   docker exec campusandclubs-postgres pg_dump -U campus campusandclubs > backup.sql
+  # Restore:   docker exec -i campusandclubs-postgres psql -U campus campusandclubs < backup.sql
+  # Shell:     docker exec -it campusandclubs-postgres psql -U campus campusandclubs
+  #
+  postgres:
+    image: postgres:17-alpine
+    container_name: campusandclubs-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-campus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-campus}
+      POSTGRES_DB: ${POSTGRES_DB:-campusandclubs}
+    ports:
+      # Bound to localhost only. Change the left number if 5432 is taken,
+      # and update the port in DEV_DATABASE_URL to match.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-campus} -d ${POSTGRES_DB:-campusandclubs}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 # =============================================================================
 # Volumes — Named storage that persists across container lifecycles
 # =============================================================================
@@ -128,4 +164,7 @@ volumes:
   redis-data:
     # "driver: local" means Docker stores the volume on your local filesystem.
     # This is the default, but we're explicit here for learning purposes.
+    driver: local
+
+  postgres-data:
     driver: local

@@ -60,8 +60,8 @@ class ClubSettingsSerializer(serializers.ModelSerializer):
 
     @staticmethod
     def _media_url(obj: Club, role) -> str | None:
-        media = obj.media.filter(role=role).first()
-        return media.file.url if media else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, role)
 
     def get_avatar(self, obj: Club) -> str | None:
         from apps.media.models import MediaRole

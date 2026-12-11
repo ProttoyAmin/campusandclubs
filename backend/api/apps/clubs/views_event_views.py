@@ -330,8 +330,7 @@ def event_participants(request, pk, event_id):
             'user_id': user.id,
             'username': user.username,
             'email': user.email,
-            'first_name': user.first_name,
-            'last_name': user.last_name,
+            'name': user.name,
             'profile_picture': user.profile_picture.url if user.profile_picture else None
         })
 

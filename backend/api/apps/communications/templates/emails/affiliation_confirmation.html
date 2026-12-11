@@ -1,6 +1,14 @@
-<p>Dear {{ username }},</p>
-<p>You have been affiliated with {{ institute_name }} as a {{ role }}.</p>
-<p>Please click the link below to confirm your affiliation:</p>
-<p><a href="{{ verification_link }}">{{ verification_link }}</a></p>
-<p>Thank you,</p>
-<p>campusandclubs</p>
+{% extends "emails/base.html" %}
+{% load email_ui %}
+
+{% block preheader %}Confirm that you're a {{ role }} at {{ institute_name }}.{% endblock %}
+{% block eyebrow %}Institute affiliation{% endblock %}
+
+{% block content %}
+  {% email_badge "Action needed" tone="info" %}
+  {% email_heading "Confirm your affiliation" %}
+  {% email_text %}Dear {{ username }},{% endemail_text %}
+  {% email_text %}You have been affiliated with <strong>{{ institute_name }}</strong> as a {{ role }}. Please confirm it with the button below.{% endemail_text %}
+  {% email_button "Confirm affiliation" verification_link %}
+  {% email_text "" "muted" %}Or paste this link into your browser: {% email_link verification_link %}{% endemail_text %}
+{% endblock %}

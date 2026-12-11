@@ -1,46 +1,51 @@
 import React from "react";
-import type { RegisterRequestWritable } from "@campus/api";
-import SignUpForm from "@/features/auth/components/forms/sign-up-form";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../hooks/session.hook";
-import { paths } from "@/settings/routes";
+import { useQueryClient } from "@tanstack/react-query";
+import type { SignUpSchemaType } from "validation/auth";
+import SignUpForm from "../../components/forms/sign-up-form";
+import { useSignUpMutation } from "../../mutations";
 import { useAuthOutletContext } from "../../context";
+import { savePendingCode } from "../../lib/pending-code";
+import { authKeys } from "../../queries/keys";
+import { paths } from "@/settings/routes";
 import { SignInSkeletonCard } from "./sign-in";
 
 const SignUp: React.FC = () => {
-  const { signUp } = useAuth();
+  const signUp = useSignUpMutation();
   const navigate = useNavigate();
-  const { authState, isLoading } = useAuthOutletContext();
+  const queryClient = useQueryClient();
+  const { isLoading } = useAuthOutletContext();
 
-  const handleSubmit = async (formData: RegisterRequestWritable) => {
-    signUp.mutate(formData, {
-      onSuccess: (data) => {
-        const response = data.data.data;
-        navigate(paths.private.auth.verify_email_otp, {
-          state: {
-            email: response.email,
-            verification_required: response.verification_required,
-            code_expires_in: response.code_expires_in,
-            max_attempts: response.max_attempts,
-            expiresAt: Date.now() + response.code_expires_in * 1000,
-          },
-        });
+  const handleSubmit = (form: SignUpSchemaType) => {
+    signUp.mutate(
+      {
+        username: form.username,
+        email: form.email,
+        password1: form.password,
+        password2: form.re_password,
       },
-      onError: (error) => {
-        console.log(error.response.data);
+      {
+        onSuccess: async ({ data }) => {
+          if (data.verification_required) {
+            savePendingCode("verify-email", data, { email: data.email });
+            navigate(paths.public.auth.verifyCode("verify-email"), { replace: true });
+            return;
+          }
+          // Verification off: the server already signed the user in.
+          await queryClient.invalidateQueries({ queryKey: authKeys.session });
+          navigate(paths.public.home, { replace: true });
+        },
       },
-    });
+    );
   };
 
-  if (isLoading) {
-    return <SignInSkeletonCard />;
-  }
+  if (isLoading) return <SignInSkeletonCard />;
 
   return (
     <SignUpForm
       onSubmit={handleSubmit}
       pending={signUp.isPending}
-      serverErrors={signUp.error?.response.data ?? undefined}
+      serverErrors={signUp.error?.response?.data ?? null}
     />
   );
 };

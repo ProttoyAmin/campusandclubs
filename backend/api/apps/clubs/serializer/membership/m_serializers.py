@@ -176,9 +176,30 @@ class MemberListSerializer(MembershipSerializer):
     {membership_id: request_id} in the context (one query each per page)."""
     timed_out_until = serializers.SerializerMethodField()
     pending_leave_request = serializers.SerializerMethodField()
+    #: {"top", "total"}, compared top first, like role ranks. Higher = more powerful.
+    rank = serializers.SerializerMethodField()
+    is_owner = serializers.SerializerMethodField()
+    #: Highest-ranked role other than @everyone: {"id", "name", "color", "rank"} or null.
+    top_role = serializers.SerializerMethodField()
 
     class Meta(MembershipSerializer.Meta):
-        fields = [*MembershipSerializer.Meta.fields, 'timed_out_until', 'pending_leave_request']
+        fields = [*MembershipSerializer.Meta.fields, 'timed_out_until', 'pending_leave_request', 'rank', 'is_owner', 'top_role']
+
+    def get_top_role(self, obj: Membership):
+        return self.context.get('top_roles', {}).get(obj.pk)
+
+    def get_rank(self, obj: Membership) -> dict:
+        ranks = self.context.get('ranks')
+        if ranks is not None and obj.pk in ranks:
+            return ranks[obj.pk]
+        rank = obj.rank  # fallback: one query
+        return {'top': rank.top, 'total': rank.total}
+
+    def get_is_owner(self, obj: Membership) -> bool:
+        owner_id = self.context.get('owner_id')
+        if owner_id is None:
+            owner_id = obj.club.owner_id
+        return obj.user_id == owner_id
 
     def get_timed_out_until(self, obj: Membership):
         return self.context.get('timeouts', {}).get(obj.user_id)

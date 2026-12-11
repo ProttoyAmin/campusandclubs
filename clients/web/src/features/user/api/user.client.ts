@@ -1,101 +1,69 @@
+import type { AxiosInstance } from "axios";
+import { endpoints } from "@/settings/api";
 import type { AppSession } from "@/features/auth/services/authentication";
 import { BaseClient } from "@/settings/api/";
-import { config } from "@/settings/app";
 import type {
-  AccountsAuthUsersRetrieveResponse,
-  PaginatedUserProfileList,
-  AccountsAuthUsersUserRetrieveResponse,
-  PatchedUserProfileRequest,
-  UserEmail,
-  SetPasswordRequest,
-  PostsListResponse,
-  Club,
-  InstituteAffiliateForUser,
-  UserProfile,
-  UserMinimal
+  ChangePasswordRequest,
+  EmailCodeSentResponse,
+  EmailConfirmedResponse,
+  EmailListResponse,
+  GetMeResponse,
+  GetMyAffiliationsResponse,
+  GetMyClubsResponse,
+  PaginatedUserMinimalList,
+  PaginatedUserPostList,
+  PatchedUserUpdateRequest,
+  PrivateProfilePreview,
+  SessionListResponse,
+  UserDetail,
 } from "@campus/api";
 
 import { AxiosError, type AxiosResponse } from "axios";
 
-type Status = "online" | "away" | "dnd";
+/*
+ * The response types below are the generated ones (@campus/api); the old
+ * names stay as aliases so existing imports keep working.
+ */
 
-export type PrivateUserResponse = {
-  detail: string;
-  id: string;
-  username: string;
-  first_name: string;
-  last_name: string;
-  avatar: string;
-  following_count: number;
-  follower_count: number;
-  user_post_count: number;
-  is_private: boolean;
-  is_following: boolean;
-  follow_status: string | null;
-  can_view_profile: boolean;
-  status: Status;
-};
+/** A profile the viewer may not see in full (`detail` says why). */
+export type PrivateUserResponse = PrivateProfilePreview;
 
-export type UserResponse =
-  | UserProfile
-  | PrivateUserResponse;
+/** users/user/<username>/: the full profile or the private preview. */
+export type UserResponse = UserDetail;
 
-export type PaginatedPostsResult = {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: Array<PostsListResponse>;
-};
+export type PaginatedPostsResult = PaginatedUserPostList;
+export type PaginatedUserMinimalResult = PaginatedUserMinimalList;
 
+/** me/sessions/ (envelope; `data` is the device list). */
+export type UserSessions = SessionListResponse;
 
-export type PaginatedUserMinimalResult = {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: Array<UserMinimal>;
-};
-
-export type UserSessions = {
-  success: boolean
-  data: Array<{
-    id: string
-    kind: string
-    is_active: boolean
-    ip_address: string
-    browser: string
-    os: string
-    last_seen_at: string
-  }>
-}
-
-export type UserEmailList = {
-  success: boolean;
-  data: UserEmail[]
-}
+export type EmailConfirmResponse = EmailConfirmedResponse;
+export type EmailCodeResendResponse = EmailCodeSentResponse;
+export type UserEmailList = EmailListResponse;
 
 export class UserClient extends BaseClient<
   AxiosResponse,
-  AccountsAuthUsersRetrieveResponse,
-  any
+  GetMeResponse,
+  PatchedUserUpdateRequest
 > {
-  constructor() {
-    super(config.api.v1.account.base, config.api.v1.allauth.base);
+  constructor(client?: AxiosInstance) {
+    super(endpoints.v1.account.base, client);
   }
 
-  async grabUsers(): Promise<AxiosResponse<PaginatedUserProfileList>> {
-      const response = await this.client.get<PaginatedUserProfileList>(
+  async grabUsers(): Promise<AxiosResponse<PaginatedUserMinimalList>> {
+      const response = await this.client.get<PaginatedUserMinimalList>(
         this.endpoint + "all/",
       );
       return response
   }
 
-  async updateProfile(data: PatchedUserProfileRequest): Promise<AxiosResponse> {
-    const response = await this.client.patch(this.endpoint + "users/me/", data);
+  async updateProfile(data: PatchedUserUpdateRequest): Promise<AxiosResponse<GetMeResponse>> {
+    const response = await this.client.patch<GetMeResponse>(this.endpoint + "me/", data);
     return response;
   }
 
-  async fetchMe(): Promise<AxiosResponse<UserResponse>> {
-    const response = await this.client.get<UserResponse>(this.endpoint + "me/");
+  async fetchMe(): Promise<AxiosResponse<GetMeResponse>> {
+    const response = await this.client.get<GetMeResponse>(this.endpoint + "me/");
     return response;
   }
 
@@ -119,7 +87,7 @@ export class UserClient extends BaseClient<
   }
 
   async getUserClubs() {
-    const response = await this.client.get<Club[]>(this.endpoint + "me/clubs");
+    const response = await this.client.get<GetMyClubsResponse>(this.endpoint + "me/clubs/");
     return response;
   }
 
@@ -148,23 +116,34 @@ export class UserClient extends BaseClient<
     return response;
   }
 
+  /** Make a verified address the primary one (also the login email). */
   async changePrimaryEmail(email: string): Promise<AxiosResponse<UserEmailList>> {
     const response = await this.client.patch<UserEmailList>(
-      `${this.allauthBrowser}account/email`,
-      { email: email, primary: true },
+      `${this.endpoint}me/emails/`,
+      { email },
     );
     return response;
   }
 
-  async deleteEmail(email: string): Promise<AxiosResponse<UserEmail[]>> {
-    const response = await this.client.delete<UserEmail[]>(
+  /** Confirm the code emailed for an added address. */
+  async confirmEmailCode(code: string): Promise<AxiosResponse<EmailConfirmResponse>> {
+    return this.client.post<EmailConfirmResponse>(`${this.endpoint}me/emails/confirm/`, { code });
+  }
+
+  /** Email a new code for an unverified address on this account. */
+  async resendEmailCode(email: string): Promise<AxiosResponse<EmailCodeResendResponse>> {
+    return this.client.post<EmailCodeResendResponse>(`${this.endpoint}me/emails/resend/`, { email });
+  }
+
+  async deleteEmail(email: string): Promise<AxiosResponse<UserEmailList>> {
+    const response = await this.client.delete<UserEmailList>(
       `${this.endpoint}me/emails/`,
       { data: { email } },
     );
     return response;
   }
 
-  async passwordChange(data: SetPasswordRequest): Promise<AxiosResponse<AppSession>> {
+  async passwordChange(data: ChangePasswordRequest): Promise<AxiosResponse<AppSession>> {
     const response = await this.client.post<AppSession>(
       `${this.endpoint}change-password/`,
       data,
@@ -173,7 +152,7 @@ export class UserClient extends BaseClient<
   }
 
   async get_my_affiliations() {
-    const response = await this.client.get<InstituteAffiliateForUser[]>(
+    const response = await this.client.get<GetMyAffiliationsResponse>(
       this.endpoint + "me/affiliations/",
     );
     return response;
@@ -197,7 +176,7 @@ export class UserClient extends BaseClient<
   }
 
   async searchUsers(username?: string) {
-    const response = await this.client.get<PaginatedUserMinimalResult>(this.endpoint + `search${username ? `?q=${username}` : ""}`);
+    const response = await this.client.get<PaginatedUserMinimalResult>(this.endpoint + "search/", { params: { q: username } });
     return response;
   }
 
@@ -206,7 +185,7 @@ export class UserClient extends BaseClient<
     return response;
   }
 
-  async revokeSession(sessionId: string): Promise<AxiosResponse<UserSessions>> {
+  async revokeSession(sessionId: number): Promise<AxiosResponse<UserSessions>> {
     const response = await this.client.delete<UserSessions>(this.endpoint + "me/sessions/" + `?id=${sessionId}`);
     return response;
   }

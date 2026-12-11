@@ -1,5 +1,5 @@
 import type { UserProfile } from '@campus/api';
-import DummyImage from "@/assets/570b6554a692c0e846848347ac0c3db6.jpg"
+// import DummyImage from "@/assets/570b6554a692c0e846848347ac0c3db6.jpg"
 import { Avatar, AvatarFallback, AvatarImage } from 'design/components/ui/avatar';
 
 const AboutProfile = ({ user }: { user: UserProfile }) => {
@@ -9,11 +9,11 @@ const AboutProfile = ({ user }: { user: UserProfile }) => {
             <div className="flex items-center justify-between">
                 <div className="flex flex-col gap-2 border-b w-full">
                     <p className="text-sm">Name</p>
-                    <p className='text-sm text-muted-foreground'>{`${user.first_name} ${user.last_name} (@${user.username})`}</p>
+                    <p className='text-sm text-muted-foreground'>{user.name ? `${user.name} (@${user.username})` : `@${user.username}`}</p>
                 </div>
                 <Avatar size="2xl">
                     {/* @ts-ignore */}
-                    <AvatarImage src={user?.avatar || user?.profile_picture || DummyImage} />
+                    <AvatarImage src={user?.avatar || user?.profile_picture || undefined} />
                     <AvatarFallback>{user?.username[0].toUpperCase()}</AvatarFallback>
                 </Avatar>
             </div>

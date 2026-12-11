@@ -3,73 +3,67 @@ import { usePageHeader } from "@/shared/hooks/use-page-header";
 import NavigateButtons from '@/shared/components/navigate-buttons';
 import type { ChangePasswordSchemaType } from 'validation/auth';
 import ChangePassword from '@/features/auth/components/forms/change-password';
-import { useAccount } from '@/features/user/hooks/user.hooks';
+import { useChangePasswordMutation } from '@/features/user/mutations';
+import { useRequestPasswordResetMutation } from '@/features/auth/mutations';
+import { savePendingCode } from '@/features/auth/lib/pending-code';
 import { toast } from 'design/components/ui/toast';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '@/settings/routes';
-import { useUserOutlet } from '@/features/user/context/user-layout-context';
 import ResponsiveDialog from '@/shared/components/responsive-dialog';
 import ForgotPasswordForm from '@/features/auth/components/forms/forgot-password-form';
 import { Button } from 'design/components/ui/button';
+import TwoFactorSection from '@/features/user/components/security/two-factor-section';
+import AccountActions from '@/features/user/components/security/account-actions';
 
 const PasswordsPage = () => {
     const [attemptForgotPassword, setAttemptForgotPassword] = React.useState(false);
     const [passwordEditing, setPasswordEditing] = React.useState(false);
-    const { user } = useUserOutlet();
     const pageHeader = usePageHeader();
-    const { passwordChange } = useAccount();
-    const navigate = useNavigate()
-
+    const passwordChange = useChangePasswordMutation();
+    const requestReset = useRequestPasswordResetMutation();
+    const navigate = useNavigate();
 
     React.useEffect(() => {
         const id = pageHeader.push(
             <div className="flex items-center gap-4">
-                <NavigateButtons
-                    hideForward
-                />
+                <NavigateButtons hideForward />
                 <h1 className="text-lg font-semibold">Password & Security</h1>
             </div>
         );
-
         return () => {
             pageHeader.pop(id)
         };
     }, [pageHeader.push, pageHeader.pop]);
 
     const handleSubmit = React.useCallback((data: ChangePasswordSchemaType) => {
-        console.log(data);
-
         passwordChange.mutate(data, {
-            onSuccess: (data) => {
-                console.log(data);
-                // show success message
-                toast.add({
-                    type: "success",
-                    description: "Password changed successfully",
-                });
+            onSuccess: (session) => {
+                setPasswordEditing(false);
+                toast.add({ type: "success", description: "Password changed." });
+                // The backend signs every session out after a password change,
+                // this one included. Send the user to sign in with the new one.
+                if (!session.data.authenticated) {
+                    navigate(paths.public.auth.signIn, { replace: true });
+                }
             },
             onError: (error) => {
-                // show error message
-                console.warn(error);
                 toast.add({
                     type: "error",
-                    description: error.response?.data?.errors?.[0]?.message,
+                    description: error.response?.data?.errors?.[0]?.message ?? "Couldn't change the password.",
                 });
             },
         });
+    }, [passwordChange, navigate]);
 
-        // if (!passwordChange.isPending) {
-        //     navigate(paths.public.auth.signIn, {
-        //         replace: true
-        //     })
-        // }
-
-    }, [passwordChange]);
-
+    /** Forgot the current password: same code flow as the sign-in page. */
     const handleSendCode = React.useCallback((email: string) => {
-        console.log('sending code', email);
-    }, [])
-
+        requestReset.mutate(email, {
+            onSuccess: ({ data }) => {
+                savePendingCode("reset-password", data, { email });
+                navigate(paths.public.auth.verifyCode("reset-password"));
+            },
+        });
+    }, [requestReset, navigate]);
 
     return (
         <>
@@ -78,8 +72,8 @@ const PasswordsPage = () => {
                 onOpenChange={() => setAttemptForgotPassword(false)}
             >
                 <ForgotPasswordForm
-                    pending={passwordChange.isPending}
-                    serverErrors={passwordChange.error?.response?.data || null}
+                    pending={requestReset.isPending}
+                    serverErrors={requestReset.error?.response?.data || null}
                     onSubmit={handleSendCode}
                 />
             </ResponsiveDialog>
@@ -111,14 +105,8 @@ const PasswordsPage = () => {
                 <h2 className="text-md">Password</h2>
                 <Button onClick={() => setPasswordEditing(true)} variant='outline' size='lg' className={'px-6'}>Edit</Button>
             </div>
-            <div className="flex gap-1 w-full justify-between items-center mb-6">
-                <h2 className="text-md flex flex-col items-start">Disable your account <span className='text-sm text-muted-foreground'>Temporarily disable your account.</span></h2>
-                <Button variant='outline' size='lg' className={'px-6 text-destructive'}>Disable</Button>
-            </div>
-            <div className="flex gap-1 w-full justify-between items-center">
-                <h2 className="text-md flex flex-col items-start">Close your account <span className='text-sm text-muted-foreground'>Permanently close your account.</span></h2>
-                <Button variant='destructive' size='lg' className={'px-6'}>Delete account</Button>
-            </div>
+            <TwoFactorSection />
+            <AccountActions />
         </>
     )
 }

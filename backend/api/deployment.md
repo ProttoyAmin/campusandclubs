@@ -96,9 +96,16 @@ settings module, not just a URL prefix inside the same app.
        server_name api.campusandclubs.com;
        location / {
            proxy_pass http://127.0.0.1:8000;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;   # SECURE_PROXY_SSL_HEADER
        }
    }
    ```
+
+   The API needs `X-Forwarded-For`: login/sign-up rate limits count per client
+   IP (`ALLAUTH_TRUSTED_PROXY_COUNT` in prod.py). Without it every visitor shares
+   the proxy's IP and gets rate-limited together.
 
 Since cookies are domain-scoped, an admin session cookie scoped only to
 `admin.campusandclubs.com` (no leading dot, no explicit domain) will

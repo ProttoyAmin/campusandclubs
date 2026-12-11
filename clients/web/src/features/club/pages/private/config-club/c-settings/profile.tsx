@@ -7,6 +7,10 @@ import { useClubSettings } from "@/features/club/hooks/admin.hooks";
 import { useUpdateProfileMutation } from "@/features/club/mutations";
 import { useUnsavedChanges } from "@/shared/hooks/use-unsaved-changes";
 import SettingsSaveBar, { apiErrorMessage, useDraft } from "@/features/club/components/forms/settings-save-bar";
+import { Input } from "design/components/ui/input";
+import { Label } from "design/components/ui/label";
+import { Textarea } from "design/components/ui/textarea";
+import ClubMediaSettings from "./media";
 
 type Profile = { name: string; about: string; rules: string };
 
@@ -40,40 +44,38 @@ const ClubProfileSettings = () => {
 
     return (
         <>
-            <JsonDump label="GET settings/" value={dump(settingsQuery)} />
-            <JsonDump label="PATCH settings/profile/ (last response)" value={dump(update)} />
-        <div className="relative min-h-full pb-24 p-4 space-y-4">
-            <div>
-                <label htmlFor="club-name">Name</label>
-                <br />
-                <input id="club-name" value={draft.values.name} onChange={(e) => draft.set("name", e.target.value)} />
-            </div>
-            <div>
-                <label htmlFor="club-about">About</label>
-                <br />
-                <textarea id="club-about" rows={4} value={draft.values.about} onChange={(e) => draft.set("about", e.target.value)} />
-            </div>
-            <div>
-                <label htmlFor="club-rules">Rules</label>
-                <br />
-                <textarea id="club-rules" rows={6} value={draft.values.rules} onChange={(e) => draft.set("rules", e.target.value)} />
-            </div>
-            {/* TODO: category picker (PATCH accepts `category` as an id). */}
+            {/* <JsonDump label="GET settings/" value={dump(settingsQuery)} />
+            <JsonDump label="PATCH settings/profile/ (last response)" value={dump(update)} /> */}
+            <div className="relative min-h-full pb-24 p-4 space-y-4">
+                <div className="space-y-2">
+                    <Label htmlFor="club-name">Name</Label>
+                    <Input id="club-name" value={draft.values.name} onChange={(e) => draft.set("name", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="club-about">About</Label>
+                    <Textarea id="club-about" rows={4} value={draft.values.about} onChange={(e) => draft.set("about", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="club-rules">Rules</Label>
+                    <Textarea id="club-rules" rows={6} value={draft.values.rules} onChange={(e) => draft.set("rules", e.target.value)} />
+                </div>
+                <ClubMediaSettings />
+                {/* TODO: category picker (PATCH accepts `category` as an id). */}
 
-            <SettingsSaveBar
-                label="the club profile"
-                isDirty={draft.isDirty}
-                isPending={update.isPending}
-                error={error}
-                guard={guard}
-                onSave={handleSave}
-                onDiscard={() => {
-                    draft.discard();
-                    setError(null);
-                    guard.proceed();
-                }}
-            />
-        </div>
+                <SettingsSaveBar
+                    label="the club profile"
+                    isDirty={draft.isDirty}
+                    isPending={update.isPending}
+                    error={error}
+                    guard={guard}
+                    onSave={handleSave}
+                    onDiscard={() => {
+                        draft.discard();
+                        setError(null);
+                        guard.proceed();
+                    }}
+                />
+            </div>
         </>
     );
 };

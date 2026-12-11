@@ -97,7 +97,7 @@ export function CreateDialog({ user, options }: CreateDialogProps) {
         <div className="-mx-4 flex flex-col gap-2 no-scrollbar max-h-[50vh] overflow-y-auto px-4">
           <div className="flex gap-2 items-center">
             <Avatar size="lg">
-              <AvatarImage src={user?.avatar} />
+              <AvatarImage src={user?.avatar ?? undefined} />
               <AvatarFallback>{user?.username?.[0]?.toUpperCase()}</AvatarFallback>
             </Avatar>
             <div className="flex flex-col">
@@ -152,7 +152,7 @@ export function CreateDialog({ user, options }: CreateDialogProps) {
               </ComboboxContent>
             </Combobox>
           </div>
-          <PostCreateForm user={{ username: user?.username, avatar: user?.avatar }} onSubmit={handleSubmit} />
+          <PostCreateForm user={{ username: user?.username, avatar: user?.avatar ?? "" }} onSubmit={handleSubmit} />
         </div>
         <DialogFooter>
           <Button type="submit" form="post-create-form" variant={"outline"} size={"lg"} className="shadow-2xl w-full">Post</Button>

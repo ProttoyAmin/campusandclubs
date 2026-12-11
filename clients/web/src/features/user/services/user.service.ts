@@ -1,5 +1,5 @@
 import type {
-  PatchedUserProfileRequest,
+  PatchedUserUpdateRequest,
 } from "@campus/api";
 import { userClient } from "../api/user.client";
 
@@ -7,7 +7,7 @@ export class UserService {
   private userClient = userClient;
   public authenticated: boolean = false;
 
-  async update(data: PatchedUserProfileRequest) {
+  async update(data: PatchedUserUpdateRequest) {
     const response = await this.userClient.updateProfile(data);
     return response.data;
   }
@@ -53,7 +53,7 @@ export class UserService {
     return response.data;
   }
 
-  async revoke_session(sessionId: string) {
+  async revoke_session(sessionId: number) {
     const response = await this.userClient.revokeSession(sessionId);
     return response.data;
   }

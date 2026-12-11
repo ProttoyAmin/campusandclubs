@@ -9,7 +9,7 @@ from apps.media.models import Media
 
 class MediaUploadSerializer(serializers.Serializer):
     target_type = serializers.ChoiceField(choices=list(TARGET_TYPE_MAP.keys()), write_only=True)
-    object_id = serializers.UUIDField(write_only=True)
+    object_id = serializers.CharField(max_length=64, write_only=True)
     role = serializers.ChoiceField(choices=MediaRole.choices, write_only=True)
     file = serializers.FileField(write_only=True)
     # position = serializers.IntegerField(read_only=True)

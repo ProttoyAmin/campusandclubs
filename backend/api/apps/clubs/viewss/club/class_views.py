@@ -286,11 +286,12 @@ class ClubMediaUploadView(ServiceMixin[ClubService], APIView):
         club = service.get_club(pk)
         service.upload_media(club, request.FILES.get(kind), kind)
 
-        url = club.avatar if kind == "avatar" else club.banner
+        from apps.media.selectors import current_media_url
         return Response(
             {
                 "detail": f"{kind.capitalize()} updated successfully.",
-                "url": f"{settings.MEDIA_URL}{url}" if url and not url.startswith(settings.MEDIA_URL) else url,
+                # The new file's URL (local /storage/... in dev, Cloudinary in prod).
+                "url": current_media_url(club, kind),
             },
             status=status.HTTP_200_OK,
         )

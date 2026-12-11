@@ -12,16 +12,16 @@ from apps.clubs.viewss.membership import (
 
 urlpatterns: list[URLPattern | URLResolver] = [
     # ==================== LEAVE REQUESTS ====================
-    path('<uuid:pk>/leave-applications/', LeaveApplicationListCreateAPIView.as_view(),
+    path('<int:pk>/leave-applications/', LeaveApplicationListCreateAPIView.as_view(),
          name='leave_applications'),
-    path('<uuid:pk>/leave-applications/me/', MyLeaveApplicationsAPIView.as_view(),
+    path('<int:pk>/leave-applications/me/', MyLeaveApplicationsAPIView.as_view(),
          name='my_leave_applications'),
-    path('<uuid:pk>/leave-applications/<uuid:leave_pk>/', LeaveApplicationDetailAPIView.as_view(),
+    path('<int:pk>/leave-applications/<int:leave_pk>/', LeaveApplicationDetailAPIView.as_view(),
          name='leave_application_detail'),
-    path('<uuid:pk>/leave-applications/<uuid:leave_pk>/approve/', LeaveApplicationApproveAPIView.as_view(),
+    path('<int:pk>/leave-applications/<int:leave_pk>/approve/', LeaveApplicationApproveAPIView.as_view(),
          name='leave_application_approve'),
-    path('<uuid:pk>/leave-applications/<uuid:leave_pk>/reject/', LeaveApplicationRejectAPIView.as_view(),
+    path('<int:pk>/leave-applications/<int:leave_pk>/reject/', LeaveApplicationRejectAPIView.as_view(),
          name='leave_application_reject'),
-    path('<uuid:pk>/leave-applications/<uuid:leave_pk>/withdraw/', LeaveApplicationWithdrawAPIView.as_view(),
+    path('<int:pk>/leave-applications/<int:leave_pk>/withdraw/', LeaveApplicationWithdrawAPIView.as_view(),
          name='leave_application_withdraw'),
 ]

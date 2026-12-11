@@ -1,0 +1,5 @@
+{% extends "account/email/base_notification.html" %}
+{% load email_ui %}
+{% block preheader %}Your primary email address changed.{% endblock %}
+{% block content %}{% with heading_text="Your primary email changed" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block notice %}{% email_text %}Your primary email address changed from <strong>{{ from_email }}</strong> to <strong>{{ to_email }}</strong>. Account emails now go to the new address.{% endemail_text %}{% endblock %}

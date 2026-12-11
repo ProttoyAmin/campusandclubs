@@ -1,0 +1,5 @@
+{% extends "account/email/base_notification.html" %}
+{% load email_ui %}
+{% block preheader %}New backup codes were created.{% endblock %}
+{% block content %}{% with heading_text="New backup codes were created" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block notice %}{% email_text %}A new set of two-factor backup codes was created for your {{ theme.brand.name }} account. The old codes no longer work.{% endemail_text %}{% endblock %}

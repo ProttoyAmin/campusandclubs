@@ -1,8 +1,6 @@
-from ..services.chat_service import ChatService
-from ..events import WSEvent
+from .chat_service import ChatService
+from .message_service import MessageService
+from .receipt_service import ReceiptService
+from .reaction_service import ReactionService
 
-chat = ChatService()
-
-INBOUND_HANDLERS = {
-    WSEvent.CHAT_JOIN: chat.handle_chat_join,
-}
+__all__ = ["ChatService", "MessageService", "ReceiptService", "ReactionService"]

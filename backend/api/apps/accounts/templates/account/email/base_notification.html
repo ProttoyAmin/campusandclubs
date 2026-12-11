@@ -1,0 +1,29 @@
+{% extends "emails/base.html" %}
+{% load email_ui %}
+{% comment %}
+  Layout for allauth's security notices (ACCOUNT_EMAIL_NOTIFICATIONS).
+  allauth passes `timestamp`, `ip` and `user_agent`; fill in:
+    heading_text   (a with-variable, see the children)
+    notice         what changed
+{% endcomment %}
+
+{% block eyebrow %}Account security notification{% endblock %}
+
+{% block content %}
+  {% email_badge "Security" tone="warning" %}
+  {% email_heading heading_text %}
+  {% block notice %}{% endblock %}
+
+  {% email_panel "Where the change came from" %}
+    {% email_detail "When" timestamp|date:"Y-m-d H:i T" %}
+    {% email_detail "IP address" ip|default:"Unavailable" %}
+    {% email_detail "Browser" user_agent|default:"Unavailable" last=True %}
+  {% endemail_panel %}
+
+  {% email_section "Wasn't you?" %}
+    {% email_text %}Reset your password now and check the devices signed in to your account.{% endemail_text %}
+    {% if theme.brand.url %}{% with theme.brand.url|add:"/@/settings/account/sessions/" as security_link %}{% email_button "Review my account" security_link tone="danger" %}{% endwith %}{% endif %}
+  {% endemail_section %}
+{% endblock %}
+
+{% block footer_note %}This is an automated security notification from {{ theme.brand.name }}. Please do not reply to this email.{% endblock %}

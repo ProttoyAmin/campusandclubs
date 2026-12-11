@@ -4,14 +4,47 @@ export type ClientOptions = {
   baseURL: `${string}://${string}` | (string & {});
 };
 
-export type Activation = {
-  uid: string;
-  token: string;
+export type AcceptInvite = {
+  code: string;
 };
 
-export type ActivationRequest = {
-  uid: string;
-  token: string;
+export type AcceptInviteInfo = {
+  readonly id: number;
+  invite_type: InviteTypeF25Enum;
+  club: ClubMinimal;
+  created_by: UserMinimal;
+  role: InviteRole;
+};
+
+/**
+ * * `instant` - Instant
+ * * `application` - Application Required
+ * * `invite_only` - Invite Only
+ */
+export type AccessEnum = "instant" | "application" | "invite_only";
+
+export type AccountConfig = {
+  login_methods: Array<string>;
+  is_open_for_signup: boolean;
+  email_verification_by_code_enabled: boolean;
+  login_by_code_enabled: boolean;
+  password_reset_by_code_enabled: boolean;
+};
+
+/**
+ * { question_id, answer }
+ */
+export type AnswerPayload = {
+  question_id: number;
+  answer?: string | null;
+};
+
+/**
+ * { question_id, answer }
+ */
+export type AnswerPayloadRequest = {
+  question_id: number;
+  answer?: string | null;
 };
 
 /**
@@ -20,14 +53,88 @@ export type ActivationRequest = {
  */
 export type ApplicationDecisionEnum = "manual" | "auto_accept";
 
+export type AuthConfig = {
+  account: AccountConfig;
+  socialaccount: SocialAccountConfig;
+  mfa: MfaConfig;
+};
+
+export type AuthConfigResponse = {
+  data: AuthConfig;
+  success: boolean;
+  message: string;
+};
+
+export type AuthState = {
+  authenticated: boolean;
+  pending_stage: string | null;
+  pending_signup: boolean;
+  user: UserSession | null;
+  /**
+   * How this session signed in (allauth records).
+   */
+  methods: Array<{
+    [key: string]: unknown;
+  }>;
+  flows: Array<{
+    [key: string]: unknown;
+  }>;
+};
+
+export type AuthStateResponse = {
+  data: AuthState;
+  success: boolean;
+  message: string;
+};
+
+export type AuthenticatorSetup = {
+  /**
+   * For typing into the app by hand.
+   */
+  secret: string;
+  /**
+   * otpauth:// link (what the QR code holds).
+   */
+  otpauth_url: string;
+  /**
+   * SVG of the QR code; null if unavailable.
+   */
+  qr_svg: string | null;
+};
+
+export type AuthenticatorSetupResponse = {
+  data: AuthenticatorSetup;
+  success: boolean;
+  message: string;
+};
+
 export type BlankEnum = "";
+
+/**
+ * A profile the user blocked (connections.Block row).
+ */
+export type BlockedProfile = {
+  user: UserMinimal;
+  blocked_at: string;
+};
+
+export type BlockedProfilesResponse = {
+  data: Array<BlockedProfile>;
+  success: boolean;
+  message: string;
+};
+
+export type ChangePasswordRequest = {
+  current_password?: string;
+  new_password1: string;
+  new_password2: string;
+};
 
 /**
  * Serializer for assigning a role to a user in a club
  */
 export type ClaimAffiliateRequest = {
-  role: Role63cEnum;
-  institute: string;
+  institute: number;
   email: number;
 };
 
@@ -37,7 +144,7 @@ export type ClaimAffiliateRequest = {
  * Used for listing clubs, includes fields like name, owner, origin, about, avatar, banner, privacy, allow_public_posts, is_member, total_members, total_events, total_posts, is_public, club_url, join_url, leave_url, and members_url.
  */
 export type Club = {
-  readonly id: string;
+  readonly id: number;
   name: string;
   readonly owner: string;
   readonly origin: string;
@@ -54,6 +161,7 @@ export type Club = {
   readonly total_posts: number;
   readonly is_public: boolean;
   readonly club_url: string;
+  readonly slug_url: string;
   readonly join_url: string;
   readonly leave_url: string;
   readonly members_url: string;
@@ -63,13 +171,13 @@ export type Club = {
  * Create club serializer
  */
 export type ClubCreate = {
-  readonly id: string;
+  readonly id: number;
   name: string;
   about?: string;
   privacy: PrivacyEnum;
   scope: ScopeEnum;
   join_mode?: JoinModeEnum;
-  origin?: string | null;
+  origin?: number | null;
   readonly slug: string;
   avatar?: string | null;
   banner?: string | null;
@@ -84,7 +192,7 @@ export type ClubCreateRequest = {
   privacy: PrivacyEnum;
   scope: ScopeEnum;
   join_mode?: JoinModeEnum;
-  origin?: string | null;
+  origin?: number | null;
   avatar?: Blob | File | null;
   banner?: Blob | File | null;
 };
@@ -92,7 +200,7 @@ export type ClubCreateRequest = {
 export type ClubDetail = {
   readonly id: string;
   name: string;
-  origin?: string | null;
+  readonly origin: string;
   slug?: string | string;
   about?: string | null;
   readonly avatar: string;
@@ -112,6 +220,8 @@ export type ClubDetail = {
     profile_picture: string | null;
   };
   readonly total_members: number;
+  readonly total_posts: number;
+  readonly total_events: number;
   /**
    * How users join. Constrained by `privacy` — see clean().
    *
@@ -120,7 +230,15 @@ export type ClubDetail = {
    * * `invite_only` - Invite Only
    */
   join_mode?: JoinModeEnum;
-  status?: ClubDetailStatusEnum;
+  /**
+   * How users join. Constrained by `privacy` — see clean().
+   *
+   * * `instant` - Instant
+   * * `application` - Application Required
+   * * `invite_only` - Invite Only
+   */
+  access?: AccessEnum;
+  status?: Status35fEnum;
   scope?: ScopeEnum;
   category?: number | null;
   readonly application: string;
@@ -129,6 +247,7 @@ export type ClubDetail = {
     name: string;
     permissions: Array<string>;
   } | null;
+  readonly me_permissions: Array<string>;
   readonly is_member: boolean;
   readonly is_owner: boolean;
   preferences: ClubPreference;
@@ -140,41 +259,154 @@ export type ClubDetail = {
   readonly join_url: string;
   readonly created_at: string;
   readonly updated_at: string;
-};
-
-export type ClubDetailRequest = {
-  name: string;
-  origin?: string | null;
-  slug?: string | string;
-  about?: string | null;
-  privacy?: PrivacyEnum;
-  allow_public_posts?: boolean;
-  /**
-   * Club rules and guidelines
-   */
-  rules?: string | null;
-  /**
-   * How users join. Constrained by `privacy` — see clean().
-   *
-   * * `instant` - Instant
-   * * `application` - Application Required
-   * * `invite_only` - Invite Only
-   */
-  join_mode?: JoinModeEnum;
-  status?: ClubDetailStatusEnum;
-  scope?: ScopeEnum;
-  category?: number | null;
-  preferences: ClubPreferenceRequest;
+  active_since?: string | null;
+  archived_at?: string | null;
+  suspended_at?: string | null;
 };
 
 /**
- * * `active` - Active
- * * `paused` - Paused
- * * `archived` - Archived
- * * `suspended` - Suspended
+ * The detail view: the message as typed, the audience and every copy.
  */
-export type ClubDetailStatusEnum =
-  "active" | "paused" | "archived" | "suspended";
+export type ClubEmailDetail = {
+  readonly id: string;
+  subject?: string;
+  /**
+   * The subject as the sender typed it, without the "[Club]" prefix.
+   */
+  readonly title: string;
+  sender: EmailPerson | null;
+  status?: StatusEe3Enum;
+  provider?: ProviderEnum | BlankEnum | NullEnum | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+  sent_at?: string | null;
+  stats: EmailRecipientStats;
+  readonly message: string;
+  audience?: unknown;
+  readonly recipients: Array<ClubEmailRecipient>;
+};
+
+export type ClubEmailDetailResponse = {
+  data: ClubEmailDetail;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * A row on the club's email list. Needs the queryset from
+ * EmailService.list_club_emails (the stat_* annotations).
+ */
+export type ClubEmailList = {
+  readonly id: string;
+  subject?: string;
+  /**
+   * The subject as the sender typed it, without the "[Club]" prefix.
+   */
+  readonly title: string;
+  sender: EmailPerson | null;
+  status?: StatusEe3Enum;
+  provider?: ProviderEnum | BlankEnum | NullEnum | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+  sent_at?: string | null;
+  stats: EmailRecipientStats;
+};
+
+export type ClubEmailPreviewRequest = {
+  subject?: string;
+  body?: string;
+};
+
+export type ClubEmailPreviewResponse = {
+  data: RenderedEmail;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * One copy of a club email and how far it got.
+ */
+export type ClubEmailRecipient = {
+  readonly id: number;
+  user: EmailPerson | null;
+  address?: string | string;
+  recipient_type?: RecipientTypeEnum;
+  status?: ClubEmailRecipientStatusEnum;
+  attempts?: number;
+  last_error?: string;
+  sent_at?: string | null;
+  delivered_at?: string | null;
+  opened_at?: string | null;
+  clicked_at?: string | null;
+  bounced_at?: string | null;
+  complained_at?: string | null;
+  failed_at?: string | null;
+  readonly updated_at: string | null;
+};
+
+/**
+ * * `pending` - Pending
+ * * `sending` - Sending
+ * * `sent` - Sent
+ * * `deferred` - Deferred
+ * * `delivered` - Delivered
+ * * `opened` - Opened
+ * * `clicked` - Clicked
+ * * `bounced` - Bounced
+ * * `complained` - Marked as spam
+ * * `failed` - Failed
+ */
+export type ClubEmailRecipientStatusEnum =
+  | "pending"
+  | "sending"
+  | "sent"
+  | "deferred"
+  | "delivered"
+  | "opened"
+  | "clicked"
+  | "bounced"
+  | "complained"
+  | "failed";
+
+/**
+ * An admin's email to club members. The sender is whoever is signed in.
+ *
+ * To:  `member_ids` (membership ids) for chosen members; leave it out to
+ * email every active member (optionally only holders of `role_ids`).
+ * cc / bcc: extra addresses that get a copy.
+ */
+export type ClubEmailSendRequest = {
+  subject: string;
+  body: string;
+  member_ids?: Array<string>;
+  role_ids?: Array<number>;
+  cc?: Array<string>;
+  bcc?: Array<string>;
+};
+
+export type ClubEmailSentResponse = {
+  data: ClubEmailDetail;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * Totals over the emails the viewer can see in a club.
+ */
+export type ClubEmailStats = {
+  emails: number;
+  emails_by_status: {
+    [key: string]: number;
+  };
+  last_sent_at: string | null;
+  recipients: EmailRecipientStats;
+};
+
+export type ClubEmailStatsResponse = {
+  data: ClubEmailStats;
+  success: boolean;
+  message: string;
+};
 
 /**
  * Club join serializer
@@ -183,99 +415,352 @@ export type ClubDetailStatusEnum =
  */
 export type ClubJoin = {
   readonly id: number;
-  readonly joined_at: string;
-  left_at?: string | null;
-  readonly user: string;
-  readonly club: string;
-  application?: string | null;
-  /**
-   * Primary/display role for this membership
-   */
-  primary_role?: string | null;
-  /**
-   * User's roles in the club
-   */
-  roles?: Array<string>;
-  readonly departments: Array<string>;
+};
+
+export type ClubList = {
+  readonly id: string;
+  name: string;
+  origin: string;
+  slug?: string | string;
+  avatar?: string | string | null;
+  banner?: string | string | null;
+  privacy?: PrivacyEnum;
+  readonly member_count: number;
+  readonly post_count: number;
+  readonly event_count: number;
+  readonly user_role: string;
+  readonly is_member: boolean;
+  readonly url: string;
+  readonly members_url: string;
+  readonly posts_url: string;
+  readonly events_url: string;
 };
 
 /**
- * Club join serializer
+ * Club mini serializer
  *
- * Used for joining a club, includes fields like id, name, origin, about, avatar, banner, privacy, and allow_public_posts.
+ * Used for listing private clubs, includes fields like id, name, origin, about, avatar, banner, privacy, and allow_public_posts.
  */
-export type ClubJoinRequest = {
-  left_at?: string | null;
-  application?: string | null;
-  /**
-   * Primary/display role for this membership
-   */
-  primary_role?: string | null;
-  /**
-   * User's roles in the club
-   */
-  roles?: Array<string>;
+export type ClubMinimal = {
+  readonly id: number;
+  name: string;
+  origin: string;
+  readonly avatar: string;
+  readonly banner: string;
+  readonly url: string;
+  slug: string;
 };
 
 export type ClubPreference = {
   readonly id: number;
+  readonly skips_interview: boolean;
   application_decision?: ApplicationDecisionEnum;
+  allow_public_posts?: boolean;
   allow_reapplication?: boolean;
   leave_application?: boolean;
+  requires_interview?: boolean;
   notify_on_new_member?: boolean;
   notify_on_new_application?: boolean;
   notify_on_event_reminder?: boolean;
   readonly created_at: string;
   readonly updated_at: string;
-  club: string;
+  club: number;
 };
 
-export type ClubPreferenceRequest = {
+/**
+ * PATCH settings/preferences/: any subset of the preference flags.
+ */
+export type ClubPreferenceUpdate = {
   application_decision?: ApplicationDecisionEnum;
+  allow_public_posts?: boolean;
   allow_reapplication?: boolean;
   leave_application?: boolean;
+  requires_interview?: boolean;
   notify_on_new_member?: boolean;
   notify_on_new_application?: boolean;
   notify_on_event_reminder?: boolean;
-  club: string;
 };
 
-export type CustomTokenObtainPairRequest = {
-  username_or_email: string;
+export type ClubPrivacyJoinModeUpdate = {
+  privacy: PrivacyEnum;
+  access: AccessEnum;
+};
+
+/**
+ * PATCH settings/profile/: name, about, rules, category.
+ */
+export type ClubProfileUpdate = {
+  name?: string;
+  about?: string | null;
+  /**
+   * Club rules and guidelines
+   */
+  rules?: string | null;
+  category?: number | null;
+};
+
+export type ClubScopeUpdate = {
+  scope: ScopeEnum;
+};
+
+/**
+ * PATCH settings/status/: the owner pauses or reactivates the club.
+ */
+export type ClubStatusUpdate = {
+  status: ClubStatusUpdateStatusEnum;
+};
+
+/**
+ * * `active` - active
+ * * `paused` - paused
+ */
+export type ClubStatusUpdateStatusEnum = "active" | "paused";
+
+export type ClubUpdate = {
+  privacy?: PrivacyEnum;
+  /**
+   * How users join. Constrained by `privacy` — see clean().
+   *
+   * * `instant` - Instant
+   * * `application` - Application Required
+   * * `invite_only` - Invite Only
+   */
+  join_mode?: JoinModeEnum;
+  status?: Status35fEnum;
+  scope?: ScopeEnum;
+};
+
+export type ClubUpdateRequest = {
+  privacy?: PrivacyEnum;
+  /**
+   * How users join. Constrained by `privacy` — see clean().
+   *
+   * * `instant` - Instant
+   * * `application` - Application Required
+   * * `invite_only` - Invite Only
+   */
+  join_mode?: JoinModeEnum;
+  status?: Status35fEnum;
+  scope?: ScopeEnum;
+};
+
+export type CodeResent = {
+  /**
+   * Seconds the new code stays valid.
+   */
+  code_expires_in: number;
+  resends_left: number;
+};
+
+/**
+ * Works for ANY content type
+ */
+export type Comment = {
+  readonly id: string;
+  readonly author: string;
+  readonly author_url: string;
+  readonly parent: string | null;
+  readonly object_id: string;
+  content: string;
+  readonly is_edited: boolean;
+  readonly like_count: string;
+  readonly reply_count: string;
+  readonly is_liked: string;
+  readonly can_edit: string;
+  readonly has_replies: string;
+  readonly replies: string;
+  readonly created_at: string;
+  readonly updated_at: string;
+};
+
+export type CommentReplyRequest = {
+  reply: string;
+};
+
+/**
+ * Works for ANY content type
+ */
+export type CommentRequest = {
+  content: string;
+};
+
+export type ConfirmCodeRequest = {
+  code: string;
+};
+
+/**
+ * A third-party account (Google) linked to the user.
+ */
+export type ConnectedProvider = {
+  id: number;
+  provider: string;
+  uid: string;
+  /**
+   * Usually the account's email.
+   */
+  display: string;
+};
+
+export type ConnectedProvidersResponse = {
+  data: Array<ConnectedProvider>;
+  success: boolean;
+  message: string;
+};
+
+export type DeactivateAccountRequest = {
+  /**
+   * Required when the account has a password. Google-only accounts confirm with a recent sign-in instead.
+   */
+  password?: string;
+};
+
+/**
+ * * `public` - Public
+ * * `followers` - Followers Only
+ * * `private` - Private
+ */
+export type DefaultPostVisibilityEnum = "public" | "followers" | "private";
+
+export type DeleteAccountRequest = {
+  /**
+   * The username, typed to confirm.
+   */
+  confirm: string;
 };
 
 export type DepartmentTemplate = {
-  readonly id: string;
+  readonly id: number;
   name: string;
   description?: string;
 };
 
 export type Email = {
-  readonly id: number;
-  club?: string | null;
+  readonly id: string;
+  club?: number | null;
   sender?: string | null;
+  type?: EmailTypeEnum;
   readonly recipients: string;
-  cc_recipients?: Array<number>;
-  bcc_recipients?: Array<number>;
+  readonly recipient_count: number;
   subject?: string;
   body: string;
-  attachments?: Array<number>;
-  status?: EmailStatusEnum;
+  template?: string;
+  audience?: unknown;
+  attachments?: Array<string>;
+  status?: StatusEe3Enum;
+  provider?: ProviderEnum | BlankEnum | NullEnum | null;
   readonly created_at: string;
   readonly updated_at: string;
   sent_at?: string | null;
+  provider_metadata?: unknown;
+  /**
+   *  raw
+   */
+  _raw?: unknown;
 };
 
 /**
- * * `pending` - Pending
- * * `queued` - Queued
- * * `sending` - Sending
- * * `sent` - Sent
- * * `partially_failed` - Partially Failed
- * * `failed` - Failed
+ * The code emailed to an address added in account settings.
  */
-export type EmailStatusEnum =
-  "pending" | "queued" | "sending" | "sent" | "partially_failed" | "failed";
+export type EmailCodeConfirmRequest = {
+  code: string;
+};
+
+export type EmailCodeSent = {
+  verification_sent: boolean;
+  code_expires_in: number;
+};
+
+export type EmailCodeSentResponse = {
+  data: EmailCodeSent;
+  success: boolean;
+  message: string;
+};
+
+export type EmailConfirmed = {
+  emails: Array<UserEmail>;
+};
+
+export type EmailConfirmedResponse = {
+  data: EmailConfirmed;
+  success: boolean;
+  message: string;
+};
+
+export type EmailListResponse = {
+  data: Array<UserEmail>;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * Just enough of a user to show who sent or got an email.
+ */
+export type EmailPerson = {
+  id: string;
+  username: string;
+  readonly avatar: string | null;
+};
+
+/**
+ * Delivery counts and rates, see services/email/stats.py. Rates are
+ * 0..1, or null while there's nothing to divide by.
+ */
+export type EmailRecipientStats = {
+  total: number;
+  pending: number;
+  accepted: number;
+  deferred: number;
+  delivered: number;
+  opened: number;
+  clicked: number;
+  bounced: number;
+  complained: number;
+  failed: number;
+  success_rate: number | null;
+  delivery_rate: number | null;
+  open_rate: number | null;
+  click_rate: number | null;
+  bounce_rate: number | null;
+};
+
+export type EmailSerializerInputRequest = {
+  email: string;
+};
+
+/**
+ * * `system` - SYSTEM
+ * * `club` - CLUB
+ * * `other` - Other
+ */
+export type EmailTypeEnum = "system" | "club" | "other";
+
+export type EmailVerified = {
+  authenticated: boolean;
+  user: UserMinimal | null;
+};
+
+export type EmailVerifiedResponse = {
+  data: EmailVerified;
+  success: boolean;
+  message: string;
+};
+
+export type FormCreate = {
+  questions: Array<QuestionCreate>;
+  title?: string;
+};
+
+export type FormCreateRequest = {
+  questions: Array<QuestionCreateRequest>;
+  title?: string;
+};
+
+export type FormRetrieve = {
+  readonly id: number;
+  title?: string;
+  is_active?: boolean;
+  questions: Array<QuestionSerializers>;
+};
 
 export type FormSerializers = {
   readonly id: number;
@@ -290,14 +775,18 @@ export type FormSerializers = {
   created_by?: string | null;
 };
 
-export type FormSerializersRequest = {
-  questions: Array<QuestionSerializersRequest>;
-  object_id: string;
-  title?: string;
-  is_active?: boolean;
-  deleted_at?: string | null;
-  content_type: number;
-  created_by?: string | null;
+export type FormSubmissionOut = {
+  id: number;
+  form_id: number;
+  submitted_at: string;
+  answers: Array<AnswerOut>;
+};
+
+export type FormSubmissionOutRequest = {
+  id: number;
+  form_id: number;
+  submitted_at: string;
+  answers: Array<AnswerOutRequest>;
 };
 
 /**
@@ -325,7 +814,7 @@ export type Institute = {
 
 export type InstituteAffiliate = {
   readonly id: number;
-  institute: string;
+  institute: number;
   user: string;
   role?: Role988Enum;
   readonly verification_token: string;
@@ -361,17 +850,8 @@ export type InstituteAffiliateForUser = {
   is_active?: boolean;
 };
 
-/**
- * Used in User details — shows which institute the user belongs to.
- */
-export type InstituteAffiliateForUserRequest = {
-  role?: Role988Enum;
-  status?: Status8EfEnum;
-  is_active?: boolean;
-};
-
 export type InstituteAffiliateRequest = {
-  institute: string;
+  institute: number;
   user: string;
   role?: Role988Enum;
   token_expires_at?: string | null;
@@ -449,85 +929,364 @@ export type InstituteRequest = {
 };
 
 /**
+ * The club comes from the URL (/clubs/<pk>/invites/); `club_id` in the
+ * body is ignored. `role_id` (optional) is given to whoever accepts.
+ */
+export type InviteCreate = {
+  invite_type: InviteCreateInviteTypeEnum;
+  role_id?: number | null;
+  expires_in?: number;
+  max_uses?: number | null;
+  event_id?: number | null;
+  message?: string | null;
+};
+
+/**
+ * * `club` - club
+ * * `event` - event
+ */
+export type InviteCreateInviteTypeEnum = "club" | "event";
+
+/**
+ * The club comes from the URL (/clubs/<pk>/invites/); `club_id` in the
+ * body is ignored. `role_id` (optional) is given to whoever accepts.
+ */
+export type InviteCreateRequest = {
+  invite_type: InviteCreateInviteTypeEnum;
+  role_id?: number | null;
+  expires_in?: number;
+  max_uses?: number | null;
+  event_id?: number | null;
+  message?: string | null;
+};
+
+export type InviteList = {
+  readonly id: number;
+  readonly link: string;
+  created_by: UserMinimal;
+  readonly usages: string;
+  readonly is_expired: boolean;
+  role: InviteRole;
+  invite_type: InviteTypeF25Enum;
+  code: string;
+  /**
+   * Seconds until expiry. 0 = never expires
+   */
+  max_age?: number;
+  max_uses?: number | null;
+  uses?: number;
+  status?: InviteListStatusEnum;
+  message?: string | null;
+  expires_at?: string | null;
+  readonly created_at: string;
+  responded_at?: string | null;
+  club: number;
+  event?: number | null;
+};
+
+/**
+ * * `ongoing` - Ongoing
+ * * `expired` - Expired
+ * * `cancelled` - Cancelled
+ * * `paused` - Paused
+ */
+export type InviteListStatusEnum =
+  "ongoing" | "expired" | "cancelled" | "paused";
+
+export type InviteRole = {
+  readonly id: number;
+  readonly name: string;
+  readonly color: string;
+};
+
+/**
+ * * `club` - Club
+ * * `event` - Event
+ */
+export type InviteTypeF25Enum = "club" | "event";
+
+/**
  * * `instant` - Instant
  * * `application` - Application Required
  * * `invite_only` - Invite Only
  */
 export type JoinModeEnum = "instant" | "application" | "invite_only";
 
-export type MediaList = {
+/**
+ * * `web` - Web (session cookie)
+ * * `app` - App (JWT refresh token)
+ */
+export type KindEnum = "web" | "app";
+
+export type LeaveApplication = {
   readonly id: number;
-  readonly file: string;
-  position?: number;
+  readonly club: number;
+  applicant: UserMinimal;
+  readonly reason: string | null;
+  status: LeaveApplicationStatusEnum;
+  readonly current_roles: Array<{
+    [key: string]: unknown;
+  }>;
+  reviewed_by: UserMinimal;
+  readonly reviewed_at: string | null;
+  readonly withdrawn_at: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+};
+
+/**
+ * * `pending` - Pending
+ * * `approved` - Approved
+ * * `rejected` - Rejected
+ * * `withdrawn` - Withdrawn
+ */
+export type LeaveApplicationStatusEnum =
+  "pending" | "approved" | "rejected" | "withdrawn";
+
+/**
+ * Body for asking to leave (optional reason).
+ */
+export type LeaveRequest = {
+  reason?: string;
+};
+
+/**
+ * Body for asking to leave (optional reason).
+ */
+export type LeaveRequestRequest = {
+  reason?: string;
+};
+
+export type LoginCodeResentResponse = {
+  data: CodeResent;
+  success: boolean;
+  message: string;
+};
+
+export type LoginCodeSent = {
+  pending_stage: string;
+  code_expires_in: number;
+  max_attempts: number;
+  resends_left: number;
+};
+
+export type LoginCodeSentResponse = {
+  data: LoginCodeSent;
+  success: boolean;
+  message: string;
+};
+
+export type LoginInputRequest = {
+  login: string;
+  remember?: boolean;
+};
+
+export type MfaConfig = {
+  supported_types: Array<string>;
+};
+
+export type MediaList = {
+  readonly id: string;
+  readonly target: string;
+  object_id: string;
+  file: string;
+  original_file_name?: string;
+  mime_type?: string;
+  bytes?: number | null;
   role: Role2CdEnum;
+  position?: number;
+  public_id?: string | null;
+  resource_type?: string;
+  format?: string;
+  version?: number | null;
+  width?: number | null;
+  height?: number | null;
+  duration?: number | null;
+  url?: string | string | null;
+  secure_url?: string | string | null;
+  playback_url?: string | string | null;
+  status?: MediaListStatusEnum;
+  staged_file?: string | null;
+  attempts?: number;
+  last_error?: string;
+  readonly uploaded_at: string;
+  removed_at?: string | null;
+  /**
+   *  raw
+   */
+  _raw?: unknown;
+  extra_metadata?: unknown;
+  content_type: number;
+  /**
+   * Who uploaded the file; lets people reuse their own uploads.
+   */
+  uploaded_by?: string | null;
 };
 
 export type MediaListRequest = {
-  position?: number;
+  object_id: string;
+  file: Blob | File;
+  original_file_name?: string;
+  mime_type?: string;
+  bytes?: number | null;
   role: Role2CdEnum;
+  position?: number;
+  public_id?: string | null;
+  resource_type?: string;
+  format?: string;
+  version?: number | null;
+  width?: number | null;
+  height?: number | null;
+  duration?: number | null;
+  url?: string | string | null;
+  secure_url?: string | string | null;
+  playback_url?: string | string | null;
+  status?: MediaListStatusEnum;
+  staged_file?: Blob | File | null;
+  attempts?: number;
+  last_error?: string;
+  removed_at?: string | null;
+  /**
+   *  raw
+   */
+  _raw?: unknown;
+  extra_metadata?: unknown;
+  content_type: number;
+  /**
+   * Who uploaded the file; lets people reuse their own uploads.
+   */
+  uploaded_by?: string | null;
 };
 
-export type MediaUpload = {
-  readonly id: number;
-  role: Role2CdEnum;
-  /**
-   * Media
-   */
-  file: string;
-  readonly position: number;
-};
+/**
+ * * `pending` - Pending
+ * * `uploading` - Uploading
+ * * `ready` - Ready
+ * * `failed` - Failed
+ */
+export type MediaListStatusEnum = "pending" | "uploading" | "ready" | "failed";
 
 export type MediaUploadRequest = {
+  target_type: TargetTypeEnum;
+  object_id: string;
   role: Role2CdEnum;
-  /**
-   * Media
-   */
-  file: string;
+  file: Blob | File;
 };
 
+export type MemberSanction = {
+  readonly id: number;
+  type: MemberSanctionTypeEnum;
+  user: UserMinimal;
+  readonly reason: string;
+  issued_by: UserMinimal;
+  readonly created_at: string;
+  readonly expires_at: string | null;
+  readonly revoked_at: string | null;
+  revoked_by: UserMinimal;
+  readonly is_active: boolean;
+};
+
+/**
+ * * `kick` - Kick
+ * * `ban` - Ban
+ * * `timeout` - Timeout
+ */
+export type MemberSanctionTypeEnum = "kick" | "ban" | "timeout";
+
+/**
+ * Used for list/detail responses for admins reviewing applications.
+ */
 export type MembershipApplication = {
-  readonly id: string;
-  club: string;
-  applicant: string;
+  readonly id: number;
+  readonly club: number;
+  applicant: UserMinimal;
   /**
    * Optional note from the applicant, especially useful when the club has no form.
    */
+  readonly message: string | null;
+  submission: FormSubmissionOut;
+  status: MembershipApplicationStatusEnum;
+  readonly reviewed_by: string | null;
+  readonly reviewed_at: string | null;
+  readonly created_at: string;
+  readonly updated_at: string;
+};
+
+/**
+ * Inbound serializer for POST /clubs/<id>/applications/.
+ *
+ * Accepts either a freeform ``message`` (when the club has no form) or
+ * an ``answers`` list keyed by question_id (when the club does).
+ */
+export type MembershipApplicationCreate = {
   message?: string | null;
-  status?: Status99fEnum;
+  answers?: Array<AnswerPayload>;
+};
+
+/**
+ * Inbound serializer for POST /clubs/<id>/applications/.
+ *
+ * Accepts either a freeform ``message`` (when the club has no form) or
+ * an ``answers`` list keyed by question_id (when the club does).
+ */
+export type MembershipApplicationCreateRequest = {
+  message?: string | null;
+  answers?: Array<AnswerPayloadRequest>;
+};
+
+/**
+ * * `pending` - Pending
+ * * `interview_scheduled` - Interview Scheduled
+ * * `approved` - Approved
+ * * `rejected` - Rejected
+ * * `withdrawn` - Withdrawn
+ */
+export type MembershipApplicationStatusEnum =
+  "pending" | "interview_scheduled" | "approved" | "rejected" | "withdrawn";
+
+export type MembershipBulkApproveRequest = {
+  application_ids: Array<number>;
+};
+
+/**
+ * * `everyone` - Everyone
+ * * `followers` - People who follow you
+ * * `mutual` - People you follow back
+ * * `none` - No one
+ */
+export type MessageRequestChoiceEnum =
+  "everyone" | "followers" | "mutual" | "none";
+
+/**
+ * Lightweight serializer for listing notifications.
+ * Optimized for feed/list views with less detailed information.
+ */
+export type NotificationList = {
+  readonly id: string;
+  verb: VerbEnum;
+  description?: string | null;
+  is_read?: boolean;
+  is_seen?: boolean;
+  readonly primary_actor: string;
+  readonly actor_count: string;
+  target_ct?: number | null;
+  readonly target_preview: string;
+  target_id?: string | null;
+  readonly target_type: string;
+  readonly notification_url: string;
+  readonly preview_url: string;
+  readonly message: string;
   readonly created_at: string;
 };
 
-/**
- * Serializer for creating a membership application.
- */
-export type MembershipApplicationCreate = {
-  readonly id: string;
-  applicant: UserMinimal;
-  readonly club: string;
-  status: Status99fEnum;
-  readonly reviewed_by: string | null;
-  readonly reviewed_at: string | null;
-  message: string | null;
-};
-
-/**
- * Serializer for creating a membership application.
- */
-export type MembershipApplicationCreateRequest = {
-  message: string | null;
-};
-
-export type MembershipApplicationRequest = {
-  club: string;
-  applicant: string;
-  /**
-   * Optional note from the applicant, especially useful when the club has no form.
-   */
-  message?: string | null;
-  status?: Status99fEnum;
-};
-
 export type NullEnum = never;
+
+export type PaginatedClubEmailListList = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<ClubEmailList>;
+};
 
 export type PaginatedClubList = {
   count: number;
@@ -550,38 +1309,116 @@ export type PaginatedInstituteList = {
   results: Array<Institute>;
 };
 
-export type PaginatedUserProfileList = {
+export type PaginatedMemberSanctionList = {
   count: number;
   next?: string | null;
   previous?: string | null;
-  results: Array<UserProfile>;
+  results: Array<MemberSanction>;
 };
 
-export type PasswordResetConfirmRetype = {
-  uid: string;
-  token: string;
-  new_password: string;
-  re_new_password: string;
+export type PaginatedMembershipApplicationList = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<MembershipApplication>;
 };
 
-export type PasswordResetConfirmRetypeRequest = {
-  uid: string;
-  token: string;
-  new_password: string;
-  re_new_password: string;
+export type PaginatedNotificationListList = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<NotificationList>;
 };
 
-export type PatchedClubDetailRequest = {
-  name?: string;
-  origin?: string | null;
-  slug?: string | string;
-  about?: string | null;
-  privacy?: PrivacyEnum;
+export type PaginatedPostList = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<Post>;
+};
+
+export type PaginatedUserMinimalList = {
+  results: Array<UserMinimal>;
+  count: number;
+  next: string | null;
+  previous: string | null;
+};
+
+export type PaginatedUserPostList = {
+  results: Array<Post>;
+  count: number;
+  next: string | null;
+  previous: string | null;
+};
+
+export type PasswordResetConfirmRequest = {
+  code?: string;
+};
+
+export type PasswordResetRequestRequest = {
+  email: string;
+};
+
+export type PasswordResetSent = {
+  code_expires_in: number;
+  max_attempts: number;
+};
+
+export type PasswordResetSentResponse = {
+  data: PasswordResetSent;
+  success: boolean;
+  message: string;
+};
+
+export type PatchedAcceptInviteRequest = {
+  code?: string;
+};
+
+/**
+ * PATCH settings/preferences/: any subset of the preference flags.
+ */
+export type PatchedClubPreferenceUpdateRequest = {
+  application_decision?: ApplicationDecisionEnum;
   allow_public_posts?: boolean;
+  allow_reapplication?: boolean;
+  leave_application?: boolean;
+  requires_interview?: boolean;
+  notify_on_new_member?: boolean;
+  notify_on_new_application?: boolean;
+  notify_on_event_reminder?: boolean;
+};
+
+export type PatchedClubPrivacyJoinModeUpdateRequest = {
+  privacy?: PrivacyEnum;
+  access?: AccessEnum;
+};
+
+/**
+ * PATCH settings/profile/: name, about, rules, category.
+ */
+export type PatchedClubProfileUpdateRequest = {
+  name?: string;
+  about?: string | null;
   /**
    * Club rules and guidelines
    */
   rules?: string | null;
+  category?: number | null;
+};
+
+export type PatchedClubScopeUpdateRequest = {
+  scope?: ScopeEnum;
+};
+
+/**
+ * PATCH settings/status/: the owner pauses or reactivates the club.
+ */
+export type PatchedClubStatusUpdateRequest = {
+  status?: ClubStatusUpdateStatusEnum;
+};
+
+export type PatchedClubUpdateRequest = {
+  privacy?: PrivacyEnum;
   /**
    * How users join. Constrained by `privacy` — see clean().
    *
@@ -590,14 +1427,23 @@ export type PatchedClubDetailRequest = {
    * * `invite_only` - Invite Only
    */
   join_mode?: JoinModeEnum;
-  status?: ClubDetailStatusEnum;
+  status?: Status35fEnum;
   scope?: ScopeEnum;
-  category?: number | null;
-  preferences?: ClubPreferenceRequest;
+};
+
+/**
+ * Works for ANY content type
+ */
+export type PatchedCommentRequest = {
+  content?: string;
+};
+
+export type PatchedEmailSerializerInputRequest = {
+  email?: string;
 };
 
 export type PatchedInstituteAffiliateRequest = {
-  institute?: string;
+  institute?: number;
   user?: string;
   role?: Role988Enum;
   token_expires_at?: string | null;
@@ -648,135 +1494,86 @@ export type PatchedPostRequest = {
   is_public?: boolean;
 };
 
-export type PatchedUserMinimalRequest = {
+/**
+ * GET/PATCH accounts/me/privacy/. PATCH takes any subset.
+ */
+export type PatchedPrivacySettingsRequest = {
   /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
+   * Only accepted followers see your posts and profile details.
    */
-  username?: string;
+  is_private?: boolean;
   /**
-   * Email address
+   * Others can see when you're online.
    */
-  email?: string | string;
-  professional_email?: string | string | null;
-  profile_picture?: Blob | File | null;
+  show_active_status?: boolean;
+  /**
+   * Who may start a conversation with you.
+   *
+   * * `everyone` - Everyone
+   * * `followers` - People who follow you
+   * * `mutual` - People you follow back
+   * * `none` - No one
+   */
+  message_request_choice?: MessageRequestChoiceEnum;
+  /**
+   * Off hides read receipts both ways.
+   */
+  read_receipts?: boolean;
+};
+
+export type PatchedRoleDetailRequest = {
+  /**
+   * Role name (e.g., Member, Moderator, Admin)
+   */
+  name?: string;
+  /**
+   * Is this a default role (e.g., Member role for new joiners)
+   */
+  is_default?: boolean;
+  /**
+   * The club's @everyone role. Every active member has it implicitly (it is never assigned), it can't be deleted, and it always ranks lowest.
+   */
+  is_everyone?: boolean;
+  /**
+   * Hex color code for role display (e.g., #FF5733)
+   */
+  color?: string | null;
+};
+
+export type PatchedUpdateInviteStatusRequest = {
+  status?: string;
 };
 
 /**
- * Detailed user profile with club, post, and follow information
+ * GET/PATCH accounts/me/preference/. Privacy settings (online status,
+ * messages, read receipts) are in PrivacySettingsSerializer.
  */
-export type PatchedUserProfileRequest = {
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username?: string;
-  first_name?: string;
-  last_name?: string;
-  gender?: GenderEnum | BlankEnum | NullEnum | null;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
-  /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
-   */
-  preferred_email?: PreferredEmailEnum;
-  bio?: string | null;
-  location?: string | null;
-  website?: string | string | null;
-  date_of_birth?: string | null;
-  is_private?: boolean;
-  /**
-   * User's current online status
-   *
-   * * `online` - Online
-   * * `away` - Away
-   * * `dnd` - Do Not Disturb
-   */
-  status?: Status1A5Enum;
-  /**
-   * Whether the status was set manually by the user
-   */
-  is_status_manual?: boolean;
-  last_active?: string | null;
+export type PatchedUserPreferencesRequest = {
+  show_in_search?: boolean;
+  default_post_visibility?: DefaultPostVisibilityEnum;
 };
 
-export type PatchedUserRequest = {
-  last_login?: string | null;
-  /**
-   * Superuser status
-   *
-   * Designates that this user has all permissions without explicitly assigning them.
-   */
-  is_superuser?: boolean;
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username?: string;
-  first_name?: string;
-  last_name?: string;
-  /**
-   * Email address
-   */
-  email?: string | string;
-  /**
-   * Staff status
-   *
-   * Designates whether the user can log into this admin site.
-   */
-  is_staff?: boolean;
-  /**
-   * Active
-   *
-   * Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
-   */
-  is_active?: boolean;
-  date_joined?: string;
-  professional_email?: string | string | null;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  email_verified?: boolean;
-  last_active?: string | null;
-  profile_picture?: Blob | File | null;
-  avatar?: string | string | null;
+/**
+ * The profile fields a user may change themselves (all optional).
+ */
+export type PatchedUserUpdateRequest = {
+  name?: string | null;
   bio?: string | null;
   gender?: GenderEnum | BlankEnum | NullEnum | null;
   location?: string | null;
   website?: string | string | null;
   date_of_birth?: string | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
-  /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
-   */
-  preferred_email?: PreferredEmailEnum;
-  /**
-   * User's current online status
-   *
-   * * `online` - Online
-   * * `away` - Away
-   * * `dnd` - Do Not Disturb
-   */
-  status?: Status1A5Enum;
-  /**
-   * Whether the status was set manually by the user
-   */
-  is_status_manual?: boolean;
-  is_private?: boolean;
-  deleted_at?: string | null;
-  /**
-   * The groups this user belongs to. A user will get all permissions granted to each of their groups.
-   */
-  groups?: Array<number>;
-  /**
-   * Specific permissions for this user.
-   */
-  user_permissions?: Array<number>;
+};
+
+export type PendingProviderSignup = {
+  provider: string;
+  email: string | null;
+};
+
+export type PendingProviderSignupResponse = {
+  data: PendingProviderSignup;
+  success: boolean;
+  message: string;
 };
 
 /**
@@ -789,6 +1586,7 @@ export type Post = {
   readonly author_url: string;
   readonly club: string;
   readonly club_url: string;
+  readonly club_roles: string;
   /**
    * Optional title (commonly used for club posts)
    */
@@ -808,6 +1606,8 @@ export type Post = {
   readonly is_liked: string;
   readonly is_shared: string;
   readonly can_edit: string;
+  readonly can_remove: boolean;
+  readonly removal_needs_reason: boolean;
   readonly likes_url: string;
   readonly comments_url: string;
   readonly shares_url: string;
@@ -821,14 +1621,16 @@ export type Post = {
 
 export type PostCreate = {
   content?: string | null;
-  media?: string | null;
-  clubs?: Array<string | null>;
+  media?: Array<string>;
+  media_ids?: Array<string>;
+  clubs?: Array<number | null>;
 };
 
 export type PostCreateRequest = {
   content?: string | null;
-  media?: Blob | File | null;
-  clubs?: Array<string | null>;
+  media?: Array<Blob | File>;
+  media_ids?: Array<string>;
+  clubs?: Array<number | null>;
 };
 
 /**
@@ -849,11 +1651,11 @@ export type PostRequest = {
   is_public?: boolean;
 };
 
-/**
- * * `email` - Personal Email
- * * `professional_email` - Professional Email
- */
-export type PreferredEmailEnum = "email" | "professional_email";
+export type PreferencesResponse = {
+  data: UserPreferences;
+  success: boolean;
+  message: string;
+};
 
 /**
  * * `public` - Public
@@ -862,58 +1664,203 @@ export type PreferredEmailEnum = "email" | "professional_email";
  */
 export type PrivacyEnum = "public" | "private" | "secret";
 
-export type QuestionSerializers = {
-  question: string;
-  type: QuestionSerializersTypeEnum;
-  required?: boolean;
-  order?: number;
+/**
+ * GET/PATCH accounts/me/privacy/. PATCH takes any subset.
+ */
+export type PrivacySettings = {
+  /**
+   * Only accepted followers see your posts and profile details.
+   */
+  is_private: boolean;
+  /**
+   * Others can see when you're online.
+   */
+  show_active_status: boolean;
+  /**
+   * Who may start a conversation with you.
+   *
+   * * `everyone` - Everyone
+   * * `followers` - People who follow you
+   * * `mutual` - People you follow back
+   * * `none` - No one
+   */
+  message_request_choice: MessageRequestChoiceEnum;
+  /**
+   * Off hides read receipts both ways.
+   */
+  read_receipts: boolean;
 };
 
-export type QuestionSerializersRequest = {
-  question: string;
-  type: QuestionSerializersTypeEnum;
-  required?: boolean;
-  order?: number;
+export type PrivacySettingsResponse = {
+  data: PrivacySettings;
+  success: boolean;
+  message: string;
 };
 
 /**
- * * `short_text` - Short Text
- * * `long_text` - Long Text
- * * `number` - Number
- * * `email` - Email
- * * `url` - URL
- * * `single_choice` - Single Choice
- * * `multiple_choice` - Multiple Choice
+ * What a viewer gets for a profile they may not see in full.
  */
-export type QuestionSerializersTypeEnum =
-  | "short_text"
-  | "long_text"
-  | "number"
-  | "email"
-  | "url"
-  | "single_choice"
-  | "multiple_choice";
-
-export type RefreshToken = {
-  readonly refresh: string;
-  readonly access: string;
-};
-
-/**
- * Serializer for user registration.
- */
-export type Register = {
+export type PrivateProfilePreview = {
+  /**
+   * Why the profile is hidden.
+   */
+  detail: string;
   readonly id: string;
-  username: string;
+  /**
+   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
+   */
+  readonly username: string;
+  readonly name: string | null;
+  readonly avatar: string | null;
+  readonly following_count: number;
+  readonly follower_count: number;
+  readonly user_post_count: number;
+  readonly status: string | null;
+  readonly created_at: string;
+  readonly is_private: boolean;
+  readonly is_following: boolean;
+  readonly follow_status: unknown;
+  readonly can_view_profile: boolean;
+};
+
+export type ProfileEmail = {
   email: string;
+  primary: boolean;
+  verified: boolean;
+};
+
+export type ProviderConfig = {
+  /**
+   * e.g. "google"
+   */
+  id: string;
+  name: string;
+  flows: Array<string>;
+  client_id?: string;
 };
 
 /**
- * Serializer for user registration.
+ * * `resend` - Resend
+ * * `smtp` - SMTP
+ * * `console` - Console
+ * * `other` - Other
  */
-export type RegisterRequest = {
-  username: string;
+export type ProviderEnum = "resend" | "smtp" | "console" | "other";
+
+/**
+ * Finishing a Google sign-up that still needs a username (or email).
+ */
+export type ProviderSignupRequest = {
+  username?: string;
+  email?: string;
+};
+
+export type ProviderTokenRequest = {
+  provider: string;
+  token?: {
+    [key: string]: string;
+  };
+  code?: string;
+};
+
+export type QuestionCreate = {
+  question: string;
+  type: Type007Enum;
+  required?: boolean;
+  options?: Array<string>;
+};
+
+export type QuestionCreateRequest = {
+  question: string;
+  type: Type007Enum;
+  required?: boolean;
+  options?: Array<string>;
+};
+
+export type QuestionSerializers = {
+  readonly id: number;
+  question: string;
+  type: Type007Enum;
+  required?: boolean;
+  options?: unknown;
+  order?: number;
+};
+
+export type ReauthenticateRequest = {
+  password: string;
+};
+
+/**
+ * * `to` - To
+ * * `cc` - Cc
+ * * `bcc` - Bcc
+ */
+export type RecipientTypeEnum = "to" | "cc" | "bcc";
+
+export type RecoveryCodes = {
+  /**
+   * Unused backup codes.
+   */
+  codes: Array<string>;
+  unused_count: number;
+  total_count: number;
+};
+
+export type RecoveryCodesResponse = {
+  data: RecoveryCodes;
+  success: boolean;
+  message: string;
+};
+
+export type RegisterResponse = {
+  data: SignupResponse;
+  success: boolean;
+  message: string;
+};
+
+export type RenderedEmail = {
+  subject: string;
+  html: string;
+  text: string;
+};
+
+export type RequestLoginCodeRequest = {
   email: string;
+};
+
+export type ResetCodeConfirmed = {
+  code_confirmed: boolean;
+};
+
+export type ResetCodeConfirmedResponse = {
+  data: ResetCodeConfirmed;
+  success: boolean;
+  message: string;
+};
+
+export type Role = {
+  readonly id: number;
+  /**
+   * Role name (e.g., Member, Moderator, Admin)
+   */
+  name: string;
+  permissions?: Array<number>;
+  /**
+   * Is this a default role (e.g., Member role for new joiners)
+   */
+  is_default?: boolean;
+  /**
+   * The club's @everyone role. Every active member has it implicitly (it is never assigned), it can't be deleted, and it always ranks lowest.
+   */
+  is_everyone?: boolean;
+  /**
+   * Hex color code for role display (e.g., #FF5733)
+   */
+  color?: string | null;
+  readonly user_count: string;
+  readonly rank: {
+    [key: string]: unknown;
+  };
 };
 
 /**
@@ -941,88 +1888,137 @@ export type Role2CdEnum =
  * * `faculty` - Faculty
  * * `staff` - Staff
  * * `alumni` - Alumni
- * * `other` - Other
- */
-export type Role63cEnum = "student" | "faculty" | "staff" | "alumni" | "other";
-
-/**
- * * `student` - Student
- * * `faculty` - Faculty
- * * `staff` - Staff
- * * `alumni` - Alumni
  */
 export type Role988Enum = "student" | "faculty" | "staff" | "alumni";
 
+export type RoleAssign = {
+  member_ids: Array<string>;
+};
+
+export type RoleAssignRequest = {
+  member_ids: Array<string>;
+};
+
 /**
- * * `global` - Global
+ * Serializer for creating/updating roles
+ */
+export type RoleCreateUpdate = {
+  /**
+   * Role name (e.g., Member, Moderator, Admin)
+   */
+  name: string;
+  permissions?: Array<number>;
+  /**
+   * Hex color code for role display (e.g., #FF5733)
+   */
+  color?: string | null;
+  /**
+   * Is this a default role (e.g., Member role for new joiners)
+   */
+  is_default?: boolean;
+};
+
+/**
+ * Serializer for creating/updating roles
+ */
+export type RoleCreateUpdateRequest = {
+  /**
+   * Role name (e.g., Member, Moderator, Admin)
+   */
+  name: string;
+  permissions?: Array<number>;
+  /**
+   * Hex color code for role display (e.g., #FF5733)
+   */
+  color?: string | null;
+  /**
+   * Is this a default role (e.g., Member role for new joiners)
+   */
+  is_default?: boolean;
+};
+
+export type RoleDetail = {
+  readonly id: number;
+  /**
+   * Role name (e.g., Member, Moderator, Admin)
+   */
+  name: string;
+  readonly permissions: string;
+  /**
+   * Is this a default role (e.g., Member role for new joiners)
+   */
+  is_default?: boolean;
+  /**
+   * The club's @everyone role. Every active member has it implicitly (it is never assigned), it can't be deleted, and it always ranks lowest.
+   */
+  is_everyone?: boolean;
+  /**
+   * Hex color code for role display (e.g., #FF5733)
+   */
+  color?: string | null;
+  readonly user_count: string;
+  readonly rank: {
+    [key: string]: unknown;
+  };
+  readonly memberships: string;
+};
+
+/**
+ * Body for kick and ban.
+ */
+export type SanctionReason = {
+  reason?: string;
+};
+
+/**
+ * Body for kick and ban.
+ */
+export type SanctionReasonRequest = {
+  reason?: string;
+};
+
+/**
+ * * `open` - Open
  * * `exclusive` - Exclusive
- * * `cross_institute` - Cross Institute
+ * * `intra` - Intra
  */
-export type ScopeEnum = "global" | "exclusive" | "cross_institute";
+export type ScopeEnum = "open" | "exclusive" | "intra";
 
-export type SendEmail = {
-  receiver: string;
-  cc?: string | string;
-  bcc?: string | string;
-  subject?: string;
-  body: string;
-  club_id: string;
+export type SessionListResponse = {
+  data: Array<UserSessions>;
+  success: boolean;
+  message: string;
 };
 
-export type SendEmailRequest = {
-  receiver: string;
-  cc?: string | string;
-  bcc?: string | string;
-  subject?: string;
-  body: string;
-  club_id: string;
+export type SignupCodeResentResponse = {
+  data: CodeResent;
+  success: boolean;
+  message: string;
 };
 
-export type SendEmailReset = {
+export type SignupRequest = {
   email: string;
+  username: string;
 };
 
-export type SendEmailResetRequest = {
+export type SignupResponse = {
   email: string;
+  verification_required: boolean;
+  code_expires_in: number | null;
+  max_attempts: number | null;
 };
 
-export type SetPassword = {
-  new_password: string;
-  current_password: string;
-};
-
-export type SetPasswordRequest = {
-  current_password?: string;
-  new_password1: string;
-  new_password2: string;
-};
-
-export type SetUsername = {
-  current_password: string;
-  /**
-   * Username
-   *
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  new_username: string;
-};
-
-export type SetUsernameRequest = {
-  current_password: string;
-  /**
-   * Username
-   *
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  new_username: string;
+export type SocialAccountConfig = {
+  providers: Array<ProviderConfig>;
 };
 
 /**
- * * `online` - Online
- * * `away` - Away
- * * `dnd` - Do Not Disturb
+ * * `active` - Active
+ * * `paused` - Paused
+ * * `archived` - Archived
+ * * `suspended` - Suspended
  */
-export type Status1A5Enum = "online" | "away" | "dnd";
+export type Status35fEnum = "active" | "paused" | "archived" | "suspended";
 
 /**
  * * `pending` - Pending Verification
@@ -1033,11 +2029,14 @@ export type Status8EfEnum = "pending" | "verified" | "rejected";
 
 /**
  * * `pending` - Pending
- * * `approved` - Approved
- * * `rejected` - Rejected
- * * `withdrawn` - Withdrawn
+ * * `queued` - Queued
+ * * `sending` - Sending
+ * * `sent` - Sent
+ * * `partially_failed` - Partially Failed
+ * * `failed` - Failed
  */
-export type Status99fEnum = "pending" | "approved" | "rejected" | "withdrawn";
+export type StatusEe3Enum =
+  "pending" | "queued" | "sending" | "sent" | "partially_failed" | "failed";
 
 /**
  * * `club` - club
@@ -1046,107 +2045,98 @@ export type Status99fEnum = "pending" | "approved" | "rejected" | "withdrawn";
  */
 export type TargetTypeEnum = "club" | "user" | "post";
 
-export type TokenObtainPair = {
-  readonly access: string;
-  readonly refresh: string;
-};
-
-export type TokenObtainPairRequest = {
-  username: string;
-  password: string;
-};
-
-export type TokenVerifyRequest = {
-  token: string;
+/**
+ * Body for a timeout: how long, in minutes (1 minute to 28 days).
+ */
+export type Timeout = {
+  reason?: string;
+  duration_minutes: number;
 };
 
 /**
- * * `student` - Student
- * * `faculty` - Faculty
- * * `staff` - Staff
- * * `alumni` - Alumni
- * * `other` - Other
+ * Body for a timeout: how long, in minutes (1 minute to 28 days).
  */
-export type Type63cEnum = "student" | "faculty" | "staff" | "alumni" | "other";
-
-export type User = {
-  readonly id: string;
-  last_login?: string | null;
-  /**
-   * Superuser status
-   *
-   * Designates that this user has all permissions without explicitly assigning them.
-   */
-  is_superuser?: boolean;
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username: string;
-  first_name?: string;
-  last_name?: string;
-  /**
-   * Email address
-   */
-  email?: string | string;
-  /**
-   * Staff status
-   *
-   * Designates whether the user can log into this admin site.
-   */
-  is_staff?: boolean;
-  /**
-   * Active
-   *
-   * Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
-   */
-  is_active?: boolean;
-  date_joined?: string;
-  professional_email?: string | string | null;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  email_verified?: boolean;
-  last_active?: string | null;
-  profile_picture?: string | null;
-  avatar?: string | string | null;
-  bio?: string | null;
-  gender?: GenderEnum | BlankEnum | NullEnum | null;
-  location?: string | null;
-  website?: string | string | null;
-  date_of_birth?: string | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
-  /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
-   */
-  preferred_email?: PreferredEmailEnum;
-  /**
-   * User's current online status
-   *
-   * * `online` - Online
-   * * `away` - Away
-   * * `dnd` - Do Not Disturb
-   */
-  status?: Status1A5Enum;
-  /**
-   * Whether the status was set manually by the user
-   */
-  is_status_manual?: boolean;
-  is_private?: boolean;
-  readonly created_at: string;
-  readonly updated_at: string;
-  deleted_at?: string | null;
-  /**
-   * The groups this user belongs to. A user will get all permissions granted to each of their groups.
-   */
-  groups?: Array<number>;
-  /**
-   * Specific permissions for this user.
-   */
-  user_permissions?: Array<number>;
+export type TimeoutRequest = {
+  reason?: string;
+  duration_minutes: number;
 };
+
+export type TwoFactorCodeRequest = {
+  code: string;
+};
+
+export type TwoFactorStatus = {
+  /**
+   * An authenticator app is set up.
+   */
+  enabled: boolean;
+  authenticator_added_at: string | null;
+  authenticator_last_used_at: string | null;
+  recovery_codes_left: number;
+  recovery_codes_total: number;
+};
+
+export type TwoFactorStatusResponse = {
+  data: TwoFactorStatus;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * * `short_text` - Short Text
+ * * `long_text` - Long Text
+ * * `number` - Number
+ * * `email` - Email
+ * * `url` - URL
+ * * `single_choice` - Single Choice
+ * * `multiple_choice` - Multiple Choice
+ */
+export type Type007Enum =
+  | "short_text"
+  | "long_text"
+  | "number"
+  | "email"
+  | "url"
+  | "single_choice"
+  | "multiple_choice";
+
+export type UpdateInviteStatus = {
+  status: string;
+};
+
+/**
+ * Serializer for user's club memberships
+ */
+export type UserClubMembership = {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly avatar: string | null;
+  readonly banner: string | null;
+  readonly is_public: boolean;
+  readonly is_active: boolean;
+  readonly is_visible: boolean;
+  readonly club_url: string | null;
+  readonly is_owner: boolean;
+  /**
+   * Get role name for this membership
+   */
+  readonly role_name: string;
+  /**
+   * Get combined role permissions for this membership
+   */
+  readonly role_permissions: Array<string>;
+  readonly joined_at: string;
+};
+
+export type UserClubs = {
+  user_id: string;
+  username: string;
+  club_count: number;
+  clubs: Array<ClubList>;
+};
+
+export type UserDetail = UserProfile | PrivateProfilePreview;
 
 /**
  * A flat, frontend-friendly representation of an allauth EmailAddress.
@@ -1161,223 +2151,122 @@ export type UserEmail = {
   verified?: boolean;
 };
 
+/**
+ * A user in a list. `email` is only ever the viewer's own.
+ */
 export type UserMinimal = {
   readonly id: string;
   /**
    * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
    */
   username: string;
+  name?: string | null;
+  readonly email: string | null;
+  readonly avatar: string | null;
+  readonly status: string | null;
+  is_private?: boolean;
   /**
-   * Email address
+   * Does the viewer follow this user?
    */
-  email?: string | string;
-  readonly avatar: string;
-  professional_email?: string | string | null;
-  profile_picture?: string | null;
+  readonly is_following: boolean;
+  /**
+   * Does this user follow the viewer?
+   */
+  readonly is_followed_by: boolean;
+  readonly follow_status: unknown;
 };
 
+/**
+ * A user in a list. `email` is only ever the viewer's own.
+ */
 export type UserMinimalRequest = {
   /**
    * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
    */
   username: string;
-  /**
-   * Email address
-   */
-  email?: string | string;
-  professional_email?: string | string | null;
-  profile_picture?: Blob | File | null;
+  name?: string | null;
+  is_private?: boolean;
 };
 
 /**
- * Detailed user profile with club, post, and follow information
+ * GET/PATCH accounts/me/preference/. Privacy settings (online status,
+ * messages, read receipts) are in PrivacySettingsSerializer.
+ */
+export type UserPreferences = {
+  show_in_search?: boolean;
+  default_post_visibility?: DefaultPostVisibilityEnum;
+  readonly updated_at: string;
+};
+
+/**
+ * A full profile. Account details (emails, preferences, birthday, last
+ * login, pending requests) are only included for the owner.
  */
 export type UserProfile = {
   readonly id: string;
   /**
    * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
    */
-  username: string;
-  first_name?: string;
-  last_name?: string;
+  readonly username: string;
+  readonly name: string | null;
   /**
    * Email address
    */
   readonly email: string;
-  readonly professional_email: string | null;
-  readonly avatar: string;
-  readonly url: string;
-  gender?: GenderEnum | BlankEnum | NullEnum | null;
+  readonly avatar: string | null;
+  readonly url: string | null;
+  gender: GenderEnum | NullEnum | null;
   readonly affiliations: Array<InstituteAffiliateForUser>;
-  readonly emails: string;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
-  /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
-   */
-  preferred_email?: PreferredEmailEnum;
-  readonly media: string;
-  bio?: string | null;
-  location?: string | null;
-  website?: string | string | null;
-  date_of_birth?: string | null;
-  readonly email_verified: boolean;
-  is_private?: boolean;
-  /**
-   * User's current online status
-   *
-   * * `online` - Online
-   * * `away` - Away
-   * * `dnd` - Do Not Disturb
-   */
-  status?: Status1A5Enum;
+  readonly emails: Array<ProfileEmail> | null;
+  preferences: UserPreferences | null;
+  readonly media: Array<MediaList>;
+  readonly bio: string | null;
+  readonly location: string | null;
+  readonly website: string | null;
+  readonly date_of_birth: string | null;
+  readonly is_private: boolean;
+  readonly status: string | null;
   /**
    * Whether the status was set manually by the user
    */
-  is_status_manual?: boolean;
-  /**
-   * Get club count from property
-   */
+  readonly is_status_manual: boolean;
   readonly club_count: number;
-  readonly clubs: string;
-  readonly clubs_url: string;
+  readonly clubs: Array<UserClubMembership>;
+  readonly clubs_url: string | null;
   readonly user_post_count: number;
-  readonly total_posts_count: number;
-  readonly posts_url: string;
+  readonly posts_url: string | null;
   readonly follower_count: number;
   readonly following_count: number;
   readonly pending_requests_count: number;
-  readonly followers_url: string;
-  readonly following_url: string;
-  /**
-   * Is current user following this user?
-   */
-  readonly is_following: boolean | null;
-  /**
-   * Is this user following current user?
-   */
-  readonly is_followed_by: boolean | null;
-  /**
-   * Are they mutual followers?
-   */
-  readonly is_mutual: boolean | null;
-  /**
-   * Get follow status (pending, accepted, None)
-   */
+  readonly followers_url: string | null;
+  readonly following_url: string | null;
+  readonly is_following: boolean;
+  readonly is_followed_by: boolean;
+  readonly is_mutual: boolean;
   readonly follow_status: unknown;
-  /**
-   * Can current user view this profile?
-   */
   readonly can_view_profile: boolean;
-  readonly likes_given: number;
-  readonly comments_made: number;
-  readonly shares_made: number;
-  readonly likes_received: number;
-  last_active?: string | null;
+  readonly last_active: string | null;
   readonly created_at: string;
   readonly updated_at: string;
   readonly last_login: string | null;
 };
 
 /**
- * Detailed user profile with club, post, and follow information
+ * The signed-in user in the auth state.
  */
-export type UserProfileRequest = {
+export type UserSession = {
+  readonly id: string;
   /**
    * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
    */
   username: string;
-  first_name?: string;
-  last_name?: string;
-  gender?: GenderEnum | BlankEnum | NullEnum | null;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
-  /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
-   */
-  preferred_email?: PreferredEmailEnum;
-  bio?: string | null;
-  location?: string | null;
-  website?: string | string | null;
-  date_of_birth?: string | null;
-  is_private?: boolean;
-  /**
-   * User's current online status
-   *
-   * * `online` - Online
-   * * `away` - Away
-   * * `dnd` - Do Not Disturb
-   */
-  status?: Status1A5Enum;
-  /**
-   * Whether the status was set manually by the user
-   */
-  is_status_manual?: boolean;
-  last_active?: string | null;
-};
-
-export type UserRequest = {
-  last_login?: string | null;
-  /**
-   * Superuser status
-   *
-   * Designates that this user has all permissions without explicitly assigning them.
-   */
-  is_superuser?: boolean;
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username: string;
-  first_name?: string;
-  last_name?: string;
+  name?: string | null;
   /**
    * Email address
    */
   email?: string | string;
-  /**
-   * Staff status
-   *
-   * Designates whether the user can log into this admin site.
-   */
-  is_staff?: boolean;
-  /**
-   * Active
-   *
-   * Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
-   */
-  is_active?: boolean;
-  date_joined?: string;
-  professional_email?: string | string | null;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  email_verified?: boolean;
-  last_active?: string | null;
-  profile_picture?: Blob | File | null;
   avatar?: string | string | null;
-  bio?: string | null;
-  gender?: GenderEnum | BlankEnum | NullEnum | null;
-  location?: string | null;
-  website?: string | string | null;
-  date_of_birth?: string | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
-  /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
-   */
-  preferred_email?: PreferredEmailEnum;
+  readonly has_usable_password: boolean;
   /**
    * User's current online status
    *
@@ -1385,40 +2274,88 @@ export type UserRequest = {
    * * `away` - Away
    * * `dnd` - Do Not Disturb
    */
-  status?: Status1A5Enum;
-  /**
-   * Whether the status was set manually by the user
-   */
-  is_status_manual?: boolean;
-  is_private?: boolean;
-  deleted_at?: string | null;
-  /**
-   * The groups this user belongs to. A user will get all permissions granted to each of their groups.
-   */
-  groups?: Array<number>;
-  /**
-   * Specific permissions for this user.
-   */
-  user_permissions?: Array<number>;
+  status?: UserSessionStatusEnum;
 };
 
-export type UsernameResetConfirm = {
-  /**
-   * Username
-   *
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  new_username: string;
+/**
+ * * `online` - Online
+ * * `away` - Away
+ * * `dnd` - Do Not Disturb
+ */
+export type UserSessionStatusEnum = "online" | "away" | "dnd";
+
+/**
+ * A row of the signed-in devices list. `is_active` marks this device.
+ */
+export type UserSessions = {
+  readonly id: number;
+  kind: KindEnum;
+  readonly is_active: boolean;
+  readonly ip_address: string | null;
+  readonly browser: string;
+  readonly os: string;
+  readonly device_type: string;
+  readonly created_at: string;
+  readonly last_seen_at: string;
 };
 
-export type UsernameResetConfirmRequest = {
-  /**
-   * Username
-   *
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  new_username: string;
-};
+/**
+ * * `post` - Post
+ * * `like` - Like
+ * * `comment` - Comment
+ * * `follow_request` - Follow Request
+ * * `follow_accept` - Follow Accept
+ * * `new_follower` - New Follower
+ * * `mention` - Mention
+ * * `share` - Share
+ * * `reply` - Reply
+ * * `repost` - Repost
+ * * `post_like` - Post Like
+ * * `club_join_request` - Club Join Request
+ * * `club_join_accept` - Club Join Accept
+ * * `club_join_reject` - Club Join Reject
+ * * `club_invite` - Club Invite
+ * * `club_invite_accept` - Club Invite Accept
+ * * `club_invite_reject` - Club Invite Reject
+ * * `club_invite_remove` - Club Invite Remove
+ * * `club_invite_remove_accept` - Club Invite Remove Accept
+ * * `club_invite_remove_reject` - Club Invite Remove Reject
+ * * `club_interview_scheduled` - Club Interview Scheduled
+ * * `club_post_removed` - Club Post Removed
+ * * `club_kicked` - Removed From Club
+ * * `club_banned` - Banned From Club
+ * * `club_unbanned` - Unbanned From Club
+ * * `club_timed_out` - Timed Out In Club
+ * * `club_timeout_lifted` - Club Timeout Lifted
+ */
+export type VerbEnum =
+  | "post"
+  | "like"
+  | "comment"
+  | "follow_request"
+  | "follow_accept"
+  | "new_follower"
+  | "mention"
+  | "share"
+  | "reply"
+  | "repost"
+  | "post_like"
+  | "club_join_request"
+  | "club_join_accept"
+  | "club_join_reject"
+  | "club_invite"
+  | "club_invite_accept"
+  | "club_invite_reject"
+  | "club_invite_remove"
+  | "club_invite_remove_accept"
+  | "club_invite_remove_reject"
+  | "club_interview_scheduled"
+  | "club_post_removed"
+  | "club_kicked"
+  | "club_banned"
+  | "club_unbanned"
+  | "club_timed_out"
+  | "club_timeout_lifted";
 
 /**
  * * `email` - Email Confirmation
@@ -1430,12 +2367,71 @@ export type VerifyAffiliateRequest = {
   token: string;
 };
 
+export type VerifyResetCodeRequest = {
+  code: string;
+};
+
+export type AnswerOut = {
+  question_id: number;
+  question: string;
+  type: string;
+  options: Array<unknown>;
+  answer: string;
+};
+
+export type AnswerOutRequest = {
+  question_id: number;
+  question: string;
+  type: string;
+  options: Array<unknown>;
+  answer: string;
+};
+
+export type AcceptInviteInfoWritable = {
+  invite_type: InviteTypeF25Enum;
+};
+
+export type AuthStateWritable = {
+  authenticated: boolean;
+  pending_stage: string | null;
+  pending_signup: boolean;
+  user: UserSessionWritable | null;
+  /**
+   * How this session signed in (allauth records).
+   */
+  methods: Array<{
+    [key: string]: unknown;
+  }>;
+  flows: Array<{
+    [key: string]: unknown;
+  }>;
+};
+
+export type AuthStateResponseWritable = {
+  data: AuthStateWritable;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * A profile the user blocked (connections.Block row).
+ */
+export type BlockedProfileWritable = {
+  user: UserMinimalWritable;
+  blocked_at: string;
+};
+
+export type BlockedProfilesResponseWritable = {
+  data: Array<BlockedProfileWritable>;
+  success: boolean;
+  message: string;
+};
+
 /**
  * Serializer for assigning a role to a user in a club
  */
 export type ClaimAffiliateRequestWritable = {
-  role: Role63cEnum;
-  institute: string;
+  institute: number;
   email: number;
   password: string;
 };
@@ -1462,7 +2458,7 @@ export type ClubCreateWritable = {
   privacy: PrivacyEnum;
   scope: ScopeEnum;
   join_mode?: JoinModeEnum;
-  origin?: string | null;
+  origin?: number | null;
   avatar?: string | null;
   banner?: string | null;
 };
@@ -1476,15 +2472,14 @@ export type ClubCreateRequestWritable = {
   privacy: PrivacyEnum;
   scope: ScopeEnum;
   join_mode?: JoinModeEnum;
-  origin?: string | null;
-  department_templates?: Array<string>;
+  origin?: number | null;
+  department_templates?: Array<number>;
   avatar?: Blob | File | null;
   banner?: Blob | File | null;
 };
 
 export type ClubDetailWritable = {
   name: string;
-  origin?: string | null;
   slug?: string | string;
   about?: string | null;
   privacy?: PrivacyEnum;
@@ -1501,43 +2496,123 @@ export type ClubDetailWritable = {
    * * `invite_only` - Invite Only
    */
   join_mode?: JoinModeEnum;
-  status?: ClubDetailStatusEnum;
+  /**
+   * How users join. Constrained by `privacy` — see clean().
+   *
+   * * `instant` - Instant
+   * * `application` - Application Required
+   * * `invite_only` - Invite Only
+   */
+  access?: AccessEnum;
+  status?: Status35fEnum;
   scope?: ScopeEnum;
   category?: number | null;
   preferences: ClubPreferenceWritable;
+  active_since?: string | null;
+  archived_at?: string | null;
+  suspended_at?: string | null;
 };
 
 /**
- * Club join serializer
- *
- * Used for joining a club, includes fields like id, name, origin, about, avatar, banner, privacy, and allow_public_posts.
+ * The detail view: the message as typed, the audience and every copy.
  */
-export type ClubJoinWritable = {
-  left_at?: string | null;
-  application?: string | null;
-  /**
-   * Primary/display role for this membership
-   */
-  primary_role?: string | null;
-  /**
-   * User's roles in the club
-   */
-  roles?: Array<string>;
+export type ClubEmailDetailWritable = {
+  subject?: string;
+  status?: StatusEe3Enum;
+  provider?: ProviderEnum | BlankEnum | NullEnum | null;
+  sent_at?: string | null;
+  audience?: unknown;
+};
+
+export type ClubEmailDetailResponseWritable = {
+  data: ClubEmailDetailWritable;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * A row on the club's email list. Needs the queryset from
+ * EmailService.list_club_emails (the stat_* annotations).
+ */
+export type ClubEmailListWritable = {
+  subject?: string;
+  status?: StatusEe3Enum;
+  provider?: ProviderEnum | BlankEnum | NullEnum | null;
+  sent_at?: string | null;
+};
+
+/**
+ * One copy of a club email and how far it got.
+ */
+export type ClubEmailRecipientWritable = {
+  address?: string | string;
+  recipient_type?: RecipientTypeEnum;
+  status?: ClubEmailRecipientStatusEnum;
+  attempts?: number;
+  last_error?: string;
+  sent_at?: string | null;
+  delivered_at?: string | null;
+  opened_at?: string | null;
+  clicked_at?: string | null;
+  bounced_at?: string | null;
+  complained_at?: string | null;
+  failed_at?: string | null;
+};
+
+export type ClubEmailSentResponseWritable = {
+  data: ClubEmailDetailWritable;
+  success: boolean;
+  message: string;
+};
+
+export type ClubListWritable = {
+  name: string;
+  origin: string;
+  slug?: string | string;
+  avatar?: string | string | null;
+  banner?: string | string | null;
+  privacy?: PrivacyEnum;
+};
+
+/**
+ * Club mini serializer
+ *
+ * Used for listing private clubs, includes fields like id, name, origin, about, avatar, banner, privacy, and allow_public_posts.
+ */
+export type ClubMinimalWritable = {
+  name: string;
+  origin: string;
+  slug: string;
 };
 
 export type ClubPreferenceWritable = {
   application_decision?: ApplicationDecisionEnum;
+  allow_public_posts?: boolean;
   allow_reapplication?: boolean;
   leave_application?: boolean;
+  requires_interview?: boolean;
   notify_on_new_member?: boolean;
   notify_on_new_application?: boolean;
   notify_on_event_reminder?: boolean;
-  club: string;
+  club: number;
 };
 
-export type CustomTokenObtainPairRequestWritable = {
-  username_or_email: string;
-  password: string;
+/**
+ * Works for ANY content type
+ */
+export type CommentWritable = {
+  content: string;
+};
+
+export type DeleteAccountRequestWritable = {
+  /**
+   * Required when the account has a password. Google-only accounts confirm with a recent sign-in instead.
+   */
+  password?: string;
+  /**
+   * The username, typed to confirm.
+   */
+  confirm: string;
 };
 
 export type DepartmentTemplateWritable = {
@@ -1546,19 +2621,67 @@ export type DepartmentTemplateWritable = {
 };
 
 export type EmailWritable = {
-  club?: string | null;
+  club?: number | null;
   sender?: string | null;
-  cc_recipients?: Array<number>;
-  bcc_recipients?: Array<number>;
+  type?: EmailTypeEnum;
   subject?: string;
   body: string;
-  attachments?: Array<number>;
-  status?: EmailStatusEnum;
+  template?: string;
+  audience?: unknown;
+  attachments?: Array<string>;
+  status?: StatusEe3Enum;
+  provider?: ProviderEnum | BlankEnum | NullEnum | null;
   sent_at?: string | null;
+  provider_metadata?: unknown;
+  /**
+   *  raw
+   */
+  _raw?: unknown;
+};
+
+export type EmailConfirmedWritable = {
+  emails: Array<UserEmailWritable>;
+};
+
+export type EmailConfirmedResponseWritable = {
+  data: EmailConfirmedWritable;
+  success: boolean;
+  message: string;
+};
+
+export type EmailListResponseWritable = {
+  data: Array<UserEmailWritable>;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * Just enough of a user to show who sent or got an email.
+ */
+export type EmailPersonWritable = {
+  id: string;
+  username: string;
+};
+
+export type EmailVerifiedWritable = {
+  authenticated: boolean;
+  user: UserMinimalWritable | null;
+};
+
+export type EmailVerifiedResponseWritable = {
+  data: EmailVerifiedWritable;
+  success: boolean;
+  message: string;
+};
+
+export type FormRetrieveWritable = {
+  title?: string;
+  is_active?: boolean;
+  questions: Array<QuestionSerializersWritable>;
 };
 
 export type FormSerializersWritable = {
-  questions: Array<QuestionSerializers>;
+  questions: Array<QuestionSerializersWritable>;
   object_id: string;
   title?: string;
   is_active?: boolean;
@@ -1582,7 +2705,7 @@ export type InstituteWritable = {
 };
 
 export type InstituteAffiliateWritable = {
-  institute: string;
+  institute: number;
   user: string;
   role?: Role988Enum;
   token_expires_at?: string | null;
@@ -1631,44 +2754,97 @@ export type InstituteDetailWritable = {
   social_links?: unknown;
 };
 
-export type MediaListWritable = {
-  position?: number;
-  role: Role2CdEnum;
-};
-
-export type MediaUploadWritable = {
-  role: Role2CdEnum;
+export type InviteListWritable = {
+  invite_type: InviteTypeF25Enum;
+  code: string;
   /**
-   * Media
+   * Seconds until expiry. 0 = never expires
    */
-  file: string;
-};
-
-export type MediaUploadRequestWritable = {
-  target_type: TargetTypeEnum;
-  object_id: string;
-  role: Role2CdEnum;
-  /**
-   * Media
-   */
-  file: string;
-};
-
-export type MembershipApplicationWritable = {
-  club: string;
-  applicant: string;
-  /**
-   * Optional note from the applicant, especially useful when the club has no form.
-   */
+  max_age?: number;
+  max_uses?: number | null;
+  uses?: number;
+  status?: InviteListStatusEnum;
   message?: string | null;
-  status?: Status99fEnum;
+  expires_at?: string | null;
+  responded_at?: string | null;
+  club: number;
+  event?: number | null;
+};
+
+export type LeaveApplicationWritable = {
+  [key: string]: unknown;
+};
+
+export type LoginInputRequestWritable = {
+  login: string;
+  password: string;
+  remember?: boolean;
+};
+
+export type MediaListWritable = {
+  object_id: string;
+  file: string;
+  original_file_name?: string;
+  mime_type?: string;
+  bytes?: number | null;
+  role: Role2CdEnum;
+  position?: number;
+  public_id?: string | null;
+  resource_type?: string;
+  format?: string;
+  version?: number | null;
+  width?: number | null;
+  height?: number | null;
+  duration?: number | null;
+  url?: string | string | null;
+  secure_url?: string | string | null;
+  playback_url?: string | string | null;
+  status?: MediaListStatusEnum;
+  staged_file?: string | null;
+  attempts?: number;
+  last_error?: string;
+  removed_at?: string | null;
+  /**
+   *  raw
+   */
+  _raw?: unknown;
+  extra_metadata?: unknown;
+  content_type: number;
+  /**
+   * Who uploaded the file; lets people reuse their own uploads.
+   */
+  uploaded_by?: string | null;
+};
+
+export type MemberSanctionWritable = {
+  [key: string]: unknown;
 };
 
 /**
- * Serializer for creating a membership application.
+ * Used for list/detail responses for admins reviewing applications.
  */
-export type MembershipApplicationCreateWritable = {
-  message: string | null;
+export type MembershipApplicationWritable = {
+  [key: string]: unknown;
+};
+
+/**
+ * Lightweight serializer for listing notifications.
+ * Optimized for feed/list views with less detailed information.
+ */
+export type NotificationListWritable = {
+  verb: VerbEnum;
+  description?: string | null;
+  is_read?: boolean;
+  is_seen?: boolean;
+  target_ct?: number | null;
+  target_id?: string | null;
+};
+
+export type PaginatedClubEmailListListWritable = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<ClubEmailListWritable>;
 };
 
 export type PaginatedClubListWritable = {
@@ -1692,11 +2868,52 @@ export type PaginatedInstituteListWritable = {
   results: Array<InstituteWritable>;
 };
 
-export type PaginatedUserProfileListWritable = {
+export type PaginatedMemberSanctionListWritable = {
   count: number;
   next?: string | null;
   previous?: string | null;
-  results: Array<UserProfileWritable>;
+  results: Array<MemberSanctionWritable>;
+};
+
+export type PaginatedMembershipApplicationListWritable = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<MembershipApplicationWritable>;
+};
+
+export type PaginatedNotificationListListWritable = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<NotificationListWritable>;
+};
+
+export type PaginatedPostListWritable = {
+  count: number;
+  next?: string | null;
+  previous?: string | null;
+  results: Array<PostWritable>;
+};
+
+export type PaginatedUserMinimalListWritable = {
+  results: Array<UserMinimalWritable>;
+  count: number;
+  next: string | null;
+  previous: string | null;
+};
+
+export type PaginatedUserPostListWritable = {
+  results: Array<PostWritable>;
+  count: number;
+  next: string | null;
+  previous: string | null;
+};
+
+export type PasswordResetConfirmRequestWritable = {
+  code?: string;
+  password1: string;
+  password2: string;
 };
 
 /**
@@ -1717,99 +2934,91 @@ export type PostWritable = {
   is_public?: boolean;
 };
 
-/**
- * Serializer for user registration.
- */
-export type RegisterWritable = {
-  username: string;
-  email: string;
+export type PreferencesResponseWritable = {
+  data: UserPreferencesWritable;
+  success: boolean;
+  message: string;
 };
 
 /**
- * Serializer for user registration.
+ * What a viewer gets for a profile they may not see in full.
  */
-export type RegisterRequestWritable = {
-  username: string;
-  email: string;
-  password: string;
-  re_password: string;
+export type PrivateProfilePreviewWritable = {
+  /**
+   * Why the profile is hidden.
+   */
+  detail: string;
 };
 
-export type UserWritable = {
-  last_login?: string | null;
-  /**
-   * Superuser status
-   *
-   * Designates that this user has all permissions without explicitly assigning them.
-   */
-  is_superuser?: boolean;
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username: string;
-  first_name?: string;
-  last_name?: string;
-  /**
-   * Email address
-   */
-  email?: string | string;
-  /**
-   * Staff status
-   *
-   * Designates whether the user can log into this admin site.
-   */
-  is_staff?: boolean;
-  /**
-   * Active
-   *
-   * Designates whether this user should be treated as active. Unselect this instead of deleting accounts.
-   */
-  is_active?: boolean;
-  date_joined?: string;
-  professional_email?: string | string | null;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  email_verified?: boolean;
-  last_active?: string | null;
-  profile_picture?: string | null;
-  avatar?: string | string | null;
-  bio?: string | null;
-  gender?: GenderEnum | BlankEnum | NullEnum | null;
-  location?: string | null;
-  website?: string | string | null;
-  date_of_birth?: string | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
-  /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
-   */
-  preferred_email?: PreferredEmailEnum;
-  /**
-   * User's current online status
-   *
-   * * `online` - Online
-   * * `away` - Away
-   * * `dnd` - Do Not Disturb
-   */
-  status?: Status1A5Enum;
-  /**
-   * Whether the status was set manually by the user
-   */
-  is_status_manual?: boolean;
-  is_private?: boolean;
-  deleted_at?: string | null;
-  /**
-   * The groups this user belongs to. A user will get all permissions granted to each of their groups.
-   */
-  groups?: Array<number>;
-  /**
-   * Specific permissions for this user.
-   */
-  user_permissions?: Array<number>;
+export type QuestionSerializersWritable = {
+  question: string;
+  type: Type007Enum;
+  required?: boolean;
+  options?: unknown;
+  order?: number;
 };
+
+export type RoleWritable = {
+  /**
+   * Role name (e.g., Member, Moderator, Admin)
+   */
+  name: string;
+  permissions?: Array<number>;
+  /**
+   * Is this a default role (e.g., Member role for new joiners)
+   */
+  is_default?: boolean;
+  /**
+   * The club's @everyone role. Every active member has it implicitly (it is never assigned), it can't be deleted, and it always ranks lowest.
+   */
+  is_everyone?: boolean;
+  /**
+   * Hex color code for role display (e.g., #FF5733)
+   */
+  color?: string | null;
+};
+
+export type RoleDetailWritable = {
+  /**
+   * Role name (e.g., Member, Moderator, Admin)
+   */
+  name: string;
+  /**
+   * Is this a default role (e.g., Member role for new joiners)
+   */
+  is_default?: boolean;
+  /**
+   * The club's @everyone role. Every active member has it implicitly (it is never assigned), it can't be deleted, and it always ranks lowest.
+   */
+  is_everyone?: boolean;
+  /**
+   * Hex color code for role display (e.g., #FF5733)
+   */
+  color?: string | null;
+};
+
+export type SessionListResponseWritable = {
+  data: Array<unknown>;
+  success: boolean;
+  message: string;
+};
+
+export type SignupRequestWritable = {
+  email: string;
+  username: string;
+  password1: string;
+  password2: string;
+};
+
+export type UserClubsWritable = {
+  user_id: string;
+  username: string;
+  club_count: number;
+  clubs: Array<ClubListWritable>;
+};
+
+export type UserDetailWritable =
+  UserProfileWritable | PrivateProfilePreviewWritable;
 
 /**
  * A flat, frontend-friendly representation of an allauth EmailAddress.
@@ -1823,46 +3032,49 @@ export type UserEmailWritable = {
   verified?: boolean;
 };
 
+/**
+ * A user in a list. `email` is only ever the viewer's own.
+ */
 export type UserMinimalWritable = {
   /**
    * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
    */
   username: string;
-  /**
-   * Email address
-   */
-  email?: string | string;
-  professional_email?: string | string | null;
-  profile_picture?: string | null;
+  name?: string | null;
+  is_private?: boolean;
 };
 
 /**
- * Detailed user profile with club, post, and follow information
+ * GET/PATCH accounts/me/preference/. Privacy settings (online status,
+ * messages, read receipts) are in PrivacySettingsSerializer.
+ */
+export type UserPreferencesWritable = {
+  show_in_search?: boolean;
+  default_post_visibility?: DefaultPostVisibilityEnum;
+};
+
+/**
+ * A full profile. Account details (emails, preferences, birthday, last
+ * login, pending requests) are only included for the owner.
  */
 export type UserProfileWritable = {
+  [key: string]: unknown;
+};
+
+/**
+ * The signed-in user in the auth state.
+ */
+export type UserSessionWritable = {
   /**
    * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
    */
   username: string;
-  first_name?: string;
-  last_name?: string;
-  gender?: GenderEnum | BlankEnum | NullEnum | null;
-  student_id?: string | null;
-  year?: number | null;
-  level?: number | null;
-  type?: Type63cEnum | BlankEnum | NullEnum | null;
+  name?: string | null;
   /**
-   * Which email address to use for notifications
-   *
-   * * `email` - Personal Email
-   * * `professional_email` - Professional Email
+   * Email address
    */
-  preferred_email?: PreferredEmailEnum;
-  bio?: string | null;
-  location?: string | null;
-  website?: string | string | null;
-  date_of_birth?: string | null;
-  is_private?: boolean;
+  email?: string | string;
+  avatar?: string | string | null;
   /**
    * User's current online status
    *
@@ -1870,727 +3082,1251 @@ export type UserProfileWritable = {
    * * `away` - Away
    * * `dnd` - Do Not Disturb
    */
-  status?: Status1A5Enum;
+  status?: UserSessionStatusEnum;
+};
+
+export type TwoFactorAuthenticateData = {
+  body: TwoFactorCodeRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/2fa/authenticate/";
+};
+
+export type TwoFactorAuthenticateErrors = {
   /**
-   * Whether the status was set manually by the user
+   * Validation failed, or a wrong code or password.
    */
-  is_status_manual?: boolean;
-  last_active?: string | null;
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
 };
 
-export type AccountsAuthAllRetrieveData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/{user_id}/all/";
+export type TwoFactorAuthenticateResponses = {
+  200: AuthStateResponse;
 };
 
-export type AccountsAuthAllRetrieveResponses = {
-  200: User;
-};
-
-export type AccountsAuthAllRetrieveResponse =
-  AccountsAuthAllRetrieveResponses[keyof AccountsAuthAllRetrieveResponses];
-
-export type AccountsAuthAllPartialUpdateData = {
-  body?: PatchedUserRequest;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/{user_id}/all/";
-};
-
-export type AccountsAuthAllPartialUpdateResponses = {
-  200: User;
-};
-
-export type AccountsAuthAllPartialUpdateResponse =
-  AccountsAuthAllPartialUpdateResponses[keyof AccountsAuthAllPartialUpdateResponses];
-
-export type AccountsAuthAllUpdateData = {
-  body: UserRequest;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/{user_id}/all/";
-};
-
-export type AccountsAuthAllUpdateResponses = {
-  200: User;
-};
-
-export type AccountsAuthAllUpdateResponse =
-  AccountsAuthAllUpdateResponses[keyof AccountsAuthAllUpdateResponses];
+export type TwoFactorAuthenticateResponse =
+  TwoFactorAuthenticateResponses[keyof TwoFactorAuthenticateResponses];
 
 export type ListUsersData = {
   body?: never;
   path?: never;
   query?: {
-    /**
-     * Sort field, e.g. `-date_joined`, `username`.
-     */
-    ordering?: string;
-    /**
-     * Page number.
-     */
     page?: number;
-    /**
-     * Number of results to return per page.
-     */
     page_size?: number;
-    /**
-     * Search by username, first name, or last name.
-     */
-    search?: string;
   };
-  url: "/api/v1/accounts/auth/all/";
-};
-
-export type ListUsersErrors = {
-  /**
-   * Unauthorized.
-   */
-  401: unknown;
+  url: "/api/v1/accounts/all/";
 };
 
 export type ListUsersResponses = {
-  /**
-   * Paginated list of users.
-   */
-  200: PaginatedUserProfileList;
+  200: PaginatedUserMinimalList;
 };
 
 export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
 
-export type ListUsers2Data = {
-  body: UserMinimalRequest;
-  path?: never;
-  query?: {
-    /**
-     * Sort field, e.g. `-date_joined`, `username`.
-     */
-    ordering?: string;
-    /**
-     * Page number.
-     */
-    page?: number;
-    /**
-     * Search by username, first name, or last name.
-     */
-    search?: string;
-  };
-  url: "/api/v1/accounts/auth/all/";
-};
-
-export type ListUsers2Errors = {
-  /**
-   * Unauthorized.
-   */
-  401: unknown;
-};
-
-export type ListUsers2Responses = {
-  /**
-   * Paginated list of users.
-   */
-  200: PaginatedUserProfileList;
-};
-
-export type ListUsers2Response = ListUsers2Responses[keyof ListUsers2Responses];
-
-export type AccountsAuthJwtCreateCreateData = {
-  body: TokenObtainPairRequest;
+export type ChangePasswordData = {
+  body: ChangePasswordRequest;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/jwt/create/";
+  url: "/api/v1/accounts/change-password/";
 };
 
-export type AccountsAuthJwtCreateCreateResponses = {
-  200: TokenObtainPair;
+export type ChangePasswordErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
 };
 
-export type AccountsAuthJwtCreateCreateResponse =
-  AccountsAuthJwtCreateCreateResponses[keyof AccountsAuthJwtCreateCreateResponses];
+export type ChangePasswordResponses = {
+  200: AuthStateResponse;
+};
 
-export type AccountsAuthJwtRefreshCreateData = {
+export type ChangePasswordResponse =
+  ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type ConfirmLoginCodeData = {
+  body: ConfirmCodeRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/code/confirm/";
+};
+
+export type ConfirmLoginCodeErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type ConfirmLoginCodeResponses = {
+  200: AuthStateResponse;
+};
+
+export type ConfirmLoginCodeResponse =
+  ConfirmLoginCodeResponses[keyof ConfirmLoginCodeResponses];
+
+export type RequestLoginCodeData = {
+  body: RequestLoginCodeRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/code/request/";
+};
+
+export type RequestLoginCodeErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type RequestLoginCodeResponses = {
+  200: LoginCodeSentResponse;
+};
+
+export type RequestLoginCodeResponse =
+  RequestLoginCodeResponses[keyof RequestLoginCodeResponses];
+
+export type ResendLoginCodeData = {
   body?: never;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/jwt/refresh/";
+  url: "/api/v1/accounts/code/resend/";
 };
 
-export type AccountsAuthJwtRefreshCreateResponses = {
-  200: RefreshToken;
+export type ResendLoginCodeErrors = {
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
 };
 
-export type AccountsAuthJwtRefreshCreateResponse =
-  AccountsAuthJwtRefreshCreateResponses[keyof AccountsAuthJwtRefreshCreateResponses];
+export type ResendLoginCodeResponses = {
+  200: LoginCodeResentResponse;
+};
 
-export type AccountsAuthJwtVerifyCreateData = {
-  body: TokenVerifyRequest;
+export type ResendLoginCodeResponse =
+  ResendLoginCodeResponses[keyof ResendLoginCodeResponses];
+
+export type AuthConfigData = {
+  body?: never;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/jwt/verify/";
+  url: "/api/v1/accounts/config/";
 };
 
-export type AccountsAuthJwtVerifyCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+export type AuthConfigResponses = {
+  200: AuthConfigResponse;
 };
+
+export type AuthConfigResponse2 =
+  AuthConfigResponses[keyof AuthConfigResponses];
+
+export type ConfirmSignupEmailData = {
+  body: ConfirmCodeRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/email/verify/";
+};
+
+export type ConfirmSignupEmailErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type ConfirmSignupEmailResponses = {
+  200: EmailVerifiedResponse;
+};
+
+export type ConfirmSignupEmailResponse =
+  ConfirmSignupEmailResponses[keyof ConfirmSignupEmailResponses];
+
+export type ResendSignupEmailData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/email/verify/resend/";
+};
+
+export type ResendSignupEmailErrors = {
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type ResendSignupEmailResponses = {
+  200: SignupCodeResentResponse;
+};
+
+export type ResendSignupEmailResponse =
+  ResendSignupEmailResponses[keyof ResendSignupEmailResponses];
 
 export type LoginData = {
-  body: CustomTokenObtainPairRequestWritable;
+  body: LoginInputRequestWritable;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/login/";
+  url: "/api/v1/accounts/login/";
 };
 
 export type LoginErrors = {
   /**
-   * Invalid credentials.
+   * Validation failed, or a wrong code or password.
    */
-  401: unknown;
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
 };
 
 export type LoginResponses = {
-  /**
-   * Login succeeded.
-   */
-  200: TokenObtainPair;
+  200: AuthStateResponse;
 };
 
 export type LoginResponse = LoginResponses[keyof LoginResponses];
 
-export type AccountsAuthLogoutCreateData = {
+export type LogoutData = {
   body?: never;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/logout/";
+  url: "/api/v1/accounts/logout/";
 };
 
-export type AccountsAuthLogoutCreateResponses = {
+export type LogoutErrors = {
   /**
-   * No response body
+   * Validation failed, or a wrong code or password.
    */
-  200: unknown;
+  400: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
 };
 
-export type AccountsAuthMeRetrieveData = {
+export type LogoutResponses = {
+  200: AuthStateResponse;
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type GetMeData = {
   body?: never;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/me/";
+  url: "/api/v1/accounts/me/";
 };
 
-export type AccountsAuthMeRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+export type GetMeResponses = {
+  200: UserProfile;
 };
+
+export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type UpdateMeData = {
+  body?: PatchedUserUpdateRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/";
+};
+
+export type UpdateMeErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+};
+
+export type UpdateMeResponses = {
+  200: UserProfile;
+};
+
+export type UpdateMeResponse = UpdateMeResponses[keyof UpdateMeResponses];
+
+export type TwoFactorStatusData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/2fa/";
+};
+
+export type TwoFactorStatusResponses = {
+  200: TwoFactorStatusResponse;
+};
+
+export type TwoFactorStatusResponse2 =
+  TwoFactorStatusResponses[keyof TwoFactorStatusResponses];
+
+export type DeactivateAuthenticatorData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/2fa/authenticator/";
+};
+
+export type DeactivateAuthenticatorErrors = {
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
+  /**
+   * Not possible in the current state (see `detail`).
+   */
+  409: unknown;
+};
+
+export type DeactivateAuthenticatorResponses = {
+  200: TwoFactorStatusResponse;
+};
+
+export type DeactivateAuthenticatorResponse =
+  DeactivateAuthenticatorResponses[keyof DeactivateAuthenticatorResponses];
+
+export type BeginAuthenticatorData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/2fa/authenticator/";
+};
+
+export type BeginAuthenticatorErrors = {
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
+  /**
+   * Not possible in the current state (see `detail`).
+   */
+  409: unknown;
+};
+
+export type BeginAuthenticatorResponses = {
+  200: AuthenticatorSetupResponse;
+};
+
+export type BeginAuthenticatorResponse =
+  BeginAuthenticatorResponses[keyof BeginAuthenticatorResponses];
+
+export type ActivateAuthenticatorData = {
+  body: TwoFactorCodeRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/2fa/authenticator/";
+};
+
+export type ActivateAuthenticatorErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
+  /**
+   * Not possible in the current state (see `detail`).
+   */
+  409: unknown;
+};
+
+export type ActivateAuthenticatorResponses = {
+  200: RecoveryCodesResponse;
+};
+
+export type ActivateAuthenticatorResponse =
+  ActivateAuthenticatorResponses[keyof ActivateAuthenticatorResponses];
+
+export type GetRecoveryCodesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/2fa/recovery-codes/";
+};
+
+export type GetRecoveryCodesErrors = {
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
+  /**
+   * Not possible in the current state (see `detail`).
+   */
+  409: unknown;
+};
+
+export type GetRecoveryCodesResponses = {
+  200: RecoveryCodesResponse;
+};
+
+export type GetRecoveryCodesResponse =
+  GetRecoveryCodesResponses[keyof GetRecoveryCodesResponses];
+
+export type RegenerateRecoveryCodesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/2fa/recovery-codes/";
+};
+
+export type RegenerateRecoveryCodesErrors = {
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
+  /**
+   * Not possible in the current state (see `detail`).
+   */
+  409: unknown;
+};
+
+export type RegenerateRecoveryCodesResponses = {
+  200: RecoveryCodesResponse;
+};
+
+export type RegenerateRecoveryCodesResponse =
+  RegenerateRecoveryCodesResponses[keyof RegenerateRecoveryCodesResponses];
 
 export type GetMyAffiliationsData = {
   body?: never;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/me/affiliations/";
-};
-
-export type GetMyAffiliationsErrors = {
-  /**
-   * Unauthorized.
-   */
-  401: unknown;
+  url: "/api/v1/accounts/me/affiliations/";
 };
 
 export type GetMyAffiliationsResponses = {
-  /**
-   * The authenticated user's affiliations.
-   */
   200: Array<InstituteAffiliateForUser>;
 };
 
 export type GetMyAffiliationsResponse =
   GetMyAffiliationsResponses[keyof GetMyAffiliationsResponses];
 
-export type GetMyEmailsData = {
+export type GetMyClubsData = {
   body?: never;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/me/emails/";
+  url: "/api/v1/accounts/me/clubs/";
 };
 
-export type GetMyEmailsErrors = {
+export type GetMyClubsResponses = {
+  200: Array<UserClubMembership>;
+};
+
+export type GetMyClubsResponse = GetMyClubsResponses[keyof GetMyClubsResponses];
+
+export type DeactivateAccountData = {
+  body?: DeactivateAccountRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/deactivate/";
+};
+
+export type DeactivateAccountErrors = {
   /**
-   * Unauthorized.
+   * Validation failed.
    */
-  401: unknown;
-};
-
-export type GetMyEmailsResponses = {
+  400: unknown;
   /**
-   * The authenticated user's emails.
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
    */
-  200: Array<UserEmail>;
-};
-
-export type GetMyEmailsResponse =
-  GetMyEmailsResponses[keyof GetMyEmailsResponses];
-
-export type AccountsAuthMeUploadProfilePictureCreateData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/me/upload-profile-picture/";
-};
-
-export type AccountsAuthMeUploadProfilePictureCreateResponses = {
+  403: unknown;
   /**
-   * No response body
+   * Too many attempts. Wait and try again.
    */
-  200: unknown;
+  429: unknown;
 };
 
-export type AccountsAuthRefreshCreateData = {
-  body?: never;
+export type DeactivateAccountResponses = {
+  200: AuthStateResponse;
+};
+
+export type DeactivateAccountResponse =
+  DeactivateAccountResponses[keyof DeactivateAccountResponses];
+
+export type DeleteAccountData = {
+  body: DeleteAccountRequestWritable;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/refresh/";
+  url: "/api/v1/accounts/me/delete/";
 };
 
-export type AccountsAuthRefreshCreateResponses = {
-  200: RefreshToken;
-};
-
-export type AccountsAuthRefreshCreateResponse =
-  AccountsAuthRefreshCreateResponses[keyof AccountsAuthRefreshCreateResponses];
-
-export type AccountsAuthRequestInfoRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/request-info/";
-};
-
-export type AccountsAuthRequestInfoRetrieveResponses = {
+export type DeleteAccountErrors = {
   /**
-   * No response body
+   * Validation failed.
    */
-  200: unknown;
-};
-
-export type AccountsAuthUsersListData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/";
-};
-
-export type AccountsAuthUsersListResponses = {
-  200: Array<UserMinimal>;
-};
-
-export type AccountsAuthUsersListResponse =
-  AccountsAuthUsersListResponses[keyof AccountsAuthUsersListResponses];
-
-export type AccountsAuthUsersCreateData = {
-  body: RegisterRequestWritable;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/";
-};
-
-export type AccountsAuthUsersCreateResponses = {
-  201: Register;
-};
-
-export type AccountsAuthUsersCreateResponse =
-  AccountsAuthUsersCreateResponses[keyof AccountsAuthUsersCreateResponses];
-
-export type AccountsAuthUsersDestroyData = {
-  body?: never;
-  path: {
-    /**
-     * A UUID string identifying this user.
-     */
-    id: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/users/{id}/";
-};
-
-export type AccountsAuthUsersDestroyResponses = {
+  400: unknown;
   /**
-   * No response body
+   * Still owns clubs, or `reauthentication_required`.
    */
-  204: void;
+  403: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
 };
 
-export type AccountsAuthUsersDestroyResponse =
-  AccountsAuthUsersDestroyResponses[keyof AccountsAuthUsersDestroyResponses];
+export type DeleteAccountResponses = {
+  200: AuthStateResponse;
+};
 
-export type AccountsAuthUsersRetrieveData = {
+export type DeleteAccountResponse =
+  DeleteAccountResponses[keyof DeleteAccountResponses];
+
+export type RemoveEmailData = {
   body?: never;
-  path: {
-    /**
-     * A UUID string identifying this user.
-     */
-    id: string;
-  };
+  path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/users/{id}/";
+  url: "/api/v1/accounts/me/emails/";
 };
 
-export type AccountsAuthUsersRetrieveResponses = {
-  200: UserMinimal;
+export type RemoveEmailErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
 };
 
-export type AccountsAuthUsersRetrieveResponse =
-  AccountsAuthUsersRetrieveResponses[keyof AccountsAuthUsersRetrieveResponses];
+export type RemoveEmailResponses = {
+  200: EmailListResponse;
+};
 
-export type AccountsAuthUsersPartialUpdateData = {
-  body?: PatchedUserMinimalRequest;
-  path: {
-    /**
-     * A UUID string identifying this user.
-     */
-    id: string;
-  };
+export type RemoveEmailResponse =
+  RemoveEmailResponses[keyof RemoveEmailResponses];
+
+export type ListMyEmailsData = {
+  body?: never;
+  path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/users/{id}/";
+  url: "/api/v1/accounts/me/emails/";
 };
 
-export type AccountsAuthUsersPartialUpdateResponses = {
-  200: UserMinimal;
+export type ListMyEmailsResponses = {
+  200: EmailListResponse;
 };
 
-export type AccountsAuthUsersPartialUpdateResponse =
-  AccountsAuthUsersPartialUpdateResponses[keyof AccountsAuthUsersPartialUpdateResponses];
+export type ListMyEmailsResponse =
+  ListMyEmailsResponses[keyof ListMyEmailsResponses];
 
-export type AccountsAuthUsersUpdateData = {
-  body: UserMinimalRequest;
-  path: {
-    /**
-     * A UUID string identifying this user.
-     */
-    id: string;
-  };
+export type MakePrimaryEmailData = {
+  body?: PatchedEmailSerializerInputRequest;
+  path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/users/{id}/";
+  url: "/api/v1/accounts/me/emails/";
 };
 
-export type AccountsAuthUsersUpdateResponses = {
-  200: UserMinimal;
+export type MakePrimaryEmailErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
 };
 
-export type AccountsAuthUsersUpdateResponse =
-  AccountsAuthUsersUpdateResponses[keyof AccountsAuthUsersUpdateResponses];
+export type MakePrimaryEmailResponses = {
+  200: EmailListResponse;
+};
 
-export type AccountsAuthUsersPostsRetrieveData = {
+export type MakePrimaryEmailResponse =
+  MakePrimaryEmailResponses[keyof MakePrimaryEmailResponses];
+
+export type AddEmailData = {
+  body: EmailSerializerInputRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/emails/";
+};
+
+export type AddEmailErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type AddEmailResponses = {
+  200: EmailListResponse;
+};
+
+export type AddEmailResponse = AddEmailResponses[keyof AddEmailResponses];
+
+export type ConfirmEmailData = {
+  body: EmailCodeConfirmRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/emails/confirm/";
+};
+
+export type ConfirmEmailErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+  /**
+   * Not possible in the current state (see `detail`).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type ConfirmEmailResponses = {
+  200: EmailConfirmedResponse;
+};
+
+export type ConfirmEmailResponse =
+  ConfirmEmailResponses[keyof ConfirmEmailResponses];
+
+export type ResendEmailCodeData = {
+  body: EmailSerializerInputRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/emails/resend/";
+};
+
+export type ResendEmailCodeErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+  /**
+   * Not possible in the current state (see `detail`).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type ResendEmailCodeResponses = {
+  200: EmailCodeSentResponse;
+};
+
+export type ResendEmailCodeResponse =
+  ResendEmailCodeResponses[keyof ResendEmailCodeResponses];
+
+export type GetPreferencesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/preference/";
+};
+
+export type GetPreferencesResponses = {
+  200: PreferencesResponse;
+};
+
+export type GetPreferencesResponse =
+  GetPreferencesResponses[keyof GetPreferencesResponses];
+
+export type UpdatePreferencesData = {
+  body?: PatchedUserPreferencesRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/preference/";
+};
+
+export type UpdatePreferencesErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+};
+
+export type UpdatePreferencesResponses = {
+  200: PreferencesResponse;
+};
+
+export type UpdatePreferencesResponse =
+  UpdatePreferencesResponses[keyof UpdatePreferencesResponses];
+
+export type GetPrivacyData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/privacy/";
+};
+
+export type GetPrivacyResponses = {
+  200: PrivacySettingsResponse;
+};
+
+export type GetPrivacyResponse = GetPrivacyResponses[keyof GetPrivacyResponses];
+
+export type UpdatePrivacyData = {
+  body?: PatchedPrivacySettingsRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/privacy/";
+};
+
+export type UpdatePrivacyErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+};
+
+export type UpdatePrivacyResponses = {
+  200: PrivacySettingsResponse;
+};
+
+export type UpdatePrivacyResponse =
+  UpdatePrivacyResponses[keyof UpdatePrivacyResponses];
+
+export type ListBlockedProfilesData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/privacy/blocked/";
+};
+
+export type ListBlockedProfilesResponses = {
+  200: BlockedProfilesResponse;
+};
+
+export type ListBlockedProfilesResponse =
+  ListBlockedProfilesResponses[keyof ListBlockedProfilesResponses];
+
+export type UnblockProfileData = {
   body?: never;
   path: {
     user_id: string;
   };
   query?: never;
-  url: "/api/v1/accounts/auth/users/{user_id}/posts/";
+  url: "/api/v1/accounts/me/privacy/blocked/{user_id}/";
 };
 
-export type AccountsAuthUsersPostsRetrieveResponses = {
+export type UnblockProfileErrors = {
   /**
-   * No response body
+   * Not blocked.
    */
-  200: unknown;
+  404: unknown;
 };
 
-export type AccountsAuthUsersActivationCreateData = {
-  body: ActivationRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/activation/";
+export type UnblockProfileResponses = {
+  200: BlockedProfilesResponse;
 };
 
-export type AccountsAuthUsersActivationCreateResponses = {
-  200: Activation;
-};
+export type UnblockProfileResponse =
+  UnblockProfileResponses[keyof UnblockProfileResponses];
 
-export type AccountsAuthUsersActivationCreateResponse =
-  AccountsAuthUsersActivationCreateResponses[keyof AccountsAuthUsersActivationCreateResponses];
-
-export type AccountsAuthUsersMeDestroyData = {
+export type RevokeSessionData = {
   body?: never;
   path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/me/";
+  query: {
+    id: number;
+  };
+  url: "/api/v1/accounts/me/sessions/";
 };
 
-export type AccountsAuthUsersMeDestroyResponses = {
+export type RevokeSessionErrors = {
   /**
-   * No response body
+   * No such session.
    */
-  204: void;
+  404: unknown;
 };
 
-export type AccountsAuthUsersMeDestroyResponse =
-  AccountsAuthUsersMeDestroyResponses[keyof AccountsAuthUsersMeDestroyResponses];
+export type RevokeSessionResponses = {
+  200: SessionListResponse;
+};
 
-export type AccountsAuthUsersMeRetrieveData = {
+export type RevokeSessionResponse =
+  RevokeSessionResponses[keyof RevokeSessionResponses];
+
+export type ListSessionsData = {
   body?: never;
   path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/users/me/";
+  url: "/api/v1/accounts/me/sessions/";
 };
 
-export type AccountsAuthUsersMeRetrieveResponses = {
-  200: UserProfile;
+export type ListSessionsResponses = {
+  200: SessionListResponse;
 };
 
-export type AccountsAuthUsersMeRetrieveResponse =
-  AccountsAuthUsersMeRetrieveResponses[keyof AccountsAuthUsersMeRetrieveResponses];
+export type ListSessionsResponse =
+  ListSessionsResponses[keyof ListSessionsResponses];
 
-export type AccountsAuthUsersMePartialUpdateData = {
-  body?: PatchedUserProfileRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/me/";
-};
-
-export type AccountsAuthUsersMePartialUpdateResponses = {
-  200: UserProfile;
-};
-
-export type AccountsAuthUsersMePartialUpdateResponse =
-  AccountsAuthUsersMePartialUpdateResponses[keyof AccountsAuthUsersMePartialUpdateResponses];
-
-export type AccountsAuthUsersMeUpdateData = {
-  body: UserProfileRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/me/";
-};
-
-export type AccountsAuthUsersMeUpdateResponses = {
-  200: UserProfile;
-};
-
-export type AccountsAuthUsersMeUpdateResponse =
-  AccountsAuthUsersMeUpdateResponses[keyof AccountsAuthUsersMeUpdateResponses];
-
-export type AccountsAuthUsersResendActivationCreateData = {
-  body: SendEmailResetRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/resend_activation/";
-};
-
-export type AccountsAuthUsersResendActivationCreateResponses = {
-  200: SendEmailReset;
-};
-
-export type AccountsAuthUsersResendActivationCreateResponse =
-  AccountsAuthUsersResendActivationCreateResponses[keyof AccountsAuthUsersResendActivationCreateResponses];
-
-export type AccountsAuthUsersResetPasswordCreateData = {
-  body: SendEmailResetRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/reset_password/";
-};
-
-export type AccountsAuthUsersResetPasswordCreateResponses = {
-  200: SendEmailReset;
-};
-
-export type AccountsAuthUsersResetPasswordCreateResponse =
-  AccountsAuthUsersResetPasswordCreateResponses[keyof AccountsAuthUsersResetPasswordCreateResponses];
-
-export type AccountsAuthUsersResetPasswordConfirmCreateData = {
-  body: PasswordResetConfirmRetypeRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/reset_password_confirm/";
-};
-
-export type AccountsAuthUsersResetPasswordConfirmCreateResponses = {
-  200: PasswordResetConfirmRetype;
-};
-
-export type AccountsAuthUsersResetPasswordConfirmCreateResponse =
-  AccountsAuthUsersResetPasswordConfirmCreateResponses[keyof AccountsAuthUsersResetPasswordConfirmCreateResponses];
-
-export type AccountsAuthUsersResetUsernameCreateData = {
-  body: SendEmailResetRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/reset_username/";
-};
-
-export type AccountsAuthUsersResetUsernameCreateResponses = {
-  200: SendEmailReset;
-};
-
-export type AccountsAuthUsersResetUsernameCreateResponse =
-  AccountsAuthUsersResetUsernameCreateResponses[keyof AccountsAuthUsersResetUsernameCreateResponses];
-
-export type AccountsAuthUsersResetUsernameConfirmCreateData = {
-  body: UsernameResetConfirmRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/reset_username_confirm/";
-};
-
-export type AccountsAuthUsersResetUsernameConfirmCreateResponses = {
-  200: UsernameResetConfirm;
-};
-
-export type AccountsAuthUsersResetUsernameConfirmCreateResponse =
-  AccountsAuthUsersResetUsernameConfirmCreateResponses[keyof AccountsAuthUsersResetUsernameConfirmCreateResponses];
-
-export type AccountsAuthUsersSetPasswordCreateData = {
-  body: SetPasswordRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/set_password/";
-};
-
-export type AccountsAuthUsersSetPasswordCreateResponses = {
-  200: SetPassword;
-};
-
-export type AccountsAuthUsersSetPasswordCreateResponse =
-  AccountsAuthUsersSetPasswordCreateResponses[keyof AccountsAuthUsersSetPasswordCreateResponses];
-
-export type AccountsAuthUsersSetUsernameCreateData = {
-  body: SetUsernameRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/accounts/auth/users/set_username/";
-};
-
-export type AccountsAuthUsersSetUsernameCreateResponses = {
-  200: SetUsername;
-};
-
-export type AccountsAuthUsersSetUsernameCreateResponse =
-  AccountsAuthUsersSetUsernameCreateResponses[keyof AccountsAuthUsersSetUsernameCreateResponses];
-
-export type AccountsAuthUsersUserDestroyData = {
+export type RevokeOtherSessionsData = {
   body?: never;
-  path: {
-    username: string;
-  };
+  path?: never;
   query?: never;
-  url: "/api/v1/accounts/auth/users/user/{username}/";
+  url: "/api/v1/accounts/me/sessions/revoke-others/";
 };
 
-export type AccountsAuthUsersUserDestroyResponses = {
+export type RevokeOtherSessionsResponses = {
+  200: SessionListResponse;
+};
+
+export type RevokeOtherSessionsResponse =
+  RevokeOtherSessionsResponses[keyof RevokeOtherSessionsResponses];
+
+export type ProviderLoginData = {
+  body: ProviderTokenRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/provider/login/";
+};
+
+export type ProviderLoginErrors = {
   /**
-   * No response body
+   * Validation failed, or a wrong code or password.
    */
-  204: void;
-};
-
-export type AccountsAuthUsersUserDestroyResponse =
-  AccountsAuthUsersUserDestroyResponses[keyof AccountsAuthUsersUserDestroyResponses];
-
-export type AccountsAuthUsersUserRetrieveData = {
-  body?: never;
-  path: {
-    username: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/users/user/{username}/";
-};
-
-export type AccountsAuthUsersUserRetrieveResponses = {
-  200: UserProfile;
-};
-
-export type AccountsAuthUsersUserRetrieveResponse =
-  AccountsAuthUsersUserRetrieveResponses[keyof AccountsAuthUsersUserRetrieveResponses];
-
-export type AccountsAuthUsersUserPartialUpdateData = {
-  body?: PatchedUserProfileRequest;
-  path: {
-    username: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/users/user/{username}/";
-};
-
-export type AccountsAuthUsersUserPartialUpdateResponses = {
-  200: UserProfile;
-};
-
-export type AccountsAuthUsersUserPartialUpdateResponse =
-  AccountsAuthUsersUserPartialUpdateResponses[keyof AccountsAuthUsersUserPartialUpdateResponses];
-
-export type AccountsAuthUsersUserUpdateData = {
-  body: UserProfileRequest;
-  path: {
-    username: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/users/user/{username}/";
-};
-
-export type AccountsAuthUsersUserUpdateResponses = {
-  200: UserProfile;
-};
-
-export type AccountsAuthUsersUserUpdateResponse =
-  AccountsAuthUsersUserUpdateResponses[keyof AccountsAuthUsersUserUpdateResponses];
-
-export type AccountsAuthUsersUserActivityRetrieveData = {
-  body?: never;
-  path: {
-    username: string;
-  };
-  query?: never;
-  url: "/api/v1/accounts/auth/users/user/{username}/activity/";
-};
-
-export type AccountsAuthUsersUserActivityRetrieveResponses = {
+  400: unknown;
   /**
-   * No response body
+   * Too many attempts. Wait and try again.
    */
-  200: unknown;
+  429: unknown;
 };
 
-export type AccountsAuthUsersUserClubsRetrieveData = {
+export type ProviderLoginResponses = {
+  200: AuthStateResponse;
+};
+
+export type ProviderLoginResponse =
+  ProviderLoginResponses[keyof ProviderLoginResponses];
+
+export type DisconnectProviderData = {
   body?: never;
-  path: {
-    username: string;
+  path?: never;
+  query: {
+    /**
+     * The connected account's `uid`.
+     */
+    account: string;
+    provider: string;
   };
-  query?: never;
-  url: "/api/v1/accounts/auth/users/user/{username}/clubs/";
+  url: "/api/v1/accounts/provider/manage/";
 };
 
-export type AccountsAuthUsersUserClubsRetrieveResponses = {
+export type DisconnectProviderErrors = {
   /**
-   * No response body
+   * It's the only way to sign in: set a password first.
    */
-  200: unknown;
+  400: unknown;
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
 };
 
-export type AccountsSearchRetrieveData = {
+export type DisconnectProviderResponses = {
+  200: ConnectedProvidersResponse;
+};
+
+export type DisconnectProviderResponse =
+  DisconnectProviderResponses[keyof DisconnectProviderResponses];
+
+export type ListConnectedProvidersData = {
   body?: never;
   path?: never;
   query?: never;
+  url: "/api/v1/accounts/provider/manage/";
+};
+
+export type ListConnectedProvidersResponses = {
+  200: ConnectedProvidersResponse;
+};
+
+export type ListConnectedProvidersResponse =
+  ListConnectedProvidersResponses[keyof ListConnectedProvidersResponses];
+
+export type ConnectProviderData = {
+  body: ProviderTokenRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/provider/manage/";
+};
+
+export type ConnectProviderErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+  /**
+   * `reauthentication_required`: POST the password to accounts/reauthenticate/, then retry.
+   */
+  403: unknown;
+};
+
+export type ConnectProviderResponses = {
+  200: ConnectedProvidersResponse;
+};
+
+export type ConnectProviderResponse =
+  ConnectProviderResponses[keyof ConnectProviderResponses];
+
+export type PendingProviderSignupData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/provider/signup/";
+};
+
+export type PendingProviderSignupErrors = {
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+};
+
+export type PendingProviderSignupResponses = {
+  200: PendingProviderSignupResponse;
+};
+
+export type PendingProviderSignupResponse2 =
+  PendingProviderSignupResponses[keyof PendingProviderSignupResponses];
+
+export type CompleteProviderSignupData = {
+  body?: ProviderSignupRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/provider/signup/";
+};
+
+export type CompleteProviderSignupErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type CompleteProviderSignupResponses = {
+  200: AuthStateResponse;
+};
+
+export type CompleteProviderSignupResponse =
+  CompleteProviderSignupResponses[keyof CompleteProviderSignupResponses];
+
+export type ReauthenticateData = {
+  body: ReauthenticateRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/reauthenticate/";
+};
+
+export type ReauthenticateErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type ReauthenticateResponses = {
+  200: AuthStateResponse;
+};
+
+export type ReauthenticateResponse =
+  ReauthenticateResponses[keyof ReauthenticateResponses];
+
+export type RequestPasswordResetData = {
+  body: PasswordResetRequestRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/reset-password/";
+};
+
+export type RequestPasswordResetErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type RequestPasswordResetResponses = {
+  200: PasswordResetSentResponse;
+};
+
+export type RequestPasswordResetResponse =
+  RequestPasswordResetResponses[keyof RequestPasswordResetResponses];
+
+export type ConfirmPasswordResetData = {
+  body: PasswordResetConfirmRequestWritable;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/reset-password/confirm/";
+};
+
+export type ConfirmPasswordResetErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type ConfirmPasswordResetResponses = {
+  200: AuthStateResponse;
+};
+
+export type ConfirmPasswordResetResponse =
+  ConfirmPasswordResetResponses[keyof ConfirmPasswordResetResponses];
+
+export type VerifyResetCodeData = {
+  body: VerifyResetCodeRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/reset-password/verify/";
+};
+
+export type VerifyResetCodeErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * No pending step (it expired, or already signed in).
+   */
+  409: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type VerifyResetCodeResponses = {
+  200: ResetCodeConfirmedResponse;
+};
+
+export type VerifyResetCodeResponse =
+  VerifyResetCodeResponses[keyof VerifyResetCodeResponses];
+
+export type SearchUsersData = {
+  body?: never;
+  path?: never;
+  query: {
+    page?: number;
+    page_size?: number;
+    q: string;
+  };
   url: "/api/v1/accounts/search/";
 };
 
-export type AccountsSearchRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+export type SearchUsersResponses = {
+  200: PaginatedUserMinimalList;
 };
+
+export type SearchUsersResponse =
+  SearchUsersResponses[keyof SearchUsersResponses];
+
+export type EndSessionData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/session/";
+};
+
+export type EndSessionErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type EndSessionResponses = {
+  200: AuthStateResponse;
+};
+
+export type EndSessionResponse = EndSessionResponses[keyof EndSessionResponses];
+
+export type AuthSessionData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/session/";
+};
+
+export type AuthSessionErrors = {
+  /**
+   * Validation failed, or a wrong code or password.
+   */
+  400: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type AuthSessionResponses = {
+  200: AuthStateResponse;
+};
+
+export type AuthSessionResponse =
+  AuthSessionResponses[keyof AuthSessionResponses];
+
+export type RegisterData = {
+  body: SignupRequestWritable;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/signup/";
+};
+
+export type RegisterErrors = {
+  /**
+   * Duplicate email or username, weak password...
+   */
+  400: unknown;
+  /**
+   * Too many attempts. Wait and try again.
+   */
+  429: unknown;
+};
+
+export type RegisterResponses = {
+  201: RegisterResponse;
+};
+
+export type RegisterResponse2 = RegisterResponses[keyof RegisterResponses];
+
+export type ListUserPostsData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: {
+    /**
+     * true: only posts with media; false: only without.
+     */
+    media?: boolean;
+    page?: number;
+    page_size?: number;
+  };
+  url: "/api/v1/accounts/users/{user_id}/posts/";
+};
+
+export type ListUserPostsResponses = {
+  200: PaginatedUserPostList;
+};
+
+export type ListUserPostsResponse =
+  ListUserPostsResponses[keyof ListUserPostsResponses];
+
+export type GetUserByUsernameData = {
+  body?: never;
+  path: {
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/accounts/users/user/{username}/";
+};
+
+export type GetUserByUsernameErrors = {
+  /**
+   * User not found.
+   */
+  404: unknown;
+};
+
+export type GetUserByUsernameResponses = {
+  200: UserDetail;
+};
+
+export type GetUserByUsernameResponse =
+  GetUserByUsernameResponses[keyof GetUserByUsernameResponses];
+
+export type ListUserClubsData = {
+  body?: never;
+  path: {
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/accounts/users/user/{username}/clubs/";
+};
+
+export type ListUserClubsResponses = {
+  200: UserClubs;
+};
+
+export type ListUserClubsResponse =
+  ListUserClubsResponses[keyof ListUserClubsResponses];
 
 export type ActivitiesCommentsRetrieveData = {
   body?: never;
@@ -2609,7 +4345,7 @@ export type ActivitiesCommentsRetrieveResponses = {
 export type ActivitiesCommentsDestroyData = {
   body?: never;
   path: {
-    comment_id: number;
+    comment_id: string;
   };
   query?: never;
   url: "/api/v1/activities/comments/{comment_id}/";
@@ -2628,39 +4364,71 @@ export type ActivitiesCommentsDestroyResponse =
 export type ActivitiesCommentsRetrieve2Data = {
   body?: never;
   path: {
-    comment_id: number;
+    comment_id: string;
   };
   query?: never;
   url: "/api/v1/activities/comments/{comment_id}/";
 };
 
 export type ActivitiesCommentsRetrieve2Responses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+  200: Comment;
 };
 
+export type ActivitiesCommentsRetrieve2Response =
+  ActivitiesCommentsRetrieve2Responses[keyof ActivitiesCommentsRetrieve2Responses];
+
 export type ActivitiesCommentsPartialUpdateData = {
-  body?: never;
+  body?: PatchedCommentRequest;
   path: {
-    comment_id: number;
+    comment_id: string;
   };
   query?: never;
   url: "/api/v1/activities/comments/{comment_id}/";
 };
 
 export type ActivitiesCommentsPartialUpdateResponses = {
+  200: Comment;
+};
+
+export type ActivitiesCommentsPartialUpdateResponse =
+  ActivitiesCommentsPartialUpdateResponses[keyof ActivitiesCommentsPartialUpdateResponses];
+
+export type ActivitiesCommentsCreateData = {
+  body: CommentReplyRequest;
+  path: {
+    comment_id: string;
+  };
+  query?: never;
+  url: "/api/v1/activities/comments/{comment_id}/";
+};
+
+export type ActivitiesCommentsCreateResponses = {
   /**
    * No response body
    */
-  200: unknown;
+  201: unknown;
 };
+
+export type ActivitiesCommentsUpdateData = {
+  body: CommentRequest;
+  path: {
+    comment_id: string;
+  };
+  query?: never;
+  url: "/api/v1/activities/comments/{comment_id}/";
+};
+
+export type ActivitiesCommentsUpdateResponses = {
+  200: Comment;
+};
+
+export type ActivitiesCommentsUpdateResponse =
+  ActivitiesCommentsUpdateResponses[keyof ActivitiesCommentsUpdateResponses];
 
 export type ActivitiesCommentsRepliesRetrieveData = {
   body?: never;
   path: {
-    comment_id: number;
+    comment_id: string;
   };
   query?: never;
   url: "/api/v1/activities/comments/{comment_id}/replies/";
@@ -2768,7 +4536,7 @@ export type ClubsCreateResponse =
 export type ClubsDestroyData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/";
@@ -2787,7 +4555,7 @@ export type ClubsDestroyResponse =
 export type ClubsRetrieveData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/";
@@ -2801,140 +4569,133 @@ export type ClubsRetrieveResponse =
   ClubsRetrieveResponses[keyof ClubsRetrieveResponses];
 
 export type ClubsPartialUpdateData = {
-  body?: PatchedClubDetailRequest;
+  body?: PatchedClubUpdateRequest;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/";
 };
 
 export type ClubsPartialUpdateResponses = {
-  200: ClubDetail;
+  200: ClubUpdate;
 };
 
 export type ClubsPartialUpdateResponse =
   ClubsPartialUpdateResponses[keyof ClubsPartialUpdateResponses];
 
 export type ClubsUpdateData = {
-  body: ClubDetailRequest;
+  body?: ClubUpdateRequest;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/";
 };
 
 export type ClubsUpdateResponses = {
-  200: ClubDetail;
+  200: ClubUpdate;
 };
 
 export type ClubsUpdateResponse =
   ClubsUpdateResponses[keyof ClubsUpdateResponses];
 
-export type ClubsApplicationFormsListData = {
+export type ClubsApplicationFormsRetrieveData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/application-forms/";
 };
 
-export type ClubsApplicationFormsListResponses = {
-  200: Array<FormSerializers>;
+export type ClubsApplicationFormsRetrieveResponses = {
+  200: FormSerializers;
 };
 
-export type ClubsApplicationFormsListResponse =
-  ClubsApplicationFormsListResponses[keyof ClubsApplicationFormsListResponses];
+export type ClubsApplicationFormsRetrieveResponse =
+  ClubsApplicationFormsRetrieveResponses[keyof ClubsApplicationFormsRetrieveResponses];
 
 export type ClubsApplicationFormsCreateData = {
-  body: FormSerializersRequest;
+  body: FormCreateRequest;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/application-forms/";
 };
 
 export type ClubsApplicationFormsCreateResponses = {
-  201: FormSerializers;
+  200: FormCreate;
 };
 
 export type ClubsApplicationFormsCreateResponse =
   ClubsApplicationFormsCreateResponses[keyof ClubsApplicationFormsCreateResponses];
 
+export type ClubsApplicationFormsRetrieve2Data = {
+  body?: never;
+  path: {
+    form_pk: number;
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/application-forms/{form_pk}/";
+};
+
+export type ClubsApplicationFormsRetrieve2Responses = {
+  200: FormRetrieve;
+};
+
+export type ClubsApplicationFormsRetrieve2Response =
+  ClubsApplicationFormsRetrieve2Responses[keyof ClubsApplicationFormsRetrieve2Responses];
+
 export type ClubsApplicationsListData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
-  query?: never;
+  query?: {
+    /**
+     * A page number within the paginated result set.
+     */
+    page?: number;
+    /**
+     * Number of results to return per page.
+     */
+    page_size?: number;
+  };
   url: "/api/v1/clubs/{id}/applications/";
 };
 
 export type ClubsApplicationsListResponses = {
-  200: Array<MembershipApplicationCreate>;
+  200: PaginatedMembershipApplicationList;
 };
 
 export type ClubsApplicationsListResponse =
   ClubsApplicationsListResponses[keyof ClubsApplicationsListResponses];
 
-export type ClubsApplicationsCreateData = {
-  body: MembershipApplicationCreateRequest;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/v1/clubs/{id}/applications/";
-};
-
-export type ClubsApplicationsCreateResponses = {
-  201: MembershipApplicationCreate;
-};
-
-export type ClubsApplicationsCreateResponse =
-  ClubsApplicationsCreateResponses[keyof ClubsApplicationsCreateResponses];
-
-export type ClubsApplicationsList2Data = {
+export type ClubsApplicationsRetrieveData = {
   body?: never;
   path: {
-    application_pk: string;
-    id: string;
+    application_pk: number;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/applications/{application_pk}/";
 };
 
-export type ClubsApplicationsList2Responses = {
-  200: Array<MembershipApplicationCreate>;
+export type ClubsApplicationsRetrieveResponses = {
+  200: MembershipApplication;
 };
 
-export type ClubsApplicationsList2Response =
-  ClubsApplicationsList2Responses[keyof ClubsApplicationsList2Responses];
-
-export type ClubsApplicationsCreate2Data = {
-  body: MembershipApplicationCreateRequest;
-  path: {
-    application_pk: string;
-    id: string;
-  };
-  query?: never;
-  url: "/api/v1/clubs/{id}/applications/{application_pk}/";
-};
-
-export type ClubsApplicationsCreate2Responses = {
-  201: MembershipApplicationCreate;
-};
-
-export type ClubsApplicationsCreate2Response =
-  ClubsApplicationsCreate2Responses[keyof ClubsApplicationsCreate2Responses];
+export type ClubsApplicationsRetrieveResponse =
+  ClubsApplicationsRetrieveResponses[keyof ClubsApplicationsRetrieveResponses];
 
 export type ClubsApplicationsApproveCreateData = {
-  body: MembershipApplicationRequest;
+  body?: never;
   path: {
-    application_pk: string;
-    id: string;
+    application_pk: number;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/applications/{application_pk}/approve/";
@@ -2948,10 +4709,10 @@ export type ClubsApplicationsApproveCreateResponse =
   ClubsApplicationsApproveCreateResponses[keyof ClubsApplicationsApproveCreateResponses];
 
 export type ClubsApplicationsRejectCreateData = {
-  body: MembershipApplicationRequest;
+  body?: never;
   path: {
-    application_pk: string;
-    id: string;
+    application_pk: number;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/applications/{application_pk}/reject/";
@@ -2964,11 +4725,28 @@ export type ClubsApplicationsRejectCreateResponses = {
 export type ClubsApplicationsRejectCreateResponse =
   ClubsApplicationsRejectCreateResponses[keyof ClubsApplicationsRejectCreateResponses];
 
-export type ClubsApplicationsWithdrawCreateData = {
-  body: MembershipApplicationRequest;
+export type ClubsApplicationsResponsesRetrieveData = {
+  body?: never;
   path: {
-    application_pk: string;
-    id: string;
+    application_pk: number;
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/applications/{application_pk}/responses/";
+};
+
+export type ClubsApplicationsResponsesRetrieveResponses = {
+  200: MembershipApplication;
+};
+
+export type ClubsApplicationsResponsesRetrieveResponse =
+  ClubsApplicationsResponsesRetrieveResponses[keyof ClubsApplicationsResponsesRetrieveResponses];
+
+export type ClubsApplicationsWithdrawCreateData = {
+  body?: never;
+  path: {
+    application_pk: number;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/applications/{application_pk}/withdraw/";
@@ -2981,10 +4759,74 @@ export type ClubsApplicationsWithdrawCreateResponses = {
 export type ClubsApplicationsWithdrawCreateResponse =
   ClubsApplicationsWithdrawCreateResponses[keyof ClubsApplicationsWithdrawCreateResponses];
 
+export type ClubsApplicationsBulkApproveCreateData = {
+  body: MembershipBulkApproveRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/applications/bulk-approve/";
+};
+
+export type ClubsApplicationsBulkApproveCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsApplicationsBulkRejectCreateData = {
+  body: MembershipBulkApproveRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/applications/bulk-reject/";
+};
+
+export type ClubsApplicationsBulkRejectCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsApplyRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/apply/";
+};
+
+export type ClubsApplyRetrieveResponses = {
+  200: MembershipApplicationCreate;
+};
+
+export type ClubsApplyRetrieveResponse =
+  ClubsApplyRetrieveResponses[keyof ClubsApplyRetrieveResponses];
+
+export type ClubsApplyCreateData = {
+  body?: MembershipApplicationCreateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/apply/";
+};
+
+export type ClubsApplyCreateResponses = {
+  200: MembershipApplicationCreate;
+};
+
+export type ClubsApplyCreateResponse =
+  ClubsApplyCreateResponses[keyof ClubsApplyCreateResponses];
+
 export type ClubsEventsRetrieveData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/events/";
@@ -2997,17 +4839,136 @@ export type ClubsEventsRetrieveResponses = {
   200: unknown;
 };
 
-export type ClubsJoinCreateData = {
-  body?: ClubJoinRequest;
+export type ClubsEventsCreateCreateData = {
+  body?: never;
   path: {
-    id: string;
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/events/create/";
+};
+
+export type ClubsEventsCreateCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsInvitesRetrieve2Data = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/invites/";
+};
+
+export type ClubsInvitesRetrieve2Responses = {
+  200: InviteList;
+};
+
+export type ClubsInvitesRetrieve2Response =
+  ClubsInvitesRetrieve2Responses[keyof ClubsInvitesRetrieve2Responses];
+
+export type ClubsInvitesCreateData = {
+  body: InviteCreateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/invites/";
+};
+
+export type ClubsInvitesCreateResponses = {
+  200: InviteCreate;
+};
+
+export type ClubsInvitesCreateResponse =
+  ClubsInvitesCreateResponses[keyof ClubsInvitesCreateResponses];
+
+export type ClubsInvitesAcceptRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+    invite_code: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/invites/{invite_code}/accept/";
+};
+
+export type ClubsInvitesAcceptRetrieveResponses = {
+  200: AcceptInviteInfo;
+};
+
+export type ClubsInvitesAcceptRetrieveResponse =
+  ClubsInvitesAcceptRetrieveResponses[keyof ClubsInvitesAcceptRetrieveResponses];
+
+export type ClubsInvitesAcceptPartialUpdateData = {
+  body?: PatchedAcceptInviteRequest;
+  path: {
+    id: number;
+    invite_code: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/invites/{invite_code}/accept/";
+};
+
+export type ClubsInvitesAcceptPartialUpdateResponses = {
+  200: AcceptInvite;
+};
+
+export type ClubsInvitesAcceptPartialUpdateResponse =
+  ClubsInvitesAcceptPartialUpdateResponses[keyof ClubsInvitesAcceptPartialUpdateResponses];
+
+export type ClubsInvitesPausePartialUpdateData = {
+  body?: PatchedUpdateInviteStatusRequest;
+  path: {
+    id: number;
+    invite_code: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/invites/{invite_code}/pause/";
+};
+
+export type ClubsInvitesPausePartialUpdateResponses = {
+  200: UpdateInviteStatus;
+};
+
+export type ClubsInvitesPausePartialUpdateResponse =
+  ClubsInvitesPausePartialUpdateResponses[keyof ClubsInvitesPausePartialUpdateResponses];
+
+export type ClubsInvitesRemoveDestroyData = {
+  body?: never;
+  path: {
+    id: number;
+    invite_code: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/invites/{invite_code}/remove/";
+};
+
+export type ClubsInvitesRemoveDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type ClubsInvitesRemoveDestroyResponse =
+  ClubsInvitesRemoveDestroyResponses[keyof ClubsInvitesRemoveDestroyResponses];
+
+export type ClubsJoinCreateData = {
+  body?: never;
+  path: {
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/join/";
 };
 
 export type ClubsJoinCreateResponses = {
-  201: ClubJoin;
+  200: ClubJoin;
 };
 
 export type ClubsJoinCreateResponse =
@@ -3016,7 +4977,7 @@ export type ClubsJoinCreateResponse =
 export type ClubsLeaveDestroyData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/leave/";
@@ -3032,10 +4993,126 @@ export type ClubsLeaveDestroyResponses = {
 export type ClubsLeaveDestroyResponse =
   ClubsLeaveDestroyResponses[keyof ClubsLeaveDestroyResponses];
 
+export type ClubsLeaveApplicationsRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/leave-applications/";
+};
+
+export type ClubsLeaveApplicationsRetrieveResponses = {
+  200: LeaveApplication;
+};
+
+export type ClubsLeaveApplicationsRetrieveResponse =
+  ClubsLeaveApplicationsRetrieveResponses[keyof ClubsLeaveApplicationsRetrieveResponses];
+
+export type ClubsLeaveApplicationsCreateData = {
+  body?: LeaveRequestRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/leave-applications/";
+};
+
+export type ClubsLeaveApplicationsCreateResponses = {
+  200: LeaveRequest;
+};
+
+export type ClubsLeaveApplicationsCreateResponse =
+  ClubsLeaveApplicationsCreateResponses[keyof ClubsLeaveApplicationsCreateResponses];
+
+export type ClubsLeaveApplicationsRetrieve2Data = {
+  body?: never;
+  path: {
+    id: number;
+    leave_pk: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/leave-applications/{leave_pk}/";
+};
+
+export type ClubsLeaveApplicationsRetrieve2Responses = {
+  200: LeaveApplication;
+};
+
+export type ClubsLeaveApplicationsRetrieve2Response =
+  ClubsLeaveApplicationsRetrieve2Responses[keyof ClubsLeaveApplicationsRetrieve2Responses];
+
+export type ClubsLeaveApplicationsApproveCreateData = {
+  body?: never;
+  path: {
+    id: number;
+    leave_pk: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/leave-applications/{leave_pk}/approve/";
+};
+
+export type ClubsLeaveApplicationsApproveCreateResponses = {
+  200: LeaveApplication;
+};
+
+export type ClubsLeaveApplicationsApproveCreateResponse =
+  ClubsLeaveApplicationsApproveCreateResponses[keyof ClubsLeaveApplicationsApproveCreateResponses];
+
+export type ClubsLeaveApplicationsRejectCreateData = {
+  body?: never;
+  path: {
+    id: number;
+    leave_pk: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/leave-applications/{leave_pk}/reject/";
+};
+
+export type ClubsLeaveApplicationsRejectCreateResponses = {
+  200: LeaveApplication;
+};
+
+export type ClubsLeaveApplicationsRejectCreateResponse =
+  ClubsLeaveApplicationsRejectCreateResponses[keyof ClubsLeaveApplicationsRejectCreateResponses];
+
+export type ClubsLeaveApplicationsWithdrawCreateData = {
+  body?: never;
+  path: {
+    id: number;
+    leave_pk: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/leave-applications/{leave_pk}/withdraw/";
+};
+
+export type ClubsLeaveApplicationsWithdrawCreateResponses = {
+  200: LeaveApplication;
+};
+
+export type ClubsLeaveApplicationsWithdrawCreateResponse =
+  ClubsLeaveApplicationsWithdrawCreateResponses[keyof ClubsLeaveApplicationsWithdrawCreateResponses];
+
+export type ClubsLeaveApplicationsMeRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/leave-applications/me/";
+};
+
+export type ClubsLeaveApplicationsMeRetrieveResponses = {
+  200: LeaveApplication;
+};
+
+export type ClubsLeaveApplicationsMeRetrieveResponse =
+  ClubsLeaveApplicationsMeRetrieveResponses[keyof ClubsLeaveApplicationsMeRetrieveResponses];
+
 export type ClubsMembersRetrieveData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/members/";
@@ -3051,7 +5128,7 @@ export type ClubsMembersRetrieveResponses = {
 export type ClubsMembersRetrieve2Data = {
   body?: never;
   path: {
-    id: string;
+    id: number;
     user_id: string;
   };
   query?: never;
@@ -3065,10 +5142,150 @@ export type ClubsMembersRetrieve2Responses = {
   200: unknown;
 };
 
+export type ClubsMembersRetrieve3Data = {
+  body?: never;
+  path: {
+    id: number;
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/members/{username}/";
+};
+
+export type ClubsMembersRetrieve3Responses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsMembersBanDestroyData = {
+  body?: never;
+  path: {
+    id: number;
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/members/{username}/ban/";
+};
+
+export type ClubsMembersBanDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type ClubsMembersBanDestroyResponse =
+  ClubsMembersBanDestroyResponses[keyof ClubsMembersBanDestroyResponses];
+
+export type ClubsMembersBanCreateData = {
+  body?: SanctionReasonRequest;
+  path: {
+    id: number;
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/members/{username}/ban/";
+};
+
+export type ClubsMembersBanCreateResponses = {
+  200: SanctionReason;
+};
+
+export type ClubsMembersBanCreateResponse =
+  ClubsMembersBanCreateResponses[keyof ClubsMembersBanCreateResponses];
+
+export type ClubsMembersKickCreateData = {
+  body?: SanctionReasonRequest;
+  path: {
+    id: number;
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/members/{username}/kick/";
+};
+
+export type ClubsMembersKickCreateResponses = {
+  200: SanctionReason;
+};
+
+export type ClubsMembersKickCreateResponse =
+  ClubsMembersKickCreateResponses[keyof ClubsMembersKickCreateResponses];
+
+export type ClubsMembersTimeoutDestroyData = {
+  body?: never;
+  path: {
+    id: number;
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/members/{username}/timeout/";
+};
+
+export type ClubsMembersTimeoutDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type ClubsMembersTimeoutDestroyResponse =
+  ClubsMembersTimeoutDestroyResponses[keyof ClubsMembersTimeoutDestroyResponses];
+
+export type ClubsMembersTimeoutCreateData = {
+  body: TimeoutRequest;
+  path: {
+    id: number;
+    username: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/members/{username}/timeout/";
+};
+
+export type ClubsMembersTimeoutCreateResponses = {
+  200: Timeout;
+};
+
+export type ClubsMembersTimeoutCreateResponse =
+  ClubsMembersTimeoutCreateResponses[keyof ClubsMembersTimeoutCreateResponses];
+
+export type ClubsMembersSearchRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/members/search/";
+};
+
+export type ClubsMembersSearchRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsPermissionsRetrieve2Data = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/permissions/";
+};
+
+export type ClubsPermissionsRetrieve2Responses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
 export type ClubsPostsRetrieveData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/clubs/{id}/posts/";
@@ -3080,6 +5297,350 @@ export type ClubsPostsRetrieveResponses = {
    */
   200: unknown;
 };
+
+export type ClubsPostsDestroyData = {
+  body?: never;
+  path: {
+    id: number;
+    post_id: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/posts/{post_id}/";
+};
+
+export type ClubsPostsDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type ClubsPostsDestroyResponse =
+  ClubsPostsDestroyResponses[keyof ClubsPostsDestroyResponses];
+
+export type ClubsRolesRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/roles/";
+};
+
+export type ClubsRolesRetrieveResponses = {
+  200: Role;
+};
+
+export type ClubsRolesRetrieveResponse =
+  ClubsRolesRetrieveResponses[keyof ClubsRolesRetrieveResponses];
+
+export type ClubsRolesCreateData = {
+  body: RoleCreateUpdateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/roles/";
+};
+
+export type ClubsRolesCreateResponses = {
+  200: RoleCreateUpdate;
+};
+
+export type ClubsRolesCreateResponse =
+  ClubsRolesCreateResponses[keyof ClubsRolesCreateResponses];
+
+export type ClubsRolesDestroyData = {
+  body?: never;
+  path: {
+    id: number;
+    role_id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/roles/{role_id}/";
+};
+
+export type ClubsRolesDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type ClubsRolesDestroyResponse =
+  ClubsRolesDestroyResponses[keyof ClubsRolesDestroyResponses];
+
+export type ClubsRolesRetrieve2Data = {
+  body?: never;
+  path: {
+    id: number;
+    role_id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/roles/{role_id}/";
+};
+
+export type ClubsRolesRetrieve2Responses = {
+  200: RoleDetail;
+};
+
+export type ClubsRolesRetrieve2Response =
+  ClubsRolesRetrieve2Responses[keyof ClubsRolesRetrieve2Responses];
+
+export type ClubsRolesPartialUpdateData = {
+  body?: PatchedRoleDetailRequest;
+  path: {
+    id: number;
+    role_id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/roles/{role_id}/";
+};
+
+export type ClubsRolesPartialUpdateResponses = {
+  200: RoleDetail;
+};
+
+export type ClubsRolesPartialUpdateResponse =
+  ClubsRolesPartialUpdateResponses[keyof ClubsRolesPartialUpdateResponses];
+
+export type ClubsRolesAssignCreateData = {
+  body: RoleAssignRequest;
+  path: {
+    id: number;
+    role_id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/roles/{role_id}/assign/";
+};
+
+export type ClubsRolesAssignCreateResponses = {
+  200: RoleAssign;
+};
+
+export type ClubsRolesAssignCreateResponse =
+  ClubsRolesAssignCreateResponses[keyof ClubsRolesAssignCreateResponses];
+
+export type ClubsRolesMembersRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+    role_id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/roles/{role_id}/members/";
+};
+
+export type ClubsRolesMembersRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsSanctionsListData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: {
+    /**
+     * A page number within the paginated result set.
+     */
+    page?: number;
+    /**
+     * Number of results to return per page.
+     */
+    page_size?: number;
+  };
+  url: "/api/v1/clubs/{id}/sanctions/";
+};
+
+export type ClubsSanctionsListResponses = {
+  200: PaginatedMemberSanctionList;
+};
+
+export type ClubsSanctionsListResponse =
+  ClubsSanctionsListResponses[keyof ClubsSanctionsListResponses];
+
+export type ClubsSanctionsMeRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/sanctions/me/";
+};
+
+export type ClubsSanctionsMeRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsSettingsRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/";
+};
+
+export type ClubsSettingsRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsSettingsMediaDestroyData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/media/";
+};
+
+export type ClubsSettingsMediaDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type ClubsSettingsMediaDestroyResponse =
+  ClubsSettingsMediaDestroyResponses[keyof ClubsSettingsMediaDestroyResponses];
+
+export type ClubsSettingsMediaPartialUpdateData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/media/";
+};
+
+export type ClubsSettingsMediaPartialUpdateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsSettingsMediaCreateData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/media/";
+};
+
+export type ClubsSettingsMediaCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsSettingsPreferencesRetrieveData = {
+  body?: never;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/preferences/";
+};
+
+export type ClubsSettingsPreferencesRetrieveResponses = {
+  200: ClubPreferenceUpdate;
+};
+
+export type ClubsSettingsPreferencesRetrieveResponse =
+  ClubsSettingsPreferencesRetrieveResponses[keyof ClubsSettingsPreferencesRetrieveResponses];
+
+export type ClubsSettingsPreferencesPartialUpdateData = {
+  body?: PatchedClubPreferenceUpdateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/preferences/";
+};
+
+export type ClubsSettingsPreferencesPartialUpdateResponses = {
+  200: ClubPreferenceUpdate;
+};
+
+export type ClubsSettingsPreferencesPartialUpdateResponse =
+  ClubsSettingsPreferencesPartialUpdateResponses[keyof ClubsSettingsPreferencesPartialUpdateResponses];
+
+export type ClubsSettingsPrivacyJoinModePartialUpdateData = {
+  body?: PatchedClubPrivacyJoinModeUpdateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/privacy-join-mode/";
+};
+
+export type ClubsSettingsPrivacyJoinModePartialUpdateResponses = {
+  200: ClubPrivacyJoinModeUpdate;
+};
+
+export type ClubsSettingsPrivacyJoinModePartialUpdateResponse =
+  ClubsSettingsPrivacyJoinModePartialUpdateResponses[keyof ClubsSettingsPrivacyJoinModePartialUpdateResponses];
+
+export type ClubsSettingsProfilePartialUpdateData = {
+  body?: PatchedClubProfileUpdateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/profile/";
+};
+
+export type ClubsSettingsProfilePartialUpdateResponses = {
+  200: ClubProfileUpdate;
+};
+
+export type ClubsSettingsProfilePartialUpdateResponse =
+  ClubsSettingsProfilePartialUpdateResponses[keyof ClubsSettingsProfilePartialUpdateResponses];
+
+export type ClubsSettingsScopePartialUpdateData = {
+  body?: PatchedClubScopeUpdateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/scope/";
+};
+
+export type ClubsSettingsScopePartialUpdateResponses = {
+  200: ClubScopeUpdate;
+};
+
+export type ClubsSettingsScopePartialUpdateResponse =
+  ClubsSettingsScopePartialUpdateResponses[keyof ClubsSettingsScopePartialUpdateResponses];
+
+export type ClubsSettingsStatusPartialUpdateData = {
+  body?: PatchedClubStatusUpdateRequest;
+  path: {
+    id: number;
+  };
+  query?: never;
+  url: "/api/v1/clubs/{id}/settings/status/";
+};
+
+export type ClubsSettingsStatusPartialUpdateResponses = {
+  200: ClubStatusUpdate;
+};
+
+export type ClubsSettingsStatusPartialUpdateResponse =
+  ClubsSettingsStatusPartialUpdateResponses[keyof ClubsSettingsStatusPartialUpdateResponses];
 
 export type ClubsStatsRetrieveData = {
   body?: never;
@@ -3133,7 +5694,7 @@ export type ClubsRetrieve2Response =
   ClubsRetrieve2Responses[keyof ClubsRetrieve2Responses];
 
 export type ClubsPartialUpdate2Data = {
-  body?: PatchedClubDetailRequest;
+  body?: PatchedClubUpdateRequest;
   path: {
     slug: string;
   };
@@ -3142,14 +5703,14 @@ export type ClubsPartialUpdate2Data = {
 };
 
 export type ClubsPartialUpdate2Responses = {
-  200: ClubDetail;
+  200: ClubUpdate;
 };
 
 export type ClubsPartialUpdate2Response =
   ClubsPartialUpdate2Responses[keyof ClubsPartialUpdate2Responses];
 
 export type ClubsUpdate2Data = {
-  body: ClubDetailRequest;
+  body?: ClubUpdateRequest;
   path: {
     slug: string;
   };
@@ -3158,7 +5719,7 @@ export type ClubsUpdate2Data = {
 };
 
 export type ClubsUpdate2Responses = {
-  200: ClubDetail;
+  200: ClubUpdate;
 };
 
 export type ClubsUpdate2Response =
@@ -3178,6 +5739,22 @@ export type ClubsDepartmentTemplatesListResponses = {
 export type ClubsDepartmentTemplatesListResponse =
   ClubsDepartmentTemplatesListResponses[keyof ClubsDepartmentTemplatesListResponses];
 
+export type ClubsInvitesRetrieveData = {
+  body?: never;
+  path: {
+    invite_code: string;
+  };
+  query?: never;
+  url: "/api/v1/clubs/invites/{invite_code}/";
+};
+
+export type ClubsInvitesRetrieveResponses = {
+  200: AcceptInviteInfo;
+};
+
+export type ClubsInvitesRetrieveResponse =
+  ClubsInvitesRetrieveResponses[keyof ClubsInvitesRetrieveResponses];
+
 export type ClubsOriginRetrieveData = {
   body?: never;
   path: {
@@ -3188,6 +5765,20 @@ export type ClubsOriginRetrieveData = {
 };
 
 export type ClubsOriginRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type ClubsPermissionsRetrieveData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/clubs/permissions/";
+};
+
+export type ClubsPermissionsRetrieveResponses = {
   /**
    * No response body
    */
@@ -3250,6 +5841,102 @@ export type ClubsTrendingRetrieveResponses = {
   200: unknown;
 };
 
+export type CommunicationsClubsEmailsListData = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: {
+    /**
+     * A page number within the paginated result set.
+     */
+    page?: number;
+    /**
+     * Number of results to return per page.
+     */
+    page_size?: number;
+    /**
+     * Part of the subject.
+     */
+    search?: string;
+    status?:
+      "failed" | "partially_failed" | "pending" | "queued" | "sending" | "sent";
+  };
+  url: "/api/v1/communications/clubs/{slug}/emails/";
+};
+
+export type CommunicationsClubsEmailsListResponses = {
+  200: PaginatedClubEmailListList;
+};
+
+export type CommunicationsClubsEmailsListResponse =
+  CommunicationsClubsEmailsListResponses[keyof CommunicationsClubsEmailsListResponses];
+
+export type CommunicationsClubsEmailsCreateData = {
+  body: ClubEmailSendRequest;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  url: "/api/v1/communications/clubs/{slug}/emails/";
+};
+
+export type CommunicationsClubsEmailsCreateResponses = {
+  200: ClubEmailSentResponse;
+};
+
+export type CommunicationsClubsEmailsCreateResponse =
+  CommunicationsClubsEmailsCreateResponses[keyof CommunicationsClubsEmailsCreateResponses];
+
+export type CommunicationsClubsEmailsRetrieveData = {
+  body?: never;
+  path: {
+    email_id: string;
+    slug: string;
+  };
+  query?: never;
+  url: "/api/v1/communications/clubs/{slug}/emails/{email_id}/";
+};
+
+export type CommunicationsClubsEmailsRetrieveResponses = {
+  200: ClubEmailDetailResponse;
+};
+
+export type CommunicationsClubsEmailsRetrieveResponse =
+  CommunicationsClubsEmailsRetrieveResponses[keyof CommunicationsClubsEmailsRetrieveResponses];
+
+export type CommunicationsClubsEmailsPreviewCreateData = {
+  body?: ClubEmailPreviewRequest;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  url: "/api/v1/communications/clubs/{slug}/emails/preview/";
+};
+
+export type CommunicationsClubsEmailsPreviewCreateResponses = {
+  200: ClubEmailPreviewResponse;
+};
+
+export type CommunicationsClubsEmailsPreviewCreateResponse =
+  CommunicationsClubsEmailsPreviewCreateResponses[keyof CommunicationsClubsEmailsPreviewCreateResponses];
+
+export type CommunicationsClubsEmailsStatsRetrieveData = {
+  body?: never;
+  path: {
+    slug: string;
+  };
+  query?: never;
+  url: "/api/v1/communications/clubs/{slug}/emails/stats/";
+};
+
+export type CommunicationsClubsEmailsStatsRetrieveResponses = {
+  200: ClubEmailStatsResponse;
+};
+
+export type CommunicationsClubsEmailsStatsRetrieveResponse =
+  CommunicationsClubsEmailsStatsRetrieveResponses[keyof CommunicationsClubsEmailsStatsRetrieveResponses];
+
 export type CommunicationsEmailsListData = {
   body?: never;
   path?: never;
@@ -3272,20 +5959,6 @@ export type CommunicationsEmailsListResponses = {
 
 export type CommunicationsEmailsListResponse =
   CommunicationsEmailsListResponses[keyof CommunicationsEmailsListResponses];
-
-export type CommunicationsEmailsCreateData = {
-  body: SendEmailRequest;
-  path?: never;
-  query?: never;
-  url: "/api/v1/communications/emails/";
-};
-
-export type CommunicationsEmailsCreateResponses = {
-  201: SendEmail;
-};
-
-export type CommunicationsEmailsCreateResponse =
-  CommunicationsEmailsCreateResponses[keyof CommunicationsEmailsCreateResponses];
 
 export type ConnectionsBlockCreateData = {
   body?: never;
@@ -3604,7 +6277,7 @@ export type InstitutesCreateResponse =
 export type InstitutesDestroyData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/institutes/{id}/";
@@ -3623,7 +6296,7 @@ export type InstitutesDestroyResponse =
 export type InstitutesRetrieveData = {
   body?: never;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/institutes/{id}/";
@@ -3639,7 +6312,7 @@ export type InstitutesRetrieveResponse =
 export type InstitutesPartialUpdateData = {
   body?: PatchedInstituteDetailRequest;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/institutes/{id}/";
@@ -3655,7 +6328,7 @@ export type InstitutesPartialUpdateResponse =
 export type InstitutesUpdateData = {
   body: InstituteDetailRequest;
   path: {
-    id: string;
+    id: number;
   };
   query?: never;
   url: "/api/v1/institutes/{id}/";
@@ -3844,254 +6517,83 @@ export type MediaListResponses = {
 export type MediaListResponse = MediaListResponses[keyof MediaListResponses];
 
 export type MediaCreateData = {
-  body: MediaUploadRequestWritable;
+  body: MediaUploadRequest;
   path?: never;
   query?: never;
   url: "/api/v1/media/";
 };
 
 export type MediaCreateResponses = {
-  201: MediaUpload;
+  /**
+   * No response body
+   */
+  201: unknown;
 };
 
-export type MediaCreateResponse =
-  MediaCreateResponses[keyof MediaCreateResponses];
-
-export type NotificationsRetrieveData = {
+export type NotificationsListData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * A page number within the paginated result set.
+     */
+    page?: number;
+    /**
+     * Number of results to return per page.
+     */
+    page_size?: number;
+  };
   url: "/api/v1/notifications/";
 };
 
-export type NotificationsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+export type NotificationsListResponses = {
+  200: PaginatedNotificationListList;
 };
 
-export type NotificationsRetrieve2Data = {
-  body?: never;
-  path: {
-    notification_id: number;
-  };
-  query?: never;
-  url: "/api/v1/notifications/{notification_id}/";
-};
+export type NotificationsListResponse =
+  NotificationsListResponses[keyof NotificationsListResponses];
 
-export type NotificationsRetrieve2Responses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsDeleteDestroyData = {
-  body?: never;
-  path: {
-    notification_id: number;
-  };
-  query?: never;
-  url: "/api/v1/notifications/{notification_id}/delete/";
-};
-
-export type NotificationsDeleteDestroyResponses = {
-  /**
-   * No response body
-   */
-  204: void;
-};
-
-export type NotificationsDeleteDestroyResponse =
-  NotificationsDeleteDestroyResponses[keyof NotificationsDeleteDestroyResponses];
-
-export type NotificationsDeliveriesRetrieveData = {
-  body?: never;
-  path: {
-    notification_id: number;
-  };
-  query?: never;
-  url: "/api/v1/notifications/{notification_id}/deliveries/";
-};
-
-export type NotificationsDeliveriesRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsReadCreateData = {
-  body?: never;
-  path: {
-    notification_id: number;
-  };
-  query?: never;
-  url: "/api/v1/notifications/{notification_id}/read/";
-};
-
-export type NotificationsReadCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsSeenCreateData = {
-  body?: never;
-  path: {
-    notification_id: number;
-  };
-  query?: never;
-  url: "/api/v1/notifications/{notification_id}/seen/";
-};
-
-export type NotificationsSeenCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsClearDestroyData = {
+export type NotificationsFollowRequestsListData = {
   body?: never;
   path?: never;
-  query?: never;
-  url: "/api/v1/notifications/clear/";
-};
-
-export type NotificationsClearDestroyResponses = {
-  /**
-   * No response body
-   */
-  204: void;
-};
-
-export type NotificationsClearDestroyResponse =
-  NotificationsClearDestroyResponses[keyof NotificationsClearDestroyResponses];
-
-export type NotificationsCommentsRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/notifications/comments/";
-};
-
-export type NotificationsCommentsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsCountsRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/notifications/counts/";
-};
-
-export type NotificationsCountsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsFollowAcceptsRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/notifications/follow-accepts/";
-};
-
-export type NotificationsFollowAcceptsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsFollowRequestsRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
+  query?: {
+    /**
+     * A page number within the paginated result set.
+     */
+    page?: number;
+    /**
+     * Number of results to return per page.
+     */
+    page_size?: number;
+  };
   url: "/api/v1/notifications/follow-requests/";
 };
 
-export type NotificationsFollowRequestsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+export type NotificationsFollowRequestsListResponses = {
+  200: PaginatedNotificationListList;
 };
 
-export type NotificationsLikesRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/notifications/likes/";
-};
-
-export type NotificationsLikesRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsMarkAllReadCreateData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/notifications/mark-all-read/";
-};
-
-export type NotificationsMarkAllReadCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsMarkAllSeenCreateData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/notifications/mark-all-seen/";
-};
-
-export type NotificationsMarkAllSeenCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type NotificationsPostsRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/notifications/posts/";
-};
-
-export type NotificationsPostsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
+export type NotificationsFollowRequestsListResponse =
+  NotificationsFollowRequestsListResponses[keyof NotificationsFollowRequestsListResponses];
 
 export type PostsListData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * A page number within the paginated result set.
+     */
+    page?: number;
+    /**
+     * Number of results to return per page.
+     */
+    page_size?: number;
+  };
   url: "/api/v1/posts/";
 };
 
 export type PostsListResponses = {
-  200: Array<Post>;
+  200: PaginatedPostList;
 };
 
 export type PostsListResponse = PostsListResponses[keyof PostsListResponses];
@@ -4177,6 +6679,70 @@ export type PostsUpdateResponses = {
 export type PostsUpdateResponse =
   PostsUpdateResponses[keyof PostsUpdateResponses];
 
+export type PostsCommentsRetrieveData = {
+  body?: never;
+  path: {
+    post_id: string;
+  };
+  query?: never;
+  url: "/api/v1/posts/{post_id}/comments/";
+};
+
+export type PostsCommentsRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type PostsCommentsCreateData = {
+  body?: never;
+  path: {
+    post_id: string;
+  };
+  query?: never;
+  url: "/api/v1/posts/{post_id}/comments/";
+};
+
+export type PostsCommentsCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type PostsLikeCreateData = {
+  body?: never;
+  path: {
+    post_id: string;
+  };
+  query?: never;
+  url: "/api/v1/posts/{post_id}/like/";
+};
+
+export type PostsLikeCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type PostsLikesRetrieveData = {
+  body?: never;
+  path: {
+    post_id: string;
+  };
+  query?: never;
+  url: "/api/v1/posts/{post_id}/likes/";
+};
+
+export type PostsLikesRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
 export type PostsFeedRetrieveData = {
   body?: never;
   path?: never;
@@ -4191,112 +6757,544 @@ export type PostsFeedRetrieveResponses = {
   200: unknown;
 };
 
+export type PostsTrendingRetrieveData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/posts/trending/";
+};
+
+export type PostsTrendingRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsRetrieveData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/realtime/chats/";
+};
+
+export type RealtimeChatsRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsDestroyData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/";
+};
+
+export type RealtimeChatsDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type RealtimeChatsDestroyResponse =
+  RealtimeChatsDestroyResponses[keyof RealtimeChatsDestroyResponses];
+
+export type RealtimeChatsRetrieve2Data = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/";
+};
+
+export type RealtimeChatsRetrieve2Responses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsAcceptCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/accept/";
+};
+
+export type RealtimeChatsAcceptCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsArchiveCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/archive/";
+};
+
+export type RealtimeChatsArchiveCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsBlockCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/block/";
+};
+
+export type RealtimeChatsBlockCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsDeclineCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/decline/";
+};
+
+export type RealtimeChatsDeclineCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsLeaveCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/leave/";
+};
+
+export type RealtimeChatsLeaveCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsMessagesRetrieveData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/messages/";
+};
+
+export type RealtimeChatsMessagesRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsMessagesPinnedRetrieveData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/messages/pinned/";
+};
+
+export type RealtimeChatsMessagesPinnedRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsMessagesSeenCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/messages/seen/";
+};
+
+export type RealtimeChatsMessagesSeenCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsMessagesSendCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/messages/send/";
+};
+
+export type RealtimeChatsMessagesSendCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsMuteDestroyData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/mute/";
+};
+
+export type RealtimeChatsMuteDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type RealtimeChatsMuteDestroyResponse =
+  RealtimeChatsMuteDestroyResponses[keyof RealtimeChatsMuteDestroyResponses];
+
+export type RealtimeChatsMuteCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/mute/";
+};
+
+export type RealtimeChatsMuteCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsPinCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/pin/";
+};
+
+export type RealtimeChatsPinCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsUnreadCreateData = {
+  body?: never;
+  path: {
+    chat_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/chats/{chat_id}/unread/";
+};
+
+export type RealtimeChatsUnreadCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsGroupCreateData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/realtime/chats/group/";
+};
+
+export type RealtimeChatsGroupCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsRequestsRetrieveData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/realtime/chats/requests/";
+};
+
+export type RealtimeChatsRequestsRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsStartCreateData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/realtime/chats/start/";
+};
+
+export type RealtimeChatsStartCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeChatsUnreadRetrieveData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/realtime/chats/unread/";
+};
+
+export type RealtimeChatsUnreadRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeMessagesDestroyData = {
+  body?: never;
+  path: {
+    message_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/messages/{message_id}/";
+};
+
+export type RealtimeMessagesDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type RealtimeMessagesDestroyResponse =
+  RealtimeMessagesDestroyResponses[keyof RealtimeMessagesDestroyResponses];
+
+export type RealtimeMessagesPartialUpdateData = {
+  body?: never;
+  path: {
+    message_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/messages/{message_id}/";
+};
+
+export type RealtimeMessagesPartialUpdateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeMessagesPinCreateData = {
+  body?: never;
+  path: {
+    message_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/messages/{message_id}/pin/";
+};
+
+export type RealtimeMessagesPinCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeMessagesReactionsDestroyData = {
+  body?: never;
+  path: {
+    message_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/messages/{message_id}/reactions/";
+};
+
+export type RealtimeMessagesReactionsDestroyResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type RealtimeMessagesReactionsDestroyResponse =
+  RealtimeMessagesReactionsDestroyResponses[keyof RealtimeMessagesReactionsDestroyResponses];
+
+export type RealtimeMessagesReactionsCreateData = {
+  body?: never;
+  path: {
+    message_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/messages/{message_id}/reactions/";
+};
+
+export type RealtimeMessagesReactionsCreateResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
+export type RealtimeMessagesSeenByRetrieveData = {
+  body?: never;
+  path: {
+    message_id: string;
+  };
+  query?: never;
+  url: "/api/v1/realtime/messages/{message_id}/seen-by/";
+};
+
+export type RealtimeMessagesSeenByRetrieveResponses = {
+  /**
+   * No response body
+   */
+  200: unknown;
+};
+
 export type SchemaRetrieveData = {
   body?: never;
   path?: never;
   query?: {
     format?: "json" | "yaml";
     lang?:
-    | "af"
-    | "ar"
-    | "ar-dz"
-    | "ast"
-    | "az"
-    | "be"
-    | "bg"
-    | "bn"
-    | "br"
-    | "bs"
-    | "ca"
-    | "ckb"
-    | "cs"
-    | "cy"
-    | "da"
-    | "de"
-    | "dsb"
-    | "el"
-    | "en"
-    | "en-au"
-    | "en-gb"
-    | "eo"
-    | "es"
-    | "es-ar"
-    | "es-co"
-    | "es-mx"
-    | "es-ni"
-    | "es-ve"
-    | "et"
-    | "eu"
-    | "fa"
-    | "fi"
-    | "fr"
-    | "fy"
-    | "ga"
-    | "gd"
-    | "gl"
-    | "he"
-    | "hi"
-    | "hr"
-    | "hsb"
-    | "ht"
-    | "hu"
-    | "hy"
-    | "ia"
-    | "id"
-    | "ig"
-    | "io"
-    | "is"
-    | "it"
-    | "ja"
-    | "ka"
-    | "kab"
-    | "kk"
-    | "km"
-    | "kn"
-    | "ko"
-    | "ky"
-    | "lb"
-    | "lt"
-    | "lv"
-    | "mk"
-    | "ml"
-    | "mn"
-    | "mr"
-    | "ms"
-    | "my"
-    | "nb"
-    | "ne"
-    | "nl"
-    | "nn"
-    | "os"
-    | "pa"
-    | "pl"
-    | "pt"
-    | "pt-br"
-    | "ro"
-    | "ru"
-    | "sk"
-    | "sl"
-    | "sq"
-    | "sr"
-    | "sr-latn"
-    | "sv"
-    | "sw"
-    | "ta"
-    | "te"
-    | "tg"
-    | "th"
-    | "tk"
-    | "tr"
-    | "tt"
-    | "udm"
-    | "ug"
-    | "uk"
-    | "ur"
-    | "uz"
-    | "vi"
-    | "zh-hans"
-    | "zh-hant";
+      | "af"
+      | "ar"
+      | "ar-dz"
+      | "ast"
+      | "az"
+      | "be"
+      | "bg"
+      | "bn"
+      | "br"
+      | "bs"
+      | "ca"
+      | "ckb"
+      | "cs"
+      | "cy"
+      | "da"
+      | "de"
+      | "dsb"
+      | "el"
+      | "en"
+      | "en-au"
+      | "en-gb"
+      | "eo"
+      | "es"
+      | "es-ar"
+      | "es-co"
+      | "es-mx"
+      | "es-ni"
+      | "es-ve"
+      | "et"
+      | "eu"
+      | "fa"
+      | "fi"
+      | "fr"
+      | "fy"
+      | "ga"
+      | "gd"
+      | "gl"
+      | "he"
+      | "hi"
+      | "hr"
+      | "hsb"
+      | "ht"
+      | "hu"
+      | "hy"
+      | "ia"
+      | "id"
+      | "ig"
+      | "io"
+      | "is"
+      | "it"
+      | "ja"
+      | "ka"
+      | "kab"
+      | "kk"
+      | "km"
+      | "kn"
+      | "ko"
+      | "ky"
+      | "lb"
+      | "lt"
+      | "lv"
+      | "mk"
+      | "ml"
+      | "mn"
+      | "mr"
+      | "ms"
+      | "my"
+      | "nb"
+      | "ne"
+      | "nl"
+      | "nn"
+      | "os"
+      | "pa"
+      | "pl"
+      | "pt"
+      | "pt-br"
+      | "ro"
+      | "ru"
+      | "sk"
+      | "sl"
+      | "sq"
+      | "sr"
+      | "sr-latn"
+      | "sv"
+      | "sw"
+      | "ta"
+      | "te"
+      | "tg"
+      | "th"
+      | "tk"
+      | "tr"
+      | "tt"
+      | "udm"
+      | "ug"
+      | "uk"
+      | "ur"
+      | "uz"
+      | "vi"
+      | "zh-hans"
+      | "zh-hant";
   };
   url: "/api/v1/schema/";
 };

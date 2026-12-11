@@ -105,3 +105,25 @@ class ChatParticipantRepository(BaseRepository[ChatParticipant]):
             for uid in user_ids
         ]
         return self.model.objects.bulk_create(objs, ignore_conflicts=True)
+
+    # ------------------------------------------------------------------ #
+    # Per-user chat state
+    # ------------------------------------------------------------------ #
+    def set_flags(self, participant: ChatParticipant, **fields) -> ChatParticipant:
+        """Update personal state (is_pinned, is_muted, is_archived, ...)."""
+        for name, value in fields.items():
+            setattr(participant, name, value)
+        participant.save(update_fields=[*fields.keys(), "updated_at"])
+        return participant
+
+    def advance_read_watermark(self, participant: ChatParticipant, when) -> bool:
+        """Move last_read_at forward only. Returns True if it moved."""
+        if participant.last_read_at is not None and participant.last_read_at >= when:
+            return False
+        participant.last_read_at = when
+        participant.marked_unread = False
+        participant.save(update_fields=["last_read_at", "marked_unread", "updated_at"])
+        return True
+
+    def user_ids(self, chat_id: uuid.UUID) -> list[uuid.UUID]:
+        return list(self.for_chat(chat_id).values_list("user_id", flat=True))

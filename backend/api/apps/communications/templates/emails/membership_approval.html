@@ -1,10 +1,14 @@
-<p>Hey {{ username }},</p>
-<p>
-  Your membership application has been approved for<strong>
-    {{ club_name }}</strong
-  >
-</p>
-<p>Tap the link below to visit your new club</p>
-<p><a href="{{ visit_link }}">{{ visit_link }}</a></p>
-<p>Thank you,</p>
-<p>Team CampusandClubs</p>
+{% extends "emails/base.html" %}
+{% load email_ui %}
+
+{% block preheader %}You're now a member of {{ club_name }}.{% endblock %}
+{% block eyebrow %}Club membership{% endblock %}
+
+{% block content %}
+  {% email_badge "Approved" tone="success" %}
+  {% email_heading "Welcome to "|add:club_name %}
+  {% email_text %}Hey {{ username }},{% endemail_text %}
+  {% email_text %}Your membership application has been approved for <strong>{{ club_name }}</strong>.{% endemail_text %}
+  {% email_button "Visit your new club" visit_link %}
+  {% email_text "" "muted" %}Or paste this link into your browser: {% email_link visit_link %}{% endemail_text %}
+{% endblock %}

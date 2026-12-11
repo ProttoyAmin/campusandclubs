@@ -1,6 +1,5 @@
 from django.contrib.contenttypes.fields import GenericRelation
 from typing import Any, TYPE_CHECKING
-import uuid
 
 
 from django.conf import settings
@@ -42,7 +41,6 @@ _ALLOWED_SCOPE: dict[str, tuple[str, ...]] = {
 
 class Club(models.Model):
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=100)
 
     origin = models.ForeignKey(
@@ -116,6 +114,9 @@ class Club(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    active_since = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    suspended_at = models.DateTimeField(null=True, blank=True)
     paused_at = models.DateTimeField(null=True, blank=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
 
@@ -168,13 +169,32 @@ class Club(models.Model):
             )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        # An empty slug is (re)built here, e.g. on create or after a rename
+        # (ClubCreateUpdateSerializer.update clears it).
         if not self.slug:
-            from django.utils.text import slugify
-
-            base_slug = slugify(self.name)
-            self.slug = f"{self.origin.code if self.origin else 'local'}-{base_slug}".lower()
-
+            self.slug = self._unique_slug()
         super().save(*args, **kwargs)
+
+    def _unique_slug(self) -> str:
+        """`<origin code or local>-<name>`, with -2, -3... on a clash.
+
+        The `slug` column is unique, so two clubs can never share one; the
+        suffix just avoids hitting that constraint for similar names.
+        """
+        from django.utils.text import slugify
+
+        prefix = (self.origin.code if self.origin else "local").lower()
+        name = slugify(self.name)[:90].strip("-") or "club"
+        base = f"{slugify(prefix) or 'local'}-{name}"
+        taken = set(
+            Club.objects.filter(slug__startswith=base)
+            .exclude(pk=self.pk)
+            .values_list("slug", flat=True)
+        )
+        slug, n = base, 2
+        while slug in taken:
+            slug, n = f"{base}-{n}", n + 1
+        return slug
 
     def __str__(self) -> str:
         return f"{self.name} ({self.origin})"

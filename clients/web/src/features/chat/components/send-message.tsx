@@ -16,7 +16,8 @@ import {
 type SendMessageProps = {
     message: string;
     setMessage: React.Dispatch<React.SetStateAction<string>>;
-    sendMessage: () => void;
+    /** called with the attached files (if any); the text is in `message` */
+    sendMessage: (files: File[]) => void;
     onKeystroke: () => void;
 }
 
@@ -25,17 +26,18 @@ const SendMessage = ({ message, setMessage, sendMessage, onKeystroke }: SendMess
     const [media, setMedia] = React.useState<File[] | null>(null);
 
     const handleSend = React.useCallback(() => {
-        sendMessage()
-        console.log(media);
+        if (!message.trim() && !media?.length) return;
+        sendMessage(media ?? [])
         setMedia(null)
-    }, [sendMessage, media, setMedia])
+        if (inputRef.current) inputRef.current.value = "";
+    }, [sendMessage, media, setMedia, message])
 
     const handleKeyDown = React.useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter") {
             e.preventDefault();
-            sendMessage();
+            handleSend();
         }
-    }, [sendMessage])
+    }, [handleSend])
 
     const handleMediaUpload = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         const files = e.target.files;
@@ -45,7 +47,7 @@ const SendMessage = ({ message, setMessage, sendMessage, onKeystroke }: SendMess
     }, [setMedia])
 
     const removeMedia = React.useCallback((index: number) => {
-        setMedia((prev) => prev?.filter((_, i) => i !== index))
+        setMedia((prev) => prev?.filter((_, i) => i !== index) ?? null)
     }, [setMedia])
 
     return (
@@ -114,7 +116,7 @@ const SendMessage = ({ message, setMessage, sendMessage, onKeystroke }: SendMess
                     }}
                     onKeyDown={handleKeyDown}
                 />
-                {(message || media?.length > 0) && (
+                {(message || (media?.length ?? 0) > 0) && (
                     <>
                         <Button
                             size="icon-sm"

@@ -11,6 +11,10 @@ import { useUpdatePreferencesMutation } from "@/features/club/mutations";
 import { useUnsavedChanges } from "@/shared/hooks/use-unsaved-changes";
 import SettingsSaveBar, { apiErrorMessage, useDraft } from "@/features/club/components/forms/settings-save-bar";
 import type { ClubPreferences } from "@/features/club/types/admin";
+import { Field, FieldGroup, FieldDescription, FieldLabel, FieldContent, FieldTitle } from "design/components/ui/field";
+import { Switch } from "design/components/ui/switch";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "design/components/ui/select";
+import { Label } from "design/components/ui/label";
 
 type Flag = Exclude<
     keyof ClubPreferences,
@@ -56,58 +60,66 @@ const ClubPreferencesSettings = () => {
 
     return (
         <>
-            <JsonDump label="GET settings/preferences/" value={dump(prefsQuery)} />
-            <JsonDump label="PATCH settings/preferences/ (last response)" value={dump(update)} />
-        <div className="relative min-h-full pb-24 p-4 space-y-6">
-            <section>
-                <h3>Applications</h3>
-                <label>
-                    Decision{" "}
-                    <select
-                        value={values.application_decision}
-                        onChange={(e) => draft.set("application_decision", e.target.value as ClubPreferences["application_decision"])}
-                    >
-                        <option value="manual">Manual review</option>
-                        <option value="auto_accept">Auto accept</option>
-                    </select>
-                </label>
-                {skipsInterview && (
-                    <p role="alert">
-                        Auto accept is on, so applicants are admitted right away and skip the interview.
-                    </p>
-                )}
-            </section>
+            {/* <JsonDump label="GET settings/preferences/" value={dump(prefsQuery)} />
+            <JsonDump label="PATCH settings/preferences/ (last response)" value={dump(update)} /> */}
+            <div className="relative min-h-full pb-24 md:p-4 space-y-6">
+                <section className="w-full">
+                    {/* <h3>Applications</h3> */}
+                    <Label className="w-full">
+                        Decision{" "}
+                        <Select items={values} onValueChange={(value) => draft.set("application_decision", value as ClubPreferences["application_decision"])}>
+                            <SelectTrigger className="w-full max-w-48">
+                                <SelectValue placeholder={values.application_decision} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectGroup>
+                                    <SelectItem value={"manual"}>Manual review</SelectItem>
+                                    <SelectItem value={"auto_accept"}>Auto accept</SelectItem>
+                                </SelectGroup>
+                            </SelectContent>
+                        </Select>
+                    </Label>
+                    {skipsInterview && (
+                        <p role="alert" className="text-sm text-muted-foreground">
+                            Auto accept is on, so applicants are admitted right away and skip the interview.
+                        </p>
+                    )}
+                </section>
 
-            <section className="space-y-3">
-                {FLAGS.map((flag) => (
-                    <div key={flag.key}>
-                        <label>
-                            <input
-                                type="checkbox"
-                                checked={Boolean(values[flag.key])}
-                                onChange={(e) => draft.set(flag.key, e.target.checked)}
-                            />{" "}
-                            {flag.label}
-                        </label>
-                        {flag.help && <p className="text-sm text-muted-foreground">{flag.help}</p>}
-                    </div>
-                ))}
-            </section>
+                <section className="space-y-3 w-full flex flex-col gap-8">
+                    {FLAGS.map((flag) => (
+                        <FieldGroup className="w-full border rounded-md">
+                            <Field key={flag.key} className="" orientation="horizontal">
+                                <FieldLabel htmlFor={`switch-${flag.key}`} className="p-3 rounded-md">
+                                    <FieldContent>
+                                        <FieldTitle>{flag.label}</FieldTitle>
+                                        {flag.help && <FieldDescription className="text-sm text-muted-foreground">{flag.help}</FieldDescription>}
+                                    </FieldContent>
+                                    <Switch
+                                        id={`switch-${flag.key}`}
+                                        checked={Boolean(values[flag.key])}
+                                        onCheckedChange={(e) => draft.set(flag.key, e)}
+                                    />{" "}
+                                </FieldLabel>
+                            </Field>
+                        </FieldGroup>
+                    ))}
+                </section>
 
-            <SettingsSaveBar
-                label="preferences"
-                isDirty={draft.isDirty}
-                isPending={update.isPending}
-                error={error}
-                guard={guard}
-                onSave={handleSave}
-                onDiscard={() => {
-                    draft.discard();
-                    setError(null);
-                    guard.proceed();
-                }}
-            />
-        </div>
+                <SettingsSaveBar
+                    label="preferences"
+                    isDirty={draft.isDirty}
+                    isPending={update.isPending}
+                    error={error}
+                    guard={guard}
+                    onSave={handleSave}
+                    onDiscard={() => {
+                        draft.discard();
+                        setError(null);
+                        guard.proceed();
+                    }}
+                />
+            </div>
         </>
     );
 };

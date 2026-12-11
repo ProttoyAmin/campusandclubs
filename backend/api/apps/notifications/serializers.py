@@ -9,16 +9,14 @@ class NotificationActorSerializer(serializers.ModelSerializer):
     """Serializer for notification actors (users who triggered the notification)"""
     id = serializers.UUIDField(source='actor.id', read_only=True)
     username = serializers.CharField(source='actor.username', read_only=True)
-    first_name = serializers.CharField(
-        source='actor.first_name', read_only=True)
-    last_name = serializers.CharField(source='actor.last_name', read_only=True)
+    name = serializers.CharField(
+        source='actor.name', read_only=True)
     avatar = serializers.SerializerMethodField()
     user_url = serializers.SerializerMethodField()
 
     class Meta:
         model = NotificationActor
-        fields = ['id', 'username', 'first_name',
-                  'last_name', 'avatar', 'user_url']
+        fields = ['id', 'username', 'name', 'avatar', 'user_url']
 
     def get_avatar(self, obj):
         """Get actor's avatar"""

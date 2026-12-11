@@ -1,0 +1,5 @@
+{% extends "account/email/base_notification.html" %}
+{% load email_ui %}
+{% block preheader %}A new email address was added to your account.{% endblock %}
+{% block content %}{% with heading_text="A new email address was added" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block notice %}{% email_text %}<strong>{{ added_email }}</strong> was verified and added to your {{ theme.brand.name }} account. It can now be used to sign in and to reset your password.{% endemail_text %}{% endblock %}

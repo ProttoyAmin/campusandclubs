@@ -1,11 +1,12 @@
 import { z } from "zod";
-import type { PatchedUserProfileRequest } from "@campus/api";
+import type { PatchedUserUpdateRequest } from "@campus/api";
 
-export const updateProfileSchema =
-  z.object({
-    first_name: z.string().max(50).optional().nullable(),
-    last_name: z.string().max(50).optional().nullable(),
-    gender: z.enum(["male", "female", "other"]).optional().nullable(),
-    bio: z.string().max(255).optional().nullable(),
-    is_private: z.boolean().optional(),
-  });
+/** PATCH accounts/me/ (PatchedUserUpdateRequest): every field optional. */
+export const updateProfileSchema = z.object({
+  name: z.string().trim().max(150).optional().nullable(),
+  gender: z.enum(["male", "female", "other"]).optional().nullable(),
+  bio: z.string().max(255).optional().nullable(),
+  location: z.string().max(255).optional().nullable(),
+  website: z.string().max(200).optional().nullable(),
+  date_of_birth: z.string().optional().nullable(),
+}) satisfies z.ZodType<PatchedUserUpdateRequest>;

@@ -1,27 +1,49 @@
 # events.py
+"""Every websocket event name, in one place.
+
+Naming: "<domain>:<thing>[:<action>]". Domains share one socket per user:
+chat now; call/live later (WebRTC signalling) plug into the same consumer
+through handlers/ and the same publisher.
+"""
 import uuid
 
-class WSEvent:
-    """Outbound message types (server -> client) and inbound
-    dispatch keys (client -> server) that flow over the socket."""
 
-    # Chat
+class WSEvent:
+    """Names on the wire: inbound (client -> server) and outbound
+    (server -> client) frame ``type`` values."""
+
+    # ---- Chat: client -> server --------------------------------------
+    CHAT_TYPING = "chat:typing"                  # {chat_id, is_typing}
+    CHAT_SEEN = "chat:seen"                      # {chat_id, message_id}
+    CHAT_MESSAGE = "chat:message"                # logged only; REST sends messages
+
+    # ---- Chat: server -> client --------------------------------------
+    CHAT_START = "chat:start"                    # {chat, message, created}
+    # CHAT_MESSAGE (same name) -> a new Message
+    CHAT_MESSAGE_NEW = "chat:message:new"
+    CHAT_MESSAGE_UPDATE = "chat:message:update"  # Message (e.g. media finished processing)
+    CHAT_MESSAGE_EDIT = "chat:message:edit"      # Message
+    CHAT_MESSAGE_DELETE = "chat:message:delete"  # {chat_id, message_id, mode}
+    CHAT_MESSAGE_HIDE = "chat:message:hide"      # {chat_id, message_id} to my own tabs (delete for me)
+    CHAT_MESSAGE_PIN = "chat:message:pin"        # {chat_id, message_id, is_pinned, pinned_by, pinned_at}
+    CHAT_MESSAGE_SEEN = "chat:message:seen"      # {chat_id, user_id, message_id, seen_at}
+    CHAT_REACTION = "chat:reaction"              # {chat_id, message_id, reactions}
+    CHAT_UPDATE = "chat:update"                  # my per-user chat state changed (pin/mute/archive/...)
     CHAT_JOIN = "chat:join"
     CHAT_LEAVE = "chat:leave"
-    CHAT_MESSAGE = "chat:message"
-    CHAT_START = "chat:start"
-    CHAT_MESSAGE_NEW = "chat:message:new"
-    CHAT_MESSAGE_EDIT = "chat:message:edit"
-    CHAT_MESSAGE_DELETE = "chat:message:delete"
-    CHAT_MESSAGE_SEEN = "chat:message:seen"
-    CHAT_TYPING = "chat:typing"
 
-    # Feed
+    # ---- Calls / live (reserved) -------------------------------------
+    CALL_OFFER = "call:offer"
+    CALL_ANSWER = "call:answer"
+    CALL_ICE = "call:ice"
+    CALL_END = "call:end"
+
+    # ---- Feed ----------------------------------------------------------
     FEED_SUBSCRIBE = "feed:subscribe"
     FEED_UNSUBSCRIBE = "feed:unsubscribe"
     FEED_UPDATE = "feed:update"
 
-    # Notifications
+    # ---- Notifications --------------------------------------------------
     NOTIFICATION = "notification:message"
     NOTIFICATION_CREATED = "notification:created"
     NOTIFICATION_UPDATED = "notification:updated"
@@ -29,38 +51,64 @@ class WSEvent:
     NOTIFICATION_SEEN = "notification:seen"
     NOTIFICATION_READ = "notification:read"
 
-    # Posts
+    # ---- Posts / presence -----------------------------------------------
     POST_LIKED = "post:liked"
-
-    # Presence
     PRESENCE_UPDATE = "presence:update"
 
-    # Protocol-level
+    # ---- Protocol-level --------------------------------------------------
     ERROR = "error"
 
 
 class ChannelsHandler:
-    """Internal group_send routing keys — must be dot-separated to match
-    a consumer method name (Channels replaces '.' with '_' for dispatch).
-    Never sent to the frontend directly; the matching consumer method
-    translates each one into its WSEvent counterpart in send_json."""
+    """Internal group_send routing keys. Channels turns "chat.message" into a
+    call to ``consumer.chat_message``. The consumer forwards every key listed
+    in ``OUTBOUND`` to the browser under its WSEvent name."""
 
     CHAT_START = "chat.start"
     CHAT_MESSAGE_NEW = "chat.message.new"
     CHAT_MESSAGE = "chat.message"
+    CHAT_MESSAGE_UPDATE = "chat.message.update"
+    CHAT_MESSAGE_EDIT = "chat.message.edit"
+    CHAT_MESSAGE_DELETE = "chat.message.delete"
+    CHAT_MESSAGE_HIDE = "chat.message.hide"
+    CHAT_MESSAGE_PIN = "chat.message.pin"
     CHAT_TYPING = "chat.typing"
     CHAT_MESSAGE_SEEN = "chat.message.seen"
-    
+    CHAT_REACTION = "chat.reaction"
+    CHAT_UPDATE = "chat.update"
+
     NOTIFICATION_CREATED = "notification.created"
 
     POST_LIKED = "post.liked"
 
 
-def chat_group(chat_id: uuid.UUID) -> str:
+# group_send key -> outbound WSEvent name
+OUTBOUND: dict[str, str] = {
+    ChannelsHandler.CHAT_START: WSEvent.CHAT_START,
+    ChannelsHandler.CHAT_MESSAGE_NEW: WSEvent.CHAT_START,
+    ChannelsHandler.CHAT_MESSAGE: WSEvent.CHAT_MESSAGE,
+    ChannelsHandler.CHAT_MESSAGE_UPDATE: WSEvent.CHAT_MESSAGE_UPDATE,
+    ChannelsHandler.CHAT_MESSAGE_EDIT: WSEvent.CHAT_MESSAGE_EDIT,
+    ChannelsHandler.CHAT_MESSAGE_DELETE: WSEvent.CHAT_MESSAGE_DELETE,
+    ChannelsHandler.CHAT_MESSAGE_HIDE: WSEvent.CHAT_MESSAGE_HIDE,
+    ChannelsHandler.CHAT_MESSAGE_PIN: WSEvent.CHAT_MESSAGE_PIN,
+    ChannelsHandler.CHAT_TYPING: WSEvent.CHAT_TYPING,
+    ChannelsHandler.CHAT_MESSAGE_SEEN: WSEvent.CHAT_MESSAGE_SEEN,
+    ChannelsHandler.CHAT_REACTION: WSEvent.CHAT_REACTION,
+    ChannelsHandler.CHAT_UPDATE: WSEvent.CHAT_UPDATE,
+    ChannelsHandler.NOTIFICATION_CREATED: WSEvent.NOTIFICATION_CREATED,
+}
+
+
+def chat_group(chat_id: uuid.UUID | str) -> str:
     return f"chat_{chat_id}"
 
 def feed_group(topic: str) -> str:
     return f"feed_{topic}"
 
-def notification_group(user_id: uuid.UUID) -> str:
+def notification_group(user_id: uuid.UUID | str) -> str:
+    """The per-user group every socket of that user joins."""
     return f"notifications_{user_id}"
+
+# Clearer alias: the same per-user group carries chat events meant only for one user.
+user_group = notification_group

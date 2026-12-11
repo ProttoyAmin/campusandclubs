@@ -1,4 +1,3 @@
-import uuid
 from django.db import models
 from typing import TYPE_CHECKING
 
@@ -10,8 +9,6 @@ if TYPE_CHECKING:
 
 class Institute(models.Model):
     """Model representing an institute. (universitites, colleges, orgs, companies etc)"""
-    id = models.UUIDField(
-        primary_key=True, unique=True, editable=False, default=uuid.uuid4)
     name = models.CharField(max_length=255)
     code = models.CharField(max_length=50, unique=True, blank=True, null=True)
     country = models.CharField(max_length=100)

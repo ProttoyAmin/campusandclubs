@@ -9,6 +9,7 @@ import { clubClient, type ApplicationCreateRequest, type ClubDetailExtended, typ
 import { clubApplicationsService } from "./applications.service";
 import { membershipService } from "./membership.service";
 import { clubAdminService } from "./admin.service";
+import { clubEmailService } from "./email.service";
 import type { Scope } from "validation/club";
 
 class ClubService {
@@ -16,6 +17,7 @@ class ClubService {
   public application = clubApplicationsService;
   public members = membershipService;
   public admin = clubAdminService;
+  public emails = clubEmailService;
   constructor() { }
 
   async create(data: ClubCreateRequestWritable) {

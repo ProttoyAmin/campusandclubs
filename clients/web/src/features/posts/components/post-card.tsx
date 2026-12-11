@@ -276,7 +276,9 @@ const PostCard = ({
                       return (
                         <VideoPlayer
                           key={media.id}
-                          src={media.public_id}
+                          // A plain <video> plays the file URL (local /storage/ in dev,
+                          // Cloudinary in prod); playback_url is HLS and needs a player.
+                          src={media.secure_url}
                           className="h-90 w-90 object-cover"
                         />
                       );

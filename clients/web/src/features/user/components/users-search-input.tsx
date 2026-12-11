@@ -1,100 +1,53 @@
-import React from 'react';
-import { useQuery } from "@tanstack/react-query";
+/**
+ * Pick users by searching the whole site (GET accounts search), shown as
+ * chips. Each search replaces the dropdown's results, so nobody is listed
+ * twice; picked users stay as chips across searches.
+ */
+import React from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import type { UserMinimal } from "@campus/api";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced";
 import { accounts } from "@/features/user/services/account.service";
-import {
-    Combobox,
-    ComboboxChip,
-    ComboboxChips,
-    ComboboxChipsInput,
-    ComboboxContent,
-    ComboboxEmpty,
-    ComboboxItem,
-    ComboboxList,
-    ComboboxValue,
-    useComboboxAnchor,
-} from "design/components/ui/combobox";
-import {
-    Avatar,
-    AvatarImage,
-    AvatarFallback
-} from "design/components/ui/avatar"
-import type { UserMinimal } from '@campus/api';
+import PeopleChipsInput from "@/shared/components/people-chips-input";
 
 interface UserSearchInputProps {
-    users: UserMinimal[];
-    setUsers: React.Dispatch<React.SetStateAction<UserMinimal[]>>
     selectedUsers: UserMinimal[];
-    setSelectedUsers: React.Dispatch<React.SetStateAction<UserMinimal[]>>
+    setSelectedUsers: (users: UserMinimal[]) => void;
+    placeholder?: string;
+    autoFocus?: boolean;
 }
 
-const UsersSearchInput = ({ selectedUsers, setSelectedUsers, users, setUsers }: UserSearchInputProps) => {
+const UsersSearchInput = ({
+    selectedUsers,
+    setSelectedUsers,
+    placeholder = "Search...",
+    autoFocus = true,
+}: UserSearchInputProps) => {
     const [query, setQuery] = React.useState("");
+    const debouncedQuery = useDebouncedValue(query.trim(), 400);
+    // The API needs at least 2 characters (accounts/search/).
+    const searching = debouncedQuery.length >= 2;
 
-    const anchor = useComboboxAnchor();
-
-    const debouncedQuery = useDebouncedValue(query, 600);
-
-    const { data } = useQuery({
+    const { data, isFetching } = useQuery({
         queryKey: ["users", "search", debouncedQuery],
         queryFn: () => accounts.search(debouncedQuery),
-        enabled: debouncedQuery.trim().length > 0,
+        enabled: searching,
+        placeholderData: keepPreviousData,
     });
 
-    React.useEffect(() => {
-        if (data?.results) {
-            setUsers((prev) => [...prev, ...data.results]);
-        }
-    }, [data]);
-
     return (
-        <Combobox
-            multiple
-            autoHighlight
-            items={users}
+        <PeopleChipsInput<UserMinimal>
             value={selectedUsers}
             onValueChange={setSelectedUsers}
-            isItemEqualToValue={(item, value) => item.id === value.id}
-        >
-            <ComboboxChips ref={anchor} className="w-full rounded-full">
-                <ComboboxValue>
-                    {(values: UserMinimal[]) => (
-                        <>
-                            {values?.map((user) => (
-                                <ComboboxChip key={user.id} className={"gap-2 border rounded-4xl md:h-10"}>
-                                    <Avatar className={"md:size-8 size-5"}>
-                                        <AvatarImage src={user.avatar ?? undefined} />
-                                        <AvatarFallback>{user.username[0]?.toUpperCase()}</AvatarFallback>
-                                    </Avatar>
-                                    <span className='text-xs'>{user.username}</span>
-                                </ComboboxChip>
-                            ))}
-                            <ComboboxChipsInput
-                                value={query}
-                                onChange={(e) => setQuery(e.target.value)}
-                                placeholder={`${values.length === 0 ? "Search..." : ""}`}
-                                className={"md:h-full h-10 w-full text-lg md:rounded-none rounded-4xl"}
-                                autoFocus
-                            />
-                        </>
-                    )}
-                </ComboboxValue>
-            </ComboboxChips>
-            <ComboboxContent anchor={anchor} className={'md:max-h-96 max-h-40'}>
-                <ComboboxEmpty>{query.length === 0 ? "Type to search users" : "No users found"}</ComboboxEmpty>
-                <ComboboxList className={"animate-[revealFromTop_0.3s_ease-out]"}>
-                    {(item: UserMinimal) => (
-                        <ComboboxItem key={item.id} value={item} className={"md:h-16"}>
-                            <Avatar size="lg">
-                                <AvatarImage src={item.avatar ?? undefined} />
-                                <AvatarFallback>{item.username[0]?.toUpperCase()}</AvatarFallback>
-                            </Avatar>
-                            {item.username}
-                        </ComboboxItem>
-                    )}
-                </ComboboxList>
-            </ComboboxContent>
-        </Combobox>
+            query={query}
+            onQueryChange={setQuery}
+            results={searching ? (data?.results ?? []) : []}
+            loading={isFetching || query.trim() !== debouncedQuery}
+            placeholder={placeholder}
+            emptyText={searching ? "No users found" : "Type to search users"}
+            autoFocus={autoFocus}
+        />
     );
 };
-export default UsersSearchInput
+
+export default UsersSearchInput;

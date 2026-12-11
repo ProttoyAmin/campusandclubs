@@ -11,7 +11,7 @@
 // direction gets its own entry here.
 
 import type { UserMinimal } from "@campus/api";
-import type { ChatResponse, Message, MessageSendDTO } from "@/features/chat/http/chat.http";
+import type { ChatMe, ChatResponse, Message, MessageSendDTO, ReactionSummary } from "@/features/chat/http/chat.http";
 
 /* ------------------------------------------------------------------ */
 /* Client -> Server (SENT)                                             */
@@ -45,6 +45,20 @@ export const ServerEvent = {
     ChatMessageSeen: "chat:message:seen",
     /** Someone else is typing / stopped typing. Never echoed to the typer. */
     ChatTyping: "chat:typing",
+    /** A message changed without being edited (e.g. its media finished uploading). */
+    ChatMessageUpdate: "chat:message:update",
+    /** A message was edited. */
+    ChatMessageEdit: "chat:message:edit",
+    /** A message was deleted for everyone. */
+    ChatMessageDelete: "chat:message:delete",
+    /** I deleted a message for me (sent only to my own tabs). */
+    ChatMessageHide: "chat:message:hide",
+    /** A message was pinned / unpinned. */
+    ChatMessagePin: "chat:message:pin",
+    /** Reactions on a message changed. */
+    ChatReaction: "chat:reaction",
+    /** My own state for a chat changed (pin / mute / archive / unread / deleted), from another tab. */
+    ChatUpdate: "chat:update",
     /** A new notification (likes, follows, ...). */
     NotificationCreated: "notification:created",
     /** Protocol-level error from the consumer. */
@@ -55,7 +69,7 @@ export type ServerEventType = (typeof ServerEvent)[keyof typeof ServerEvent];
 
 export type ChatStartEventData = {
     chat: ChatResponse;
-    message: Message;
+    message: Message | null;
     created: boolean;
 };
 
@@ -67,6 +81,20 @@ export type ChatMessageSeenEventData = {
     message_id: string | null;
     seen_at: string;
 };
+
+export type ChatMessageRefEventData = { chat_id: string; message_id: string };
+
+export type ChatMessageDeleteEventData = ChatMessageRefEventData & { mode: "FOR_EVERYONE" | "FOR_ME" };
+
+export type ChatMessagePinEventData = ChatMessageRefEventData & {
+    is_pinned: boolean;
+    pinned_at: string | null;
+    pinned_by: string | null;
+};
+
+export type ChatReactionEventData = ChatMessageRefEventData & { reactions: ReactionSummary[] };
+
+export type ChatUpdateEventData = { chat_id: string; me: Partial<ChatMe> };
 
 export type ChatTypingEventData = {
     chat_id: string;
@@ -86,6 +114,13 @@ export type ServerEventPayloads = {
     [ServerEvent.ChatMessage]: Message;
     [ServerEvent.ChatMessageSeen]: ChatMessageSeenEventData;
     [ServerEvent.ChatTyping]: ChatTypingEventData;
+    [ServerEvent.ChatMessageUpdate]: Message;
+    [ServerEvent.ChatMessageEdit]: Message;
+    [ServerEvent.ChatMessageDelete]: ChatMessageDeleteEventData;
+    [ServerEvent.ChatMessageHide]: ChatMessageDeleteEventData;
+    [ServerEvent.ChatMessagePin]: ChatMessagePinEventData;
+    [ServerEvent.ChatReaction]: ChatReactionEventData;
+    [ServerEvent.ChatUpdate]: ChatUpdateEventData;
     [ServerEvent.NotificationCreated]: NotificationCreatedEventData;
     [ServerEvent.Error]: { detail?: string };
 };

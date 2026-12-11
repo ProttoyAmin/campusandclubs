@@ -12,6 +12,7 @@ import { StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { hydrate, type DehydratedState } from "@tanstack/react-query";
+import { browserApi } from "@/settings/api/api";
 
 // The browser keeps ONE QueryClient for the tab; everything else reaches it
 // through useQueryClient() under <AppProviders>.
@@ -29,7 +30,7 @@ async function boot() {
   if (state) hydrate(queryClient, state as DehydratedState);
   document.getElementById("__RQ_STATE__")?.remove();
 
-  const routes = createAppRoutes({ env: "browser", queryClient });
+  const routes = createAppRoutes({ env: "browser", queryClient, api: browserApi() });
   await resolveInitialLazyRoutes(routes, window.location);
   const router = createBrowserRouter(routes);
   trackRouterHistory(router);

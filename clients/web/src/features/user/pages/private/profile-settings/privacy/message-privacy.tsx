@@ -7,11 +7,17 @@ import {
     FieldDescription,
     FieldLabel,
 } from "design/components/ui/field"
+import { Separator } from 'design/components/ui/separator';
+import { Spinner } from 'design/components/ui/spinner';
+import { toast } from 'design/components/ui/toast';
 import React from 'react';
-import { useSettingsOutlet } from '@/features/user/context/user-layout-context';
+import type { MessageRequestChoiceEnum } from '@campus/api';
+import ReadReceiptsSwitch from '@/features/chat/components/read-receipts-switch';
+import { usePrivacySettings } from '@/features/user/hooks/settings.hooks';
+import { useUpdatePrivacyMutation } from '@/features/user/mutations/settings';
 
 interface MessagePrivacyOption {
-    value: string;
+    value: MessageRequestChoiceEnum;
     label: string;
     description: string;
 }
@@ -20,28 +26,31 @@ const options: MessagePrivacyOption[] = [
     {
         value: "everyone",
         label: "Everyone",
-        description: "Everyone can message you. Including people who don't follow you.",
+        description: "Anyone can message you. People you don't follow back land in message requests.",
     },
     {
         value: "followers",
         label: "Followers",
-        description: "Only followers can message you. Including people who don't follow you.",
+        description: "Only people who follow you can start a conversation.",
     },
     {
         value: "mutual",
         label: "Mutual",
-        description: "Only mutual followers can message you.",
+        description: "Only people you follow back can message you.",
     },
     {
         value: "none",
         label: "No one",
-        description: "No one can message you.",
+        description: "No one can start a new conversation with you.",
     },
 ];
 
+/** Who may message me, and read receipts. PATCH me/privacy/. */
 const MessagePrivacy = () => {
     const pageHeader = usePageHeader();
-    const [messagePrivacy, setMessagePrivacy] = React.useState<string>('none');
+    const { data: privacy, isLoading } = usePrivacySettings();
+    const update = useUpdatePrivacyMutation();
+
     React.useEffect(() => {
         const id = pageHeader.push(
             <>
@@ -58,24 +67,39 @@ const MessagePrivacy = () => {
             pageHeader.pop(id)
         };
     }, [pageHeader.push, pageHeader.pop]);
+
+    if (isLoading || !privacy) return <Spinner className="mx-auto" />;
+
     return (
-        <div className='h-[calc(100vh-9rem)]'>
-            <RadioGroup defaultValue={messagePrivacy} className="w-fit" onValueChange={(value) => {
-                console.log(value)
-                setMessagePrivacy(value)
-            }}>
-                {options.map((option) => (
-                    <Field orientation="horizontal" key={option.value}>
-                        <RadioGroupItem value={option.value} id={option.value} />
-                        <FieldContent>
-                            <FieldLabel htmlFor={option.value}>{option.label}</FieldLabel>
-                            <FieldDescription>
-                                {option.description}
-                            </FieldDescription>
-                        </FieldContent>
-                    </Field>
-                ))}
-            </RadioGroup>
+        <div className='space-y-6'>
+            <section className="space-y-3">
+                <h2 className="font-semibold text-md">Who can message you</h2>
+                <RadioGroup
+                    value={privacy.message_request_choice}
+                    className="w-fit"
+                    disabled={update.isPending}
+                    onValueChange={(value) =>
+                        update.mutate(
+                            { message_request_choice: value as MessageRequestChoiceEnum },
+                            { onError: () => toast.add({ type: "error", description: "Couldn't update who can message you." }) },
+                        )
+                    }
+                >
+                    {options.map((option) => (
+                        <Field orientation="horizontal" key={option.value}>
+                            <RadioGroupItem value={option.value} id={`messages-${option.value}`} />
+                            <FieldContent>
+                                <FieldLabel htmlFor={`messages-${option.value}`}>{option.label}</FieldLabel>
+                                <FieldDescription>
+                                    {option.description}
+                                </FieldDescription>
+                            </FieldContent>
+                        </Field>
+                    ))}
+                </RadioGroup>
+            </section>
+            <Separator />
+            <ReadReceiptsSwitch initial={privacy.read_receipts} />
         </div>
     )
 }

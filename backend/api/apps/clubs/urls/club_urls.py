@@ -20,27 +20,27 @@ router.register(r'', ClubSettingsViewset, basename='club-settings')
 
 urlpatterns: list[URLPattern | URLResolver] = [
     # before the router include so `media/` isn't taken as a router route
-    path('<uuid:pk>/settings/media/', ClubMediaUploadView.as_view(), name='club_settings_media'),
-    path('<uuid:pk>/settings/', include(router.urls)),
+    path('<int:pk>/settings/media/', ClubMediaUploadView.as_view(), name='club_settings_media'),
+    path('<int:pk>/settings/', include(router.urls)),
     path('permissions/', list_permissions, name='club_permissions_list'),
 
     # ==================== CLUB MANAGEMENT ====================
     #     path('', views.list_clubs, name='list_clubs'),    # ---- checked
     path('', ClubListCreateView.as_view(), name='list_clubs'),    # ---- checked
     path('department-templates/', DepartmentTemplateListView.as_view(), name='club_department_templates'),    # ---- checked
-    # path('<uuid:pk>/', club_info, name='club_info'),
-    path('<uuid:pk>/', ClubRetrieveUpdateDestroyAPIView.as_view(), name='club_info'),
+    # path('<int:pk>/', club_info, name='club_info'),
+    path('<int:pk>/', ClubRetrieveUpdateDestroyAPIView.as_view(), name='club_info'),
 
     #     path('create/', views.create_club, name='create_club'),    # ---- checked
 
     path('test/manager/', views.SuperuserOnlyStrictTestView.as_view(), name='manager_only_test'),
 
-    #     path('<uuid:pk>/stats/', views.club_stats, name='club_stats'),  # NEW
+    #     path('<int:pk>/stats/', views.club_stats, name='club_stats'),  # NEW
 
-    #     path('<uuid:pk>/upload-media/', views.ClubMediaUploadView.as_view(), name='ClubMediaUploadView'),  # NEW
+    #     path('<int:pk>/upload-media/', views.ClubMediaUploadView.as_view(), name='ClubMediaUploadView'),  # NEW
 
-    path('<uuid:pk>/posts/', list_posts, name='list_posts'),
-    path('<uuid:pk>/posts/<uuid:post_id>/', ClubPostRemoveAPIView.as_view(), name='club_post_remove'),
+    path('<int:pk>/posts/', list_posts, name='list_posts'),
+    path('<int:pk>/posts/<uuid:post_id>/', ClubPostRemoveAPIView.as_view(), name='club_post_remove'),
 
     #     # ==================== CLUB SETTINGS ====================
     # #     path('<int:pk>/settings/', views.club_settings, name='club_settings'),  # NEW
@@ -52,7 +52,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     # #          name='delete_club'),  # NEW (soft delete)
 
     # #     # ==================== ANALYTICS & INSIGHTS ====================
-    path('<uuid:pk>/stats/', club_stats, name='club_stats'),  # NEW
+    path('<int:pk>/stats/', club_stats, name='club_stats'),  # NEW
     # #     path('<int:pk>/analytics/', views.club_analytics, name='club_analytics'),  # NEW
     # #     path('<int:pk>/analytics/engagement/', views.engagement_analytics,
     # #          name='engagement_analytics'),  # NEW

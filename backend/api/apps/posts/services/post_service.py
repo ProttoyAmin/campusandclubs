@@ -42,6 +42,31 @@ class PostService(BaseService[Post, PostRepository]):
         if not UserPolicy(viewer, post.author).can_view_posts(viewer=viewer):
             raise PermissionDenied("This account is private.")
 
+    def create_posts(self, *, content, clubs, files=(), media_ids=()) -> list[Post]:
+        """One post per target club (or one personal post), all sharing the
+        same media. New files are stored once by MediaService; `media_ids`
+        reuse the author's earlier uploads."""
+        from django.db import transaction
+        from apps.media.models import MediaRole
+        from apps.media.services import MediaService
+
+        author = self.require_actor()
+        self.ensure_can_post_in(clubs)
+        media = MediaService(actor=author)
+        for file in files:
+            media.validate_file(file)  # fail before anything is created
+
+        with transaction.atomic():
+            posts = [
+                Post.objects.create(author=author, club=club, content=content)
+                for club in (clubs or [None])
+            ]
+            if media_ids:
+                media.reuse(media_ids, targets=posts, role=MediaRole.POST)
+            if files:
+                media.upload_many(files, targets=posts, role=MediaRole.POST)
+        return posts
+
     def ensure_can_post_in(self, clubs) -> None:
         """posts.create (and not timed out) in every club the post goes to."""
         from apps.clubs.policies.club import ClubPolicy

@@ -1,0 +1,5 @@
+{% extends "account/email/base_code.html" %}
+{% load email_ui %}
+{% block preheader %}Your verification code is {{ code }}.{% endblock %}
+{% block content %}{% with heading_text="Confirm your email address" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block intro %}{% email_text %}Enter this code in {{ theme.brand.name }} to confirm that <strong>{{ email }}</strong> is yours.{% endemail_text %}{% endblock %}

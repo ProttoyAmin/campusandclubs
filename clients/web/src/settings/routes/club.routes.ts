@@ -15,6 +15,7 @@ export const clubRoutes = {
       roleMembers: "/clubs/:slug/config/roles/details/:roleId/members/",
       rolePermissions: "/clubs/:slug/config/roles/details/:roleId/permissions/",
       members: "/clubs/:slug/config/members/",
+      emails: "/clubs/:slug/config/emails/",
       requests: {
         base: "/clubs/:slug/config/requests/",
         approved: "/clubs/:slug/config/requests/approved/",

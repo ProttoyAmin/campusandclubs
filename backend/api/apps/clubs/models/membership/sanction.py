@@ -1,4 +1,3 @@
-import uuid
 
 from django.conf import settings
 from django.db import models
@@ -21,7 +20,6 @@ class MemberSanction(models.Model):
                  The user stays a member but can't post, comment or join events.
     """
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     club = models.ForeignKey(
         "clubs.Club", on_delete=models.CASCADE, related_name="sanctions")
     user = models.ForeignKey(

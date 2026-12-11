@@ -1,0 +1,5 @@
+{% extends "account/email/base_notification.html" %}
+{% load email_ui %}
+{% block preheader %}Two-factor sign-in was turned off.{% endblock %}
+{% block content %}{% with heading_text="Two-factor sign-in is off" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block notice %}{% email_text %}Your {{ theme.brand.name }} account no longer asks for an authenticator code when you sign in, and its backup codes stopped working.{% endemail_text %}{% endblock %}

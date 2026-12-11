@@ -9,7 +9,7 @@ from apps.clubs.models import Invite, Membership
 from apps.clubs.models.enums import InviteType
 from django.utils import timezone
 class InviteRoleSerializer(serializers.Serializer):
-    id = serializers.UUIDField(read_only=True)
+    id = serializers.IntegerField(read_only=True)
     name = serializers.CharField(read_only=True)
     color = serializers.CharField(read_only=True)
 
@@ -74,11 +74,11 @@ class InviteCreateSerializer(serializers.Serializer):
     """The club comes from the URL (/clubs/<pk>/invites/); `club_id` in the
     body is ignored. `role_id` (optional) is given to whoever accepts."""
     invite_type = serializers.ChoiceField(InviteType)
-    role_id = serializers.UUIDField(allow_null=True, required=False, default=None)
+    role_id = serializers.IntegerField(allow_null=True, required=False, default=None)
     # Days until it expires (default 30, like the backend default).
     expires_in = serializers.IntegerField(min_value=1, max_value=365, required=False, default=30)
     max_uses = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
-    event_id = serializers.UUIDField(allow_null=True, required=False, default=None)
+    event_id = serializers.IntegerField(allow_null=True, required=False, default=None)
     message = serializers.CharField(max_length=255, required=False, allow_null=True, default=None)
 
     # def __init__(self, *args, **kwargs):

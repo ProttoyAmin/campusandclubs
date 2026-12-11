@@ -1,4 +1,3 @@
-import uuid
 import logging
 from ..repositories import MembershipApplicationRepository
 from ..models import MembershipApplication
@@ -11,7 +10,7 @@ class ApplicationService(BaseService[MembershipApplication, MembershipApplicatio
     repository_class = MembershipApplicationRepository
 
     def get_application(
-        self, club_id: uuid.UUID, application_id: uuid.UUID
+        self, club_id: int, application_id: int
     ) -> MembershipApplication:
         logger.info(f"Getting application for club {club_id} and application {application_id}")
         return self.repository.get_application(club_id=club_id, application_id=application_id)

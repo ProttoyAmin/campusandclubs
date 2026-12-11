@@ -38,7 +38,7 @@ const CommentCard = ({ comment, onReply, size = "lg" }: { comment: Comment, onRe
             <div className="flex flex-row gap-2 justify-between">
                 <div className="flex flex-row gap-2">
                     <Avatar className="w-10 h-10" size={size}>
-                        <AvatarImage src={comment.author?.avatar} />
+                        <AvatarImage src={comment.author?.avatar ?? undefined} />
 
                         <AvatarFallback>
                             {comment.author?.username

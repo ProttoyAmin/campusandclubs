@@ -27,11 +27,12 @@ import {
     type RouteRuntime,
 } from "./router";
 import type { RenderFn } from "../server/contract";
+import { createServerApi } from "@/settings/api/api";
 
 export const render: RenderFn = async (request, options = {}) => {
     // 1. Request-scoped runtime: a fresh cache for exactly this visitor.
     const queryClient = createQueryClient();
-    const runtime: RouteRuntime = { env: "server", queryClient, request };
+    const runtime: RouteRuntime = { env: "server", queryClient, request, api: createServerApi(request) };
 
     // 2. Match the URL and run the matched loaders (they prime `queryClient`).
     const { query, dataRoutes } = createStaticHandler(createAppRoutes(runtime));

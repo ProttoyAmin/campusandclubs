@@ -1,7 +1,6 @@
 from apps.clubs.dtos.club_create import ClubPrivacyJoinModeDTO
 from apps.clubs.models import MembershipScope
 from apps.clubs.dtos.club_create import ClubUpdateSettingsDTO
-import uuid
 from apps.clubs.dtos.club_create import ClubCreateDTO
 from django.utils import timezone
 from django.db.models import (
@@ -37,7 +36,7 @@ class ClubRepository(BaseRepository[Club]):
             | Q(memberships__user=user, memberships__left_at__isnull=True)
         ).distinct()
 
-    def update_club_settings(self, pk: uuid.UUID, dto: ClubUpdateSettingsDTO):
+    def update_club_settings(self, pk: int, dto: ClubUpdateSettingsDTO):
         club = self.get_queryset().get(pk=pk)
         club.privacy = dto.privacy
         club.scope = dto.scope

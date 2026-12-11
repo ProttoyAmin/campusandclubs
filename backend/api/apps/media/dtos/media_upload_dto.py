@@ -1,6 +1,5 @@
 from apps.media.models import MediaRole
 from django.core.files.uploadedfile import UploadedFile
-from uuid import UUID
 from apps.clubs.models import Club
 from dataclasses import dataclass
 from django.core.files.base import File
@@ -17,7 +16,7 @@ class MediaUploadAttrs(TypedDict):
 @dataclass
 class MediaUploaDTO:
     target_type: str
-    object_id: UUID
+    object_id: str  # str(target.pk): UUID or integer
     role: MediaRole
     file: UploadedFile
     # position: int

@@ -10,7 +10,7 @@ admin.site.register(Session)
 
 @admin.register(models.User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ('username', 'id', 'type', 'created_at', 'updated_at', 'is_active')
-    list_filter = ('type', 'created_at', 'is_active')
-    search_fields = ('username', 'email', 'type')
+    list_display = ('username', 'name', 'id', 'created_at', 'updated_at', 'is_active')
+    list_filter = ('is_active', 'is_private', 'created_at')
+    search_fields = ('username', 'name', 'email')
     date_hierarchy = 'created_at'

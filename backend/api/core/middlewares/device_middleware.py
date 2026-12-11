@@ -3,7 +3,7 @@ import secrets
 from typing import Any
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
-from apps.accounts.services.security_service import DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE
+from apps.accounts.services.security.device import DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE
 
 
 class DeviceCookieMiddleware:

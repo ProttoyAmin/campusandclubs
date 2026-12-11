@@ -12,12 +12,12 @@ import {
   FieldError,
   FieldGroup,
 } from "design/components/ui/field";
-import type { AllauthError } from "../../api/auth.client";
+import type { ApiErrorBody } from "../../types";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 type ResetPasswordFormProps = {
   onSubmit: (data: ResetPasswordSchemaType) => void;
-  serverErrors?: AllauthError | null;
+  serverErrors?: ApiErrorBody | null;
   pending: boolean;
 };
 const ResetPasswordForm = (props: ResetPasswordFormProps) => {
@@ -42,7 +42,7 @@ const ResetPasswordForm = (props: ResetPasswordFormProps) => {
                 id="reset-password-form-password"
                 aria-invalid={fieldState.invalid}
                 placeholder="New password"
-                autoComplete="off"
+                autoComplete="new-password"
               />
               {fieldState.invalid && (
                 <FieldError errors={[fieldState.error]} />
@@ -51,7 +51,7 @@ const ResetPasswordForm = (props: ResetPasswordFormProps) => {
                 <FieldError
                   errors={[
                     ...(props.serverErrors.errors || [])
-                      .filter((item) => item.param === "password")
+                      .filter((item) => item.param === "password" || item.param === "password1")
                       .map((item) => new Error(item.message || "")),
                   ]}
                 />
@@ -70,7 +70,7 @@ const ResetPasswordForm = (props: ResetPasswordFormProps) => {
                 type="password"
                 aria-invalid={fieldState.invalid}
                 placeholder="Confirm password"
-                autoComplete="off"
+                autoComplete="new-password"
               />
               {fieldState.invalid && (
                 <FieldError errors={[fieldState.error]} />
@@ -79,7 +79,7 @@ const ResetPasswordForm = (props: ResetPasswordFormProps) => {
                 <FieldError
                   errors={[
                     ...(props.serverErrors.errors || [])
-                      .filter((item) => item.param === "re_password")
+                      .filter((item) => item.param === "re_password" || item.param === "password2")
                       .map((item) => new Error(item.message || "")),
                   ]}
                 />

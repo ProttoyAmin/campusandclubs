@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% load email_ui %}
+{% block preheader %}There's no {{ theme.brand.name }} account for this address.{% endblock %}
+{% block eyebrow %}Account access{% endblock %}
+{% block content %}
+  {% email_heading "No account for this email" %}
+  {% email_text %}Someone, maybe you, tried to sign in or reset a password with <strong>{{ email }}</strong>, but there's no {{ theme.brand.name }} account for it.{% endemail_text %}
+  {% email_text %}If it was you, you can create an account. If not, you can ignore this email.{% endemail_text %}
+  {% if signup_url %}{% email_button "Create an account" signup_url %}{% endif %}
+{% endblock %}

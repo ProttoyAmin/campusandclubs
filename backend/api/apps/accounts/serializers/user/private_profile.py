@@ -1,62 +1,47 @@
-from core.policies.utils import current_user
 from typing import Any
 
 from rest_framework import serializers
 
 from apps.accounts import models
-from apps.connections.models import Follow
+
+from .profile import _avatar, _follow_status, _is_following, _other_viewer, _visible_status
 
 
 class PrivateUserSerializer(serializers.ModelSerializer):
-    """Minimal, safe-to-expose fields for a private/restricted profile."""
+    """The preview of a profile the viewer may not see in full."""
 
     avatar = serializers.SerializerMethodField()
+    following_count = serializers.IntegerField(read_only=True, default=0)
+    follower_count = serializers.IntegerField(read_only=True, default=0)
+    user_post_count = serializers.IntegerField(read_only=True, default=0)
     is_following = serializers.SerializerMethodField()
     follow_status = serializers.SerializerMethodField()
     can_view_profile = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         model = models.User
         fields = [
-            "id", "username", "first_name", "last_name", "avatar",
+            "id", "username", "name", "avatar",
             "following_count", "follower_count", "user_post_count", "status", "created_at",
-            "is_private", "is_following", "follow_status", 'can_view_profile',
+            "is_private", "is_following", "follow_status", "can_view_profile",
         ]
+        read_only_fields = fields
 
-    def get_avatar(self, obj: models.User):
+    def get_avatar(self, obj: models.User) -> str | None:
+        return _avatar(obj)
 
-        if  obj.avatar: return obj.avatar
-
-        from apps.media.serializers import MediaListSerializer
-        media = obj.media.filter(role="avatar").first()
-
-        if not media:
-            return obj.avatar
-
-        serializer = MediaListSerializer(media, context=self.context)
-        return serializer.data['file']['url']
+    def get_status(self, obj: models.User) -> str | None:
+        return _visible_status(self.context, obj)
 
     def get_is_following(self, obj: models.User) -> bool:
-        request = self.context.get("request")
-        if request and request.user.is_authenticated:
-            return obj.is_followed_by(request.user)
-        return False
+        viewer = _other_viewer(self.context, obj)
+        return _is_following(viewer, obj) if viewer else False
 
     def get_follow_status(self, obj: models.User) -> Any | None:
-        request = self.context.get("request")
-        if request and request.user.is_authenticated:
-            return Follow.get_follow_status(request.user, obj)
-        return None
-    
+        viewer = _other_viewer(self.context, obj)
+        return _follow_status(viewer, obj) if viewer else None
+
     def get_can_view_profile(self, obj: models.User) -> bool:
-        """Can current user view this profile?"""
-        from apps.accounts.policies.user import UserPolicy
-        request = self.context.get('request')
-        if request:
-            if request.user.is_authenticated:
-                policy = UserPolicy(current_user(request), obj)
-                return policy.can_view_profile(viewer=request.user)
-            else:
-                # Anonymous users - only public profiles
-                return not obj.is_private
-        return not obj.is_private
+        # Only ever rendered when the answer is no.
+        return False

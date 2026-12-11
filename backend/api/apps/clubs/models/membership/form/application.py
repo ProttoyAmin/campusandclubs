@@ -1,14 +1,12 @@
 from django.db import models
 from django.conf import settings
 
-import uuid
 from .enums import ApplicationStatus
 
 
 class MembershipApplication(models.Model):
     """One user's submission to join a club. Not a Membership yet."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     club = models.ForeignKey(
         "clubs.Club", on_delete=models.CASCADE, related_name="applications"
     )

@@ -4,7 +4,7 @@ from apps.clubs.serializer.membership.m_serializers import MembershipSerializer,
 
 
 class RoleSerializer(serializers.ModelSerializer):
-    id = serializers.UUIDField(read_only=True)
+    id = serializers.IntegerField(read_only=True)
     user_count = serializers.SerializerMethodField(read_only=True)
     rank = serializers.SerializerMethodField(read_only=True)
 
@@ -26,7 +26,7 @@ class RoleSerializer(serializers.ModelSerializer):
 
 
 class RoleDetailSerializer(serializers.ModelSerializer):
-    id = serializers.UUIDField(read_only=True)
+    id = serializers.IntegerField(read_only=True)
     user_count = serializers.SerializerMethodField(read_only=True)
     rank = serializers.SerializerMethodField(read_only=True)
     memberships = serializers.SerializerMethodField(read_only=True)

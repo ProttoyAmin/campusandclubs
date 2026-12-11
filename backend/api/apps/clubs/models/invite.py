@@ -1,6 +1,5 @@
 from rest_framework.exceptions import ValidationError
 import secrets
-import uuid
 from datetime import timedelta
 from typing import Any
 from django.db import models
@@ -24,8 +23,6 @@ class Invite(models.Model):
       - Attending an Event (even by non-members / outsiders)
     """
 
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False, unique=True)
     invite_type = models.CharField(
         max_length=10, choices=InviteType)
 

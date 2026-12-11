@@ -1,31 +1,62 @@
-from .profile import UserSerializer, UserProfileSerializer, UserSessionsSerializer, RevokeSessionSerializer
-
+from .change_password_serializer import ChangePasswordSerializer
 from .club_membership import UserClubMembershipSerializer
+from .email import (
+    ConfirmCodeSerializer,
+    EmailCodeSentSerializer,
+    EmailConfirmedSerializer,
+    EmailSerializerInput,
+    UserEmailSerializer,
+)
+from .preferences_serializer import UserPreferencesSerializer
 from .private_profile import PrivateUserSerializer
-from .email import UserEmailSerializer, EmailSerializerInput, ConfirmCodeSerializer, MakeEmailPrimaryInput
-
-from .update_serializers import (
-    UserSetPrivacySerializer,
-    UserMessagePreference,
-    UserStatusPreferenceSerializer
+from .profile import UserMinimalSerializer, UserProfileSerializer, UserSessionSerializer, UserUpdateSerializer
+from .sessions import RevokeSessionSerializer, UserSessionsSerializer
+from .social_serializers import ConnectedProviderSerializer, DisconnectProviderSerializer, ProviderTokenSerializer
+from .account import DeactivateAccountSerializer, DeleteAccountSerializer
+from .privacy import BlockedProfileSerializer, PrivacySettingsSerializer
+from .two_factor import (
+    AuthenticatorSetupSerializer,
+    RecoveryCodesSerializer,
+    TwoFactorCodeSerializer,
+    TwoFactorStatusSerializer,
 )
 
-
 __all__ = [
-    'UserSetPrivacySerializer',
-    'UserMessagePreference',
-    'UserStatusPreferenceSerializer',
-
-    
-    'UserSerializer',
-    'UserSessionsSerializer',
+    # profiles
+    'UserMinimalSerializer',
     'UserProfileSerializer',
-    'UserClubMembershipSerializer',
     'PrivateUserSerializer',
-    'RevokeSessionSerializer',
+    'UserUpdateSerializer',
+    'UserSessionSerializer',
+    'UserClubMembershipSerializer',
 
+    # preferences
+    'UserPreferencesSerializer',
+    'PrivacySettingsSerializer',
+    'BlockedProfileSerializer',
+
+    # account
+    'DeactivateAccountSerializer',
+    'DeleteAccountSerializer',
+
+    # two-factor
+    'TwoFactorStatusSerializer',
+    'AuthenticatorSetupSerializer',
+    'RecoveryCodesSerializer',
+    'TwoFactorCodeSerializer',
+
+    # credentials
     'UserEmailSerializer',
     'EmailSerializerInput',
+    'EmailCodeSentSerializer',
+    'EmailConfirmedSerializer',
+    'ConnectedProviderSerializer',
     'ConfirmCodeSerializer',
-    'MakeEmailPrimaryInput'
+    'ChangePasswordSerializer',
+    'ProviderTokenSerializer',
+    'DisconnectProviderSerializer',
+
+    # devices
+    'UserSessionsSerializer',
+    'RevokeSessionSerializer',
 ]

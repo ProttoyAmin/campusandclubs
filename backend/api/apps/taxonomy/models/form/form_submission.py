@@ -1,4 +1,3 @@
-import uuid
 from django.db import models
 from django.conf import settings
 
@@ -13,7 +12,6 @@ class FormSubmission(models.Model):
     etc.).
     """
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     form = models.ForeignKey(
         "taxonomy.Form", on_delete=models.CASCADE, related_name="submissions"
     )

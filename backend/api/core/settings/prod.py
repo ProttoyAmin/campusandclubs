@@ -1,7 +1,7 @@
 from os import getenv
 
 from .base import *  # noqa: F401,F403
-from urllib.parse import urlparse, parse_qsl
+from .database import database_from_url
 
 DEBUG = False
 
@@ -42,18 +42,21 @@ CSRF_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# The app runs behind a reverse proxy (Nginx), so REMOTE_ADDR is the proxy.
+# allauth rate limits count per client IP; without this every visitor would
+# share the proxy's IP and one busy minute would lock everyone out. It reads
+# the client IP from X-Forwarded-For, trusting this many proxies. Use 2 if
+# Cloudflare (or another proxy) sits in front of Nginx.
+ALLAUTH_TRUSTED_PROXY_COUNT = int(getenv("TRUSTED_PROXY_COUNT", "1"))
 
-tmpPostgres = urlparse(getenv("PG_DATABASE_URL"))
+
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": tmpPostgres.path.replace('/', ''),      #type: ignore # // priority: low
-        "USER": tmpPostgres.username,
-        "PASSWORD": tmpPostgres.password,
-        "HOST": tmpPostgres.hostname,
-        "PORT": tmpPostgres.port,
-        "OPTIONS": dict(parse_qsl(tmpPostgres.query)),      #type: ignore # // priority: low
-    }
+    "default": database_from_url(
+        getenv("PG_DATABASE_URL", ""),
+        conn_max_age=int(getenv("DB_CONN_MAX_AGE", "60")),
+        # Neon's "-pooler" host runs PgBouncer in transaction mode.
+        disable_server_side_cursors=True,
+    )
 }
 
 HEADLESS_FRONTEND_URLS = {
@@ -67,9 +70,26 @@ HEADLESS_FRONTEND_URLS = {
 # verified — fine in prod, not fine for local testing (see dev.py).
 EMAIL_BACKEND = "anymail.backends.resend.EmailBackend"
 ANYMAIL = {
-    "RESEND_API_KEY": getenv("RESEND_API_KEY"),
+    k: v for k, v in {
+        "RESEND_API_KEY": getenv("RESEND_API_KEY"),
+        # Webhook signing secrets from the Resend dashboard (Webhooks -> your
+        # endpoint -> Signing secret). Anymail rejects unsigned posts once set.
+        #   tracking: https://<api>/api/v1/communications/anymail/resend/tracking/
+        #   inbound:  https://<api>/api/v1/communications/anymail/resend/inbound/
+        "RESEND_SIGNING_SECRET": getenv("RESEND_SIGNING_SECRET"),
+        "RESEND_INBOUND_SECRET": getenv("RESEND_INBOUND_SECRET"),
+        # Optional extra basic auth ("user:password") on the webhook URLs.
+        "WEBHOOK_SECRET": getenv("ANYMAIL_WEBHOOK_SECRET"),
+    }.items() if v
 }
 DEFAULT_FROM_EMAIL = "onboarding@resend.dev"
+
+# How apps.communications sends (see apps/communications/delivery):
+# "resend" | "console" | "smtp". Django's EMAIL_BACKEND above stays for allauth.
+EMAIL_DELIVERY_STRATEGY = getenv("EMAIL_DELIVERY_STRATEGY", "resend")
+# Send inline after the request commits (False) or through Celery's
+# send_email_task / send_email_chunk_task (True). Turn on once a worker runs.
+EMAIL_SEND_ASYNC = False
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
@@ -77,7 +97,8 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "apps.accounts.config.authentication.CookieJWTAuthentication",
+        # Sessions for the web app. For the mobile app add allauth's
+        # "allauth.headless.contrib.rest_framework.authentication.JWTTokenAuthentication".
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -131,6 +152,11 @@ CHANNEL_LAYERS = {
 # Storage / Media                           :TODO
 # --------------------------------------------------------------------------
 MEDIA_STORAGE_BACKEND = "cloudinary"
+
+# Turn on once a Celery worker and broker run in prod: uploads are then staged
+# on local disk (MEDIA_STAGING_ROOT) and stored on Cloudinary by the worker.
+MEDIA_PROCESS_ASYNC = False
+MEDIA_STAGING_ROOT = BASE_DIR / "storage" / "staging"
 STORAGES = {
     "default": {
         "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",

@@ -17,11 +17,11 @@ from core.views import ServiceMixin
 from core.pagination import StandardResultsSetPagination
 from rest_framework.parsers import MultiPartParser, FormParser
 
+
 class PostListCreateView(ServiceMixin[PostService], generics.ListCreateAPIView[Post]):
     service_class = PostService
     pagination_class = StandardResultsSetPagination
     parser_classes = [MultiPartParser, FormParser]
-
 
     def get_queryset(self) -> QuerySet[Post]:
         return self.get_service(self.request).list_posts()
@@ -40,75 +40,32 @@ class PostListCreateView(ServiceMixin[PostService], generics.ListCreateAPIView[P
             )
             page = self.paginate_queryset(queryset)
             return self.get_paginated_response(PostSerializer(page, many=True).data)
-        
+
         if param == "False":
             queryset = self.get_service(request).list_posts().filter(
                 media__isnull=True
             )
             page = self.paginate_queryset(queryset)
             return self.get_paginated_response(PostSerializer(page, many=True).data)
-        
+
         return super().list(request, *args, **kwargs)
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
-        from django.db import transaction
-        from apps.media.models import Media, MediaRole
-        from apps.posts.models import Post
-        from django.contrib.contenttypes.models import ContentType
-        import cloudinary
-        from apps.clubs.models import Club
-        from apps.media.services import MediaService
-
+        """Multipart: content, clubs, media (one or more files), media_ids
+        (the author's earlier uploads). See PostService.create_posts."""
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+        data = serializer.validated_data
 
-        media: UploadedFile | None = serializer.validated_data.pop('media')
-        clubs: list[Club] = serializer.validated_data.pop('clubs') or []
-        content = serializer.validated_data.pop('content')
-
-        # posts.create in every target club, and not timed out there
-        self.get_service(request).ensure_can_post_in(clubs)
-
-
-        upload = None
-        media_svc = MediaService(request)
-        
-        if media:
-            if media.content_type.startswith("video"):
-                upload = media_svc.upload_video_to_cloudinary(
-                    file=media, 
-                    folder=f"posts/{request.user.username}", 
-                    file_name=media.name
-                )
-            elif media.content_type.startswith("image"):
-                upload = media_svc.upload_to_cloudinary(
-                    file=media, 
-                    folder=f"posts/{request.user.username}", 
-                    file_name=media.name
-                )
-
-        targets = clubs if clubs else [None]
-        posts = []
-        with transaction.atomic():
-            for club in targets:
-                post = Post.objects.create(
-                    author=request.user,
-                    club=club,
-                    content=content,
-                )
-                if upload:
-                    media_svc.upload(
-                        upload=upload, 
-                        role=MediaRole.POST, 
-                        content_type=ContentType.objects.get_for_model(post), 
-                        object_id=post.id, 
-                        original_file_name=media.name
-                    )
-                posts.append(post)
-
+        posts = self.get_service(request).create_posts(
+            content=data.get('content'),
+            clubs=data.get('clubs') or [],
+            files=data.get('media') or [],
+            media_ids=data.get('media_ids') or [],
+        )
         return Response(
-            {"message": "Post created successfully", "data": PostSerializer(posts, many=True).data},
+            {"message": "Post created successfully",
+             "data": PostSerializer(posts, many=True, context=self.get_serializer_context()).data},
             status=status.HTTP_201_CREATED,
         )
 

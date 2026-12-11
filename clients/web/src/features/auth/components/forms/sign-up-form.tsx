@@ -10,11 +10,10 @@ import {
   FieldGroup,
 } from "design/components/ui/field";
 import { Spinner } from "design/components/ui/spinner";
-import type { SignUpError } from "../../api/auth.client";
+import type { ApiErrorBody } from "../../types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Separator } from "design/components/ui/separator";
-import googleIconLogo from "../../../../assets/google-icon-logo.svg";
-import { useSocials } from "../../hooks/session.hook";
+import { GoogleButton } from "../google-button";
 import { Link } from "react-router-dom";
 import { routes } from "@/settings/routes";
 import PasswordInput from "@/shared/components/password-input";
@@ -22,11 +21,10 @@ import PasswordInput from "@/shared/components/password-input";
 type SignUpFormProps = {
   onSubmit: (data: SignUpSchemaType) => void;
   pending: boolean;
-  serverErrors?: SignUpError;
+  serverErrors?: ApiErrorBody | null;
 };
 
 const SignUpForm: React.FC<SignUpFormProps> = (props: SignUpFormProps) => {
-  const { socialLogin } = useSocials();
   const form = useForm<SignUpSchemaType>({
     resolver: zodResolver(signUpSchema),
     mode: "onChange",
@@ -196,29 +194,7 @@ const SignUpForm: React.FC<SignUpFormProps> = (props: SignUpFormProps) => {
         </FieldGroup>
       </form>
       <Separator className="my-4" />
-      <div className="flex gap-2 items-center">
-        <Button
-          type="button"
-          variant="glass"
-          className={"rounded-full w-full"}
-          size="lg"
-          onClick={() => {
-            socialLogin.mutate("google");
-          }}
-        >
-          {socialLogin.isPending && (
-            <Spinner className="size-4" data-icon="inline-start" />
-          )}
-          <img
-            src={googleIconLogo}
-            alt=""
-            className="mr-2"
-            width={14}
-            height={14}
-          />{" "}
-          Google
-        </Button>
-      </div>
+      <GoogleButton disabled={props.pending} label="Sign up with Google" />
     </CardContent>
   );
 };

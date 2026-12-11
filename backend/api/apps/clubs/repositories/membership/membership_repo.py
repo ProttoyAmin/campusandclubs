@@ -215,8 +215,7 @@ class MembershipRepository(BaseRepository[Membership]):
             qs = qs.filter(
                 Q(user__username__icontains=search)
                 | Q(user__email__icontains=search)
-                | Q(user__first_name__icontains=search)
-                | Q(user__last_name__icontains=search)
+                | Q(user__name__icontains=search)
             )
 
         sort_map = {"username": "user__username", "role": "role__name"}

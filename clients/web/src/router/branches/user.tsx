@@ -7,13 +7,18 @@ import type { UserProfile } from "@campus/api";
  * Loads the profile for its meta. Same key and fetcher as `useUser(username)`,
  * so the profile page reads it from the cache instead of fetching it again.
  */
-const userLoader: NodeLoader = ({ params }, { queryClient, env }) =>
+const userLoader: NodeLoader = ({ params }, { queryClient, env, api }) =>
     loadForMeta(async () => {
-        const { accounts } = await import("@/features/user/services/account.service");
+        const { UserClient } = await import("@/features/user/api/user.client");
+        // This runtime's client: per request on the server, the tab's in the browser.
+        const http = new UserClient(api.v1.user);
         return queryClient.ensureQueryData({
-            // Server = logged-out view, cached apart from the signed-in one.
+            // Server copy kept apart from the browser one (see clubLoader).
             queryKey: env === "server" ? ["users", params.username, "public"] : ["users", params.username],
-            queryFn: () => accounts.user.userByUsername(params.username!),
+            queryFn: async () => {
+                const res = await http.getUser(params.username!);
+                return res.status === 404 ? null : res.data;
+            },
         });
     });
 
@@ -21,7 +26,7 @@ const userLoader: NodeLoader = ({ params }, { queryClient, env }) =>
 const userProfileMeta: MetaDescriptor = ({ params, data }) => {
     const user = data as Partial<UserProfile> | null;
     const handle = `@${user?.username ?? params.username ?? "profile"}`;
-    const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
+    const name = user?.name ?? "";
     return {
         title: pageTitle(name ? `${name} (${handle})` : handle),
         description: metaDescription(user?.bio),
@@ -149,6 +154,20 @@ export const settingsBranch: RouteNode[] = [
         "Password",
         () =>
             import("@/features/user/pages/private/profile-settings/account/passwords-page"),
+    ),
+    settingsPage(
+        "user-settings-account-preference",
+        routes.settings.account.preference,
+        "Preferences",
+        () =>
+            import("@/features/user/pages/private/profile-settings/account/preference"),
+    ),
+    settingsPage(
+        "user-settings-account-connections",
+        routes.settings.account.connections,
+        "Connected accounts",
+        () =>
+            import("@/features/user/pages/private/profile-settings/account/connections-page"),
     ),
     settingsPage(
         "user-settings-account-email",

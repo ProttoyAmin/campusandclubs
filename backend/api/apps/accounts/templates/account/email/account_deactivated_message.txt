@@ -1,0 +1,4 @@
+{% extends "account/email/base_notification.txt" %}
+{% load i18n %}
+
+{% block notification_message %}{% autoescape off %}{% blocktrans %}Your account was disabled and signed out everywhere. Sign in again to turn it back on.{% endblocktrans %}{% endautoescape %}{% endblock notification_message %}

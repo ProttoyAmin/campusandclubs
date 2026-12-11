@@ -1,0 +1,10 @@
+{% extends "emails/base.html" %}
+{% load email_ui %}
+{% block preheader %}You already have an account with this address.{% endblock %}
+{% block eyebrow %}Account access{% endblock %}
+{% block content %}
+  {% email_heading "You already have an account" %}
+  {% email_text %}Someone, maybe you, tried to sign up with <strong>{{ email }}</strong>, but an account with this address already exists.{% endemail_text %}
+  {% email_text %}If you forgot your password, you can reset it. If this wasn't you, you can ignore this email.{% endemail_text %}
+  {% if password_reset_url %}{% email_button "Reset my password" password_reset_url %}{% endif %}
+{% endblock %}

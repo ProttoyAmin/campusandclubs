@@ -54,8 +54,7 @@ def list_members(request, pk):
         memberships = memberships.filter(
             Q(user__username__icontains=search) |
             Q(user__email__icontains=search) |
-            Q(user__first_name__icontains=search) |
-            Q(user__last_name__icontains=search)
+            Q(user__name__icontains=search)
         )
 
     # Sorting
@@ -149,8 +148,7 @@ def member_detail(request, pk: str, user_id: str):
             'id': str(user.id),
             'username': user.username,
             'email': user.email,
-            'first_name': user.first_name,
-            'last_name': user.last_name,
+            'name': user.name,
             'profile_picture': user.profile_picture.url if user.profile_picture else None,
             'joined_at': membership.joined_at,
             'left_at': membership.left_at,
@@ -562,8 +560,7 @@ def search_members(request, pk):
     ).filter(
         Q(user__username__icontains=query) |
         Q(user__email__icontains=query) |
-        Q(user__first_name__icontains=query) |
-        Q(user__last_name__icontains=query)
+        Q(user__name__icontains=query)
     ).select_related('user', 'club').order_by('user__username')
 
     serializer = serializers.MembershipSerializer(
@@ -670,8 +667,7 @@ def role_users(request, pk, role_id):
             'user_id': membership.user.id,
             'username': membership.user.username,
             'email': membership.user.email,
-            'first_name': membership.user.first_name,
-            'last_name': membership.user.last_name,
+            'name': membership.user.name,
             'profile_picture': membership.user.profile_picture.url if membership.user.profile_picture else None,
             'joined_at': membership.joined_at
         })
@@ -726,8 +722,7 @@ def role_users_by_name(request, pk, role_name):
             'user_id': membership.user.id,
             'username': membership.user.username,
             'email': membership.user.email,
-            'first_name': membership.user.first_name,
-            'last_name': membership.user.last_name,
+            'name': membership.user.name,
             'profile_picture': membership.user.profile_picture.url if membership.user.profile_picture else None,
             'joined_at': membership.joined_at
         })

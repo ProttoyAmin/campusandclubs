@@ -5,14 +5,14 @@ from apps.clubs.viewss.membership import MemberDetailAPIView, list_members, memb
 
 urlpatterns: list[URLPattern | URLResolver] = [
     #     # ==================== MEMBER MANAGEMENT ====================
-    path('<uuid:pk>/members/', list_members,
+    path('<int:pk>/members/', list_members,
          name='list_members'),    # ---- checked
-    path('<uuid:pk>/members/search/', search_members,
+    path('<int:pk>/members/search/', search_members,
          name='search_members'),  # NEW
-    path('<uuid:pk>/members/<uuid:user_id>/', member_detail,
+    path('<int:pk>/members/<uuid:user_id>/', member_detail,
          name='member_detail'),  # NEW
     # after search/ and <uuid:user_id>/ so those win; any other segment is a username
-    path('<uuid:pk>/members/<str:username>/', MemberDetailAPIView.as_view(),
+    path('<int:pk>/members/<str:username>/', MemberDetailAPIView.as_view(),
          name='membership_detail'),
     # path('<int:pk>/members/<int:user_id>/role/',
     #      views_members_views.update_member_role, name='update_member_role'),

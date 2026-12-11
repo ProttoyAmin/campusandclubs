@@ -10,9 +10,9 @@ import { useNavigate } from 'react-router-dom';
 import { Skeleton } from 'design/components/ui/skeleton';
 
 type ChatLayoutHeaderProps = {
-    chat: ChatResponse;
+    chat?: ChatResponse;
     isLoading: boolean;
-    currentUserId: string
+    currentUserId?: string
 }
 
 export const ChatLayoutHeaderSkeleton = () => {
@@ -32,7 +32,7 @@ const MAX_VISIBLE = 2;
 
 const ChatLayoutHeader = ({ chat, currentUserId, isLoading }: ChatLayoutHeaderProps) => {
     const navigate = useNavigate();
-    const participants = chat?.participants?.filter((p) => p.user.id !== currentUserId)
+    const participants = chat?.participants?.filter((p) => p.user.id !== currentUserId) ?? []
 
     if (isLoading) return <ChatLayoutHeaderSkeleton />
 
@@ -100,7 +100,7 @@ const ChatLayoutHeader = ({ chat, currentUserId, isLoading }: ChatLayoutHeaderPr
                 size={"icon-lg"}
                 className={"absolute right-2 rounded-full"}
                 onClick={() => {
-                    navigate(paths.private.chat.info(chat.id))
+                    if (chat) navigate(paths.private.chat.info(chat.id))
                 }}
             >
                 <HugeiconsIcon icon={EllipsisIcon} className='size-6' />

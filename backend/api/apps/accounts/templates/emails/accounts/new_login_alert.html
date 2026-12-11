@@ -1,0 +1,27 @@
+{% extends "emails/base.html" %}
+{% load email_ui %}
+
+{% block preheader %}Your account was accessed from {{ device }}.{% endblock %}
+{% block eyebrow %}Account security notification{% endblock %}
+
+{% block content %}
+  {% email_badge "New sign-in" tone="success" %}
+  {% email_heading "New sign-in to your account" %}
+  {% email_text %}Hey {{ username }},{% endemail_text %}
+  {% email_text %}Your {{ theme.brand.name }} account was just accessed from a new device. If this was you, no action is needed.{% endemail_text %}
+
+  {% email_panel "Sign-in details" %}
+    {% email_detail "Device" device %}
+    {% email_detail "IP address" ip_address %}
+    {% email_detail "Time" login_time last=True %}
+  {% endemail_panel %}
+
+  {% email_section "Wasn't you?" %}
+    {% email_text %}If you don't recognize this activity, your account may be compromised. Report this sign-in and secure your account immediately.{% endemail_text %}
+    {% email_button "Secure my account" security_link tone="danger" %}
+  {% endemail_section %}
+
+  {% email_text "" "muted" %}If you recognize this sign-in, you can safely ignore this email. We recommend keeping your account credentials private and using a unique password.{% endemail_text %}
+{% endblock %}
+
+{% block footer_note %}This is an automated security notification from {{ theme.brand.name }}. Please do not reply to this email.{% endblock %}

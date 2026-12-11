@@ -1,38 +1,29 @@
-from .login import LoginView, ConfirmLoginCodeView, RequestLoginCodeView, ResendLoginCodeView
-from .register import SignUpView
-from .request_info import get_request_object, get_session_object
-from .refresh_view import RefreshTokenView
-from .session import SessionView, ConfigAPIView
-from .reset_password import reset_password_view, PasswordResetRequestView, PasswordResetConfirmView, PasswordResetVerifyView
-from .email_verification_code import (
-    ConfirmEmailCodeView,
-    ResendEmailCodeView
-)
-from .social_views import ProviderSignupView, ProviderLoginView
+from .csrf import csrf_token_view
+from .login import ConfirmLoginCodeView, LoginView, RequestLoginCodeView, ResendLoginCodeView
+from .password_reset import PasswordResetConfirmView, PasswordResetRequestView, PasswordResetVerifyView
+from .reauthenticate import ReauthenticateView
+from .session import ConfigAPIView, LogoutView, SessionView
+from .signup import ConfirmEmailCodeView, ResendEmailCodeView, SignUpView
+from .social import ProviderLoginView, ProviderSignupView
+from .two_factor import TwoFactorAuthenticateView
 
 __all__ = [
+    'csrf_token_view',
+    'ConfigAPIView',
+    'SessionView',
+    'LogoutView',
     'LoginView',
     'RequestLoginCodeView',
     'ConfirmLoginCodeView',
     'ResendLoginCodeView',
-
-    'ProviderSignupView',
-    'ProviderLoginView',
-
     'SignUpView',
     'ConfirmEmailCodeView',
     'ResendEmailCodeView',
-
-    'reset_password_view',
     'PasswordResetRequestView',
-    'PasswordResetConfirmView',
     'PasswordResetVerifyView',
-
-    'RefreshTokenView',
-
-    'get_request_object',
-    'get_session_object',
-
-    'SessionView',
-    'ConfigAPIView'
+    'PasswordResetConfirmView',
+    'ProviderLoginView',
+    'ProviderSignupView',
+    'ReauthenticateView',
+    'TwoFactorAuthenticateView',
 ]

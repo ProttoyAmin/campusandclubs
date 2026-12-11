@@ -17,12 +17,11 @@
  *  useRevokeOtherSessions()     -> useRevokeOtherSessionsMutation
  *      features/user/pages/private/profile-settings/account/sessions-page.tsx
  */
-import type { AxiosResponse } from "axios";
-import type { PatchedUserProfileRequest, UserEmail } from "@campus/api";
+import type { PatchedUserUpdateRequest, UserEmail } from "@campus/api";
 import type { ChangePasswordSchemaType } from "validation/auth";
 import type { AppError } from "@/settings/app/error";
-import type { AllauthError } from "@/features/auth/api/auth.client";
-import type { AppSession } from "@/features/auth/services/authentication";
+import type { ApiErrorBody as AllauthError, AppSession } from "@/features/auth/types";
+import { clearUserCache } from "@/config/query-client";
 import { authKeys } from "@/features/auth/queries/keys";
 import { useFeatureMutation, type MutationOverrides } from "@/shared/query/define-mutation";
 import { useQueryClient } from "@tanstack/react-query";
@@ -44,7 +43,7 @@ export function useAddEmailMutation(overrides?: MutationOverrides<UserEmailList,
     );
 }
 
-export function useDeleteEmailMutation(overrides?: MutationOverrides<UserEmail[], Err, string>) {
+export function useDeleteEmailMutation(overrides?: MutationOverrides<UserEmailList, Err, string>) {
     return useFeatureMutation(
         { mutationFn: (email: string) => accounts.delete_email(email), invalidates: emails },
         overrides,
@@ -71,25 +70,30 @@ export function useRequestEmailVerificationMutation(
 }
 
 export function useVerifyAccountEmailMutation(
-    overrides?: MutationOverrides<AxiosResponse<void>, Err, string>,
+    overrides?: MutationOverrides<Data<typeof accounts.verify_email>, Err, string>,
 ) {
     return useFeatureMutation(
-        { mutationFn: (key: string) => accounts.verify_email(key), invalidates: emails },
+        { mutationFn: (code: string) => accounts.verify_email(code), invalidates: emails },
         overrides,
     );
 }
 
 export function useResendEmailVerificationMutation(
-    overrides?: MutationOverrides<AxiosResponse<void>, Err, void>,
+    overrides?: MutationOverrides<Data<typeof accounts.resend_email_verification>, Err, string>,
 ) {
     return useFeatureMutation(
-        { mutationFn: () => accounts.resend_email_verification(), invalidates: emails },
+        { mutationFn: (email: string) => accounts.resend_email_verification(email) },
         overrides,
     );
 }
 
 /* -------------------------------- password ------------------------------- */
 
+/**
+ * Change or set the password. The backend signs this session out afterwards
+ * (ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE), so the returned state is written to
+ * the session query; when it says "signed out" the user's cache is dropped.
+ */
 export function useChangePasswordMutation(
     overrides?: MutationOverrides<AppSession, Err, ChangePasswordSchemaType>,
 ) {
@@ -100,7 +104,10 @@ export function useChangePasswordMutation(
             // reads that from THIS client's session, not from a global one.
             mutationFn: (data: ChangePasswordSchemaType) =>
                 accounts.password_change(data, queryClient.getQueryData<AppSession>(authKeys.session)),
-            invalidates: () => [authKeys.session],
+            onSettledCache: (qc, session) => {
+                if (!session.data.authenticated) clearUserCache(qc);
+                qc.setQueryData(authKeys.session, session);
+            },
         },
         overrides,
     );
@@ -110,11 +117,11 @@ export function useChangePasswordMutation(
 
 /** Refreshes every user key (lists, profiles, me), since names/avatars show everywhere. */
 export function useUpdateProfileMutation(
-    overrides?: MutationOverrides<Data<typeof accounts.user.update>, AppError, PatchedUserProfileRequest>,
+    overrides?: MutationOverrides<Data<typeof accounts.user.update>, AppError, PatchedUserUpdateRequest>,
 ) {
     return useFeatureMutation(
         {
-            mutationFn: (data: PatchedUserProfileRequest) => accounts.user.update(data),
+            mutationFn: (data: PatchedUserUpdateRequest) => accounts.user.update(data),
             invalidates: () => [userKeys.all()],
         },
         overrides,
@@ -124,11 +131,11 @@ export function useUpdateProfileMutation(
 /* -------------------------------- sessions ------------------------------- */
 
 export function useRevokeSessionMutation(
-    overrides?: MutationOverrides<Data<typeof accounts.user.revoke_session>, AppError, string>,
+    overrides?: MutationOverrides<Data<typeof accounts.user.revoke_session>, AppError, number>,
 ) {
     return useFeatureMutation(
         {
-            mutationFn: (sessionId: string) => accounts.user.revoke_session(sessionId),
+            mutationFn: (sessionId: number) => accounts.user.revoke_session(sessionId),
             invalidates: () => [userKeys.sessions()],
         },
         overrides,
@@ -146,3 +153,5 @@ export function useRevokeOtherSessionsMutation(
         overrides,
     );
 }
+
+export * from "./settings";

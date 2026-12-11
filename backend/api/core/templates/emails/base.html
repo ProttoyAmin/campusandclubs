@@ -1,0 +1,46 @@
+{% comment %}
+  The layout every email in the project extends, whatever app sends it.
+  Colours, fonts and spacing come from the design tokens in `theme`
+  (core/design/tokens.py + settings.DESIGN_SYSTEM + settings.EMAIL_THEME);
+  reusable pieces come from {% load email_ui %} (core/design/templatetags/email_ui.py).
+  See docs/design-system.md.
+
+  Blocks to fill in:
+    title        <title> and the default heading; defaults to the subject
+    preheader    the grey preview line inbox lists show after the subject
+    eyebrow      the small line under the brand name in the header
+    content      the email itself
+    footer_note  why the person got this email
+{% endcomment %}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <title>{% block title %}{{ subject }}{% endblock %}</title>
+  </head>
+  <body style="margin: 0; padding: {{ theme.space.page }}; background-color: {{ theme.color.background }}; font-family: {{ theme.font.family }}; color: {{ theme.color.text }}">
+    <div data-preheader style="display: none; max-height: 0; overflow: hidden; opacity: 0">{% block preheader %}{% endblock %}</div>
+    <div style="max-width: {{ theme.layout.max_width }}; margin: 0 auto; background-color: {{ theme.color.surface }}; border: 1px solid {{ theme.color.border }}; border-radius: {{ theme.radius.card }}; overflow: hidden">
+      <div style="padding: {{ theme.space.header_y }} {{ theme.space.card_x }}; border-bottom: 1px solid {{ theme.color.border }}">
+        {% block header %}
+          {% if theme.brand.logo_url %}
+            <a href="{{ theme.brand.url }}" target="_blank"><img src="{{ theme.brand.logo_url }}" width="{{ theme.brand.logo_width }}" alt="{{ theme.brand.name }}" style="display: block; border: 0" /></a>
+          {% else %}
+            <h2 style="margin: 0; color: {{ theme.color.heading }}; font-size: {{ theme.font.size_xl }}; font-weight: {{ theme.font.weight_bold }}">{{ theme.brand.name }}</h2>
+          {% endif %}
+          <p style="margin: 8px 0 0; color: {{ theme.color.text_subtle }}; font-size: {{ theme.font.size_sm }}">{% block eyebrow %}{% endblock %}</p>
+        {% endblock %}
+      </div>
+
+      <div style="padding: {{ theme.space.card_y }} {{ theme.space.card_x }}">
+        {% block content %}{% endblock %}
+      </div>
+
+      <div style="padding: {{ theme.space.footer_y }} {{ theme.space.card_x }}; background-color: {{ theme.color.surface_muted }}; border-top: 1px solid {{ theme.color.border }}">
+        <p style="margin: 0; color: {{ theme.color.text_faint }}; font-size: {{ theme.font.size_xs }}; line-height: 1.6">{% block footer_note %}{{ theme.brand.footer_note }}{% endblock %}</p>
+        <p style="margin: 8px 0 0; color: {{ theme.color.text_faint }}; font-size: {{ theme.font.size_xs }}">&copy; {% now "Y" %} {{ theme.brand.name }}</p>
+      </div>
+    </div>
+  </body>
+</html>

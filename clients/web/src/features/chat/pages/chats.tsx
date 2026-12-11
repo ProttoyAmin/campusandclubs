@@ -1,4 +1,4 @@
-import { MessageAdd02Icon } from "@hugeicons/core-free-icons";
+import { Archive02Icon, MessageAdd02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import EmptyState from "@/shared/components/empty-state";
 import { Button } from "design/components/ui/button";
@@ -8,10 +8,12 @@ import { useChatOutlet } from "../context/use-chat-outlet";
 import ChatList from "../components/chat-list";
 import type { ChatResponse } from "../http/chat.http";
 import { Skeleton } from "design/components/ui/skeleton";
+import { useUnreadTotals } from "../queries";
 
 type ChatsProps = {
     chats?: ChatResponse[];
     isLoading?: boolean;
+    activeChatId?: string;
 };
 
 export function ChatsLoadingSkeleton() {
@@ -30,9 +32,11 @@ export function ChatsLoadingSkeleton() {
 }
 
 
-const Chats = ({ chats: propChats, isLoading: propIsLoading }: ChatsProps) => {
+const Chats = ({ chats: propChats, isLoading: propIsLoading, activeChatId }: ChatsProps) => {
     const outletCtx = useChatOutlet();
     const navigate = useNavigate();
+    const { data: totals } = useUnreadTotals();
+    const requestCount = totals?.requests ?? 0;
 
     const chats = propChats ?? outletCtx?.chats ?? [];
     const isLoading = propIsLoading ?? outletCtx?.isLoading ?? false;
@@ -52,6 +56,20 @@ const Chats = ({ chats: propChats, isLoading: propIsLoading }: ChatsProps) => {
                         onClick={() => navigate(routes.chat.requests)}
                     >
                         Requests
+                        {requestCount > 0 && (
+                            <span className="ml-1 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-[10px] font-semibold text-white inline-flex items-center justify-center">
+                                {requestCount > 99 ? "99+" : requestCount}
+                            </span>
+                        )}
+                    </Button>
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        className="rounded-full size-9"
+                        onClick={() => navigate(routes.chat.archived)}
+                        title="Archived"
+                    >
+                        <HugeiconsIcon icon={Archive02Icon} className="size-4" />
                     </Button>
                     <Button
                         size="icon"
@@ -77,7 +95,7 @@ const Chats = ({ chats: propChats, isLoading: propIsLoading }: ChatsProps) => {
                     </div>
                 ) : chats && chats.length > 0 ? (
                     <div className="mt-2">
-                        <ChatList chats={chats} />
+                        <ChatList chats={chats} folder="inbox" activeChatId={activeChatId} />
                     </div>
                 ) : (
                     <div className="p-8">

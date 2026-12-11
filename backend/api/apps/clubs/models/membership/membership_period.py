@@ -1,4 +1,3 @@
-import uuid
 
 from django.db import models
 
@@ -16,7 +15,6 @@ class MembershipPeriod(models.Model):
     after their roles were cleared.
     """
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     membership = models.ForeignKey(
         "clubs.Membership", on_delete=models.CASCADE, related_name="periods"
     )

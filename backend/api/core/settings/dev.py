@@ -1,6 +1,9 @@
+from redis.maint_notifications import MaintNotificationsConfig
 from .base import *  # noqa: F401,F403
 from .base import BASE_DIR, INSTALLED_APPS, MIDDLEWARE
 from os import getenv
+
+from .database import database_from_url
 
 DEBUG = True
 
@@ -43,19 +46,23 @@ INSTALLED_APPS = INSTALLED_APPS + ["debug_toolbar"]
 MIDDLEWARE = MIDDLEWARE[:6] + \
     ["debug_toolbar.middleware.DebugToolbarMiddleware"] + MIDDLEWARE[6:]
 
+# PostgreSQL in Docker (see docker-compose.yml). Never point this at prod.
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
+    "default": database_from_url(
+        getenv(
+            "DEV_DATABASE_URL",
+            "postgresql://campus:campus@127.0.0.1:5432/campusandclubs",
+        ),
+        conn_max_age=0,
+    )
 }
 
 HEADLESS_FRONTEND_URLS = {
-    "account_confirm_email": "http://localhost:3000/@/auth/account/verify-email/{key}",
-    "account_reset_password": "http://localhost:3000/@/auth/account/reset-password",
-    "account_reset_password_from_key": "http://localhost:3000/@/auth/account/reset-password/{key}",
-    "account_signup": "http://localhost:3000/@/auth/sign-up",
-    "socialaccount_login_error": "http://localhost:3000/@/auth/callback",
+    "account_confirm_email": "http://localhost:3000/auth/account/verify-email/{key}",
+    "account_reset_password": "http://localhost:3000/auth/account/reset-password",
+    "account_reset_password_from_key": "http://localhost:3000/auth/account/reset-password/{key}",
+    "account_signup": "http://localhost:3000/auth/sign-up",
+    "socialaccount_login_error": "http://localhost:3000/auth/callback",
 }
 
 # Resend requires a verified sending domain before it'll deliver to arbitrary
@@ -66,10 +73,28 @@ HEADLESS_FRONTEND_URLS = {
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = getenv("DEFAULT_FROM_EMAIL")
 
+# How apps.communications sends (see apps/communications/delivery):
+# "console" prints emails here; set EMAIL_DELIVERY_STRATEGY=resend in
+# .env.local to try real sends through Resend.
+EMAIL_DELIVERY_STRATEGY = getenv("EMAIL_DELIVERY_STRATEGY", "console")
+EMAIL_SEND_ASYNC = False
+ANYMAIL = {
+    k: v for k, v in {
+        "RESEND_API_KEY": getenv("RESEND_API_KEY"),
+        "RESEND_SIGNING_SECRET": getenv("RESEND_SIGNING_SECRET"),
+        "RESEND_INBOUND_SECRET": getenv("RESEND_INBOUND_SECRET"),
+        "WEBHOOK_SECRET": getenv("ANYMAIL_WEBHOOK_SECRET"),
+    }.items() if v
+}
+# Design tokens (docs/design-system.md): DESIGN_SYSTEM for everything,
+# EMAIL_THEME for emails only, e.g.
+# DESIGN_SYSTEM = {"color": {"primary": "#4f46e5"}}
+
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "apps.accounts.config.authentication.CookieJWTAuthentication",
+        # Sessions for the web app. For the mobile app add allauth's
+        # "allauth.headless.contrib.rest_framework.authentication.JWTTokenAuthentication".
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -77,11 +102,9 @@ REST_FRAMEWORK = {
 }
 
 
-
 # --------------------------------------------------------------------------
 # Caches / Channels / Redis
 # --------------------------------------------------------------------------
-from redis.maint_notifications import MaintNotificationsConfig
 DISABLED_MAINT_NOTIFICATIONS = MaintNotificationsConfig(enabled=False)
 
 CACHES = {
@@ -91,11 +114,11 @@ CACHES = {
         "KEY_PREFIX": "myapp",
         "TIMEOUT": 300,                 # default 5 minutes
         "OPTIONS": {
-            "maint_notifications_config" : DISABLED_MAINT_NOTIFICATIONS
+            "maint_notifications_config": DISABLED_MAINT_NOTIFICATIONS
         }
     }
 }
-    
+
 
 CHANNEL_LAYERS = {
     "default": {
@@ -126,23 +149,25 @@ CHANNEL_LAYERS = {
 # CELERY_TIMEZONE = "UTC"
 
 
-
-
 # --------------------------------------------------------------------------
 # Storage / Media
 # --------------------------------------------------------------------------
 MEDIA_STORAGE_BACKEND = "local"
+
+# Store uploads inside the request (False) or stage them and let Celery's
+# apps.media.tasks.process_media_task store them (True). See MediaService.
+MEDIA_PROCESS_ASYNC = False
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
-        "OPTIONS" : {
-            "location" : BASE_DIR / "storage",
-            "base_url" : "http://localhost:8000/storage/"
+        "OPTIONS": {
+            "location": BASE_DIR / "storage",
+            "base_url": "http://localhost:8000/storage/"
         }
     },
     "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
-        },
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
 }
 MEDIA_URL = "/storage/"
 MEDIA_ROOT = BASE_DIR / "storage"

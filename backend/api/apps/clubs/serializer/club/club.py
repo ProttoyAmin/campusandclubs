@@ -1,7 +1,6 @@
 from django.db.models import Value
 from django.db.models.functions import Lower, Replace
 from django.urls import reverse
-from django.utils.text import slugify
 from rest_framework import serializers
 from rest_framework.request import Request
 
@@ -49,11 +48,13 @@ class ClubMinimalSerializer(serializers.ModelSerializer):
 
     def get_avatar(self, obj: Club):
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.AVATAR).first().file.url if obj.media.filter(role=MediaRole.AVATAR).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.AVATAR)
 
     def get_banner(self, obj: Club):
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.BANNER).first().file.url if obj.media.filter(role=MediaRole.BANNER).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.BANNER)
 
 
 class ClubCreateSerializer(serializers.ModelSerializer):
@@ -164,10 +165,9 @@ class ClubCreateSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         """Handle Slug update on name/origin change"""
         if 'name' in validated_data or 'origin' in validated_data:
-            name = validated_data.get('name', instance.name)
-            origin = validated_data.get('origin', instance.origin)
-            origin_str = str(origin.id) if origin else "local"
-            instance.slug = slugify(f"{name.strip()}-{origin_str}")
+            # Cleared so Club.save() builds a new unique slug from the new
+            # name/origin, the same way it does on create.
+            instance.slug = ""
         return super().update(instance, validated_data)
 
 
@@ -220,11 +220,13 @@ class ClubSerializer(serializers.ModelSerializer):
 
     def get_avatar(self, obj: Club):
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.AVATAR).first().file.url if obj.media.filter(role=MediaRole.AVATAR).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.AVATAR)
 
     def get_banner(self, obj: Club):
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.BANNER).first().file.url if obj.media.filter(role=MediaRole.BANNER).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.BANNER)
 
     def get_is_public(self, obj: Club) -> bool:
         return obj.privacy == 'public'
@@ -330,11 +332,13 @@ class ClubPrivateSerializer(serializers.ModelSerializer):
 
     def get_avatar(self, obj: Club):
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.AVATAR).first().file.url if obj.media.filter(role=MediaRole.AVATAR).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.AVATAR)
 
     def get_banner(self, obj: Club):
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.BANNER).first().file.url if obj.media.filter(role=MediaRole.BANNER).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.BANNER)
 
     def get_total_members(self, obj: Club) -> int:
         return obj.members.count()

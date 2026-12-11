@@ -1,0 +1,15 @@
+{% extends "emails/base.html" %}
+{% load email_ui %}
+
+{% block preheader %}{{ message|truncatechars:120 }}{% endblock %}
+{% block eyebrow %}Update from {{ club_name }}{% endblock %}
+
+{% block content %}
+  {% email_badge club_name tone="info" %}
+  {% email_heading title %}
+  <div style="margin: 0 0 {{ theme.space.gap_md }}; color: {{ theme.color.text_muted }}; font-size: {{ theme.font.size_md }}; line-height: {{ theme.font.line_height }}">{{ message|linebreaks }}</div>
+  {% email_text "" "muted" %}Sent by {{ sender_name }} on behalf of {{ club_name }}.{% endemail_text %}
+  {% email_button "Open the club" club_link %}
+{% endblock %}
+
+{% block footer_note %}You're receiving this because you're a member of {{ club_name }} on {{ theme.brand.name }}.{% endblock %}

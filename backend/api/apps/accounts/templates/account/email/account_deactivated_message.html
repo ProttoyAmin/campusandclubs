@@ -1,0 +1,5 @@
+{% extends "account/email/base_notification.html" %}
+{% load email_ui %}
+{% block preheader %}Your account was disabled.{% endblock %}
+{% block content %}{% with heading_text="Your account is disabled" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block notice %}{% email_text %}Your {{ theme.brand.name }} profile is hidden and every device was signed out. Sign in again any time to turn the account back on.{% endemail_text %}{% endblock %}

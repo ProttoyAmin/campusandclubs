@@ -1,4 +1,3 @@
-from email.policy import default
 from typing import TYPE_CHECKING
 
 from django.conf import settings
@@ -7,13 +6,14 @@ from apps.clubs.models import Club
 from .enums import EmailStatus
 from .recipient import EmailRecipient
 from .enums import EmailStatus, EmailProvider, EmailType
-import uuid
+from core.ids import UUIDv7PrimaryKey
 
 if TYPE_CHECKING:
     from django.db.models.fields.related_descriptors import RelatedManager
+    from .event import EmailEvent
 
 class Email(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = UUIDv7PrimaryKey()
     club = models.ForeignKey(Club, on_delete=models.SET_NULL, null=True, blank=True, related_name="emails")
     sender = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -28,7 +28,16 @@ class Email(models.Model):
     type = models.CharField(max_length=32, choices=EmailType.choices, default=EmailType.CLUB)
     
     subject = models.CharField(max_length=255, blank=True, default="")
+    #: the rendered HTML every recipient gets
     body = models.TextField()
+    #: the plain-text part
+    text_body = models.TextField(blank=True, default="")
+    from_email = models.CharField(max_length=255, blank=True, default="")
+    #: which template rendered `body`, and its context (kept for audits/re-renders)
+    template = models.CharField(max_length=255, blank=True, default="")
+    context = models.JSONField(default=dict, blank=True)
+    #: who a club broadcast went to, e.g. {"kind": "members", "role_ids": [...]}
+    audience = models.JSONField(default=dict, blank=True)
     
     attachments = models.ManyToManyField("media.Media", related_name="emails", blank=True)
 
@@ -52,6 +61,7 @@ class Email(models.Model):
         blank=True,
     )
 
+    #: what the provider returned for each send call
     _raw = models.JSONField(
         default=dict,
         blank=True
@@ -64,7 +74,10 @@ class Email(models.Model):
     if TYPE_CHECKING:
         from django.db.models.fields.related_descriptors import RelatedManager
         recipients: RelatedManager["EmailRecipient"]
-        
+        events: RelatedManager["EmailEvent"]
+
+    class Meta:
+        ordering = ["-created_at"]
 
     def __str__(self):
         return f"{self.club} - {self.id}"

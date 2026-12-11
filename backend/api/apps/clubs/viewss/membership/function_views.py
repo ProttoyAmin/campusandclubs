@@ -41,6 +41,69 @@ def _moderation_context(club, memberships) -> dict:
     return {"timeouts": timeouts, "leave_requests": leave_requests}
 
 
+def _rank_context(club, memberships) -> dict:
+    """Per membership: its rank and its highest-ranked role, in 3 queries.
+
+    Returns {"ranks": {membership_id: {"top", "total"}},
+             "top_roles": {membership_id: {"id", "name", "color", "rank"} | None}}.
+
+    Same rule as Membership.rank (a member ranks as high as their highest
+    role, @everyone included; the owner outranks everyone), without a query
+    per row.
+    """
+    from apps.clubs.models import Membership, Role
+    from apps.clubs.ranking import Rank, get_role_ranker
+
+    memberships = list(memberships)
+    if not memberships:
+        return {"ranks": {}, "top_roles": {}, "owner_id": club.owner_id}
+
+    ranker = get_role_ranker()
+    role_ranks: dict = {}
+    role_info: dict = {}
+    everyone = Rank.lowest()
+    for role_id, top, total, is_everyone, name, color in ranker.annotate(
+        Role.objects.filter(club=club)
+    ).values_list("pk", "rank_top", "rank_total", "is_everyone", "name", "color"):
+        rank = Rank(top, total)
+        role_ranks[role_id] = rank
+        if is_everyone:
+            everyone = max(everyone, rank)
+        else:
+            # @everyone is never shown as a member's top role
+            role_info[role_id] = {
+                "id": str(role_id), "name": name, "color": color,
+                "rank": {"top": rank.top, "total": rank.total},
+            }
+
+    held: dict = {}
+    top_roles: dict = {}
+    for membership_id, role_id in Membership.roles.through.objects.filter(
+        membership_id__in=[m.pk for m in memberships]
+    ).values_list("membership_id", "role_id"):
+        rank = role_ranks.get(role_id, Rank.lowest())
+        held.setdefault(membership_id, []).append(rank)
+        if role_id in role_info:
+            current = top_roles.get(membership_id)
+            if current is None or rank > role_ranks[current]:
+                top_roles[membership_id] = role_id
+
+    ranks = {}
+    for m in memberships:
+        if m.user_id == club.owner_id:
+            rank = Rank.owner()
+        elif m.left_at is not None:
+            rank = Rank.lowest()
+        else:
+            rank = max([everyone, *held.get(m.pk, [])])
+        ranks[m.pk] = {"top": rank.top, "total": rank.total}
+    return {
+        "ranks": ranks,
+        "top_roles": {m.pk: role_info.get(top_roles.get(m.pk)) for m in memberships},
+        "owner_id": club.owner_id,
+    }
+
+
 @api_view(["GET"])
 @permission_classes([permissions.IsAuthenticated])
 def list_members(request: Request, pk: str) -> response.Response:
@@ -68,6 +131,7 @@ def list_members(request: Request, pk: str) -> response.Response:
     serializer = MemberListSerializer(page, many=True, context={
         "request": request,
         **_moderation_context(club, page or []),
+        **_rank_context(club, page or []),
     })
 
     return paginator.get_paginated_response({

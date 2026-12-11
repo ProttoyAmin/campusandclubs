@@ -1,19 +1,17 @@
-"""Data Transfer Objects for the realtime app.
-
-DTOs are simple typed containers used to carry validated data from
-serializers → services. They keep service signatures explicit and make
-unit testing straightforward (no need to construct ``ValidatedData``
-mocks, just instantiate a dataclass).
-"""
+"""Data Transfer Objects for the realtime app: typed inputs from views and
+socket handlers into services."""
 from .chat import (
     ChatCreateDTO,
     ChatStartDTO,
     GroupChatCreateDTO,
     ChatActionDTO,
+    ChatMuteDTO,
+    ChatFlagDTO,
 )
 from .message import (
     MessageSendDTO,
     MessageEditDTO,
+    MessageDeleteDTO,
     MessageAttachmentDTO,
     ReactionDTO,
     MessageListQueryDTO,
@@ -24,9 +22,12 @@ __all__ = [
     "ChatActionDTO",
     "ChatCreateDTO",
     "ChatStartDTO",
+    "ChatMuteDTO",
+    "ChatFlagDTO",
     "GroupChatCreateDTO",
     "MessageAttachmentDTO",
     "MessageEditDTO",
+    "MessageDeleteDTO",
     "MessageListQueryDTO",
     "MessageSendDTO",
     "ReactionDTO",

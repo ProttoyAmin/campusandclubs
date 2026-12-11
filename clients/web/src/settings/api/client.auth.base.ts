@@ -1,26 +1,19 @@
-import type { AxiosError, AxiosInstance } from "axios";
+import type { AxiosInstance } from "axios";
 import { api } from "./api";
-import { AppError } from "../app/error";
 
 /**
- * Base class for API clients that call unauthenticated / public endpoints
- * (sign-up, login, password reset, email verification, refresh).
- *
- * Uses the bare V1PublicClient (no 401 interceptor, no token refresh).
- * Feature-level auth clients should extend this instead of BaseClient.
+ * Base class for clients of the auth endpoints (sign in/up, codes, password
+ * reset, session). Uses `api.v1.auth`: same credentials as signed-in calls,
+ * but a 401 there is an expected answer, not a lost session.
+ * Errors are already `AppError`s.
  */
 export abstract class BaseAuthClient {
-  protected client: AxiosInstance = api.v1Public.client;
+    protected readonly client: AxiosInstance;
 
-  constructor(
-    protected readonly endpoint: string,
-    protected readonly allauthBrowser: string | undefined = undefined,
-  ) {
-    this.client.interceptors.response.use(
-      (response) => response,
-      (error: AxiosError) => {
-        return Promise.reject(new AppError(error));
-      },
-    );
-  }
+    constructor(
+        protected readonly endpoint: string,
+        client: AxiosInstance = api.v1.auth,
+    ) {
+        this.client = client;
+    }
 }

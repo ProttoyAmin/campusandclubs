@@ -3,33 +3,38 @@ import { matchPath, Navigate, useLocation, useNavigate } from "react-router-dom"
 import { useSession } from "@/features/auth/hooks/session.hook";
 import { paths, routes } from "@/settings/routes";
 import { toast } from "design/components/ui/toast";
+import { fromLocation, safeRedirect } from "@/features/auth/lib/redirect";
 import {
   AUTH_REQUIRED_MESSAGES,
   isPublicView,
   type AuthRequiredAction,
 } from "./public-access";
 
+/** Pages anyone may open, signed in or not. */
 const PUBLIC_PATTERNS = [
   routes.auth.public.sign_in,
+  routes.auth.public.login_code,
   routes.auth.public.sign_up,
-  routes.auth.private.forgot_password,
-  routes.auth.private.activation,
-  routes.auth.private.reset_password,
-  routes.auth.private.verify_email,
+  routes.auth.public.forgot_password,
+  routes.auth.public.verify_code,
+  routes.auth.public.reset_password,
   routes.auth.public.social_callback,
-  routes.auth.private.verify_email_otp,
-  routes.auth.public.reset_password_otp,
+  routes.auth.public.provider_signup,
+  routes.auth.public.two_factor,
 ];
 
+/**
+ * Pages that make no sense once signed in; a signed-in user is sent on to
+ * where they were going. Left out on purpose: the provider callback (it
+ * signs the user in and runs its own short redirect) and the code and new
+ * password pages (a signed-in user can reset a forgotten password from
+ * settings).
+ */
 const AUTH_PATTERNS = [
   routes.auth.public.sign_in,
+  routes.auth.public.login_code,
   routes.auth.public.sign_up,
-  routes.auth.public.reset_password_otp,
-  routes.auth.private.forgot_password,
-  routes.auth.private.verify_email_otp,
-  routes.auth.public.social_callback,
-  routes.auth.private.activation,
-  routes.auth.private.reset_password,
+  routes.auth.public.provider_signup,
 ];
 
 const matchesAny = (patterns: string[], pathname: string) =>
@@ -110,7 +115,7 @@ const RouteGuard = ({ children }: { children: React.ReactNode }) => {
     return <>{children}</>;
   }
 
-  if (!session.data?.authenticated && !isPublicRoute) {
+  if (!session?.data?.authenticated && !isPublicRoute) {
     return (
       <Navigate
         to={paths.public.auth.signIn}
@@ -120,11 +125,11 @@ const RouteGuard = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  if (session.data?.authenticated && isAuthRoute) {
-    return <Navigate to={paths.public.home} replace />;
+  if (session?.data?.authenticated && isAuthRoute) {
+    return <Navigate to={safeRedirect(fromLocation(location.state))} replace />;
   }
 
   return <>{children}</>;
 };
 
-export default Guard;
+export default Guard;

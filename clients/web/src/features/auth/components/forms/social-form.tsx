@@ -3,7 +3,6 @@ import { routes } from "@/settings/routes";
 import { config } from "@/settings/app";
 
 const PROVIDERS = ["google", "facebook", "github"] as const;
-const ALLAUTH_BROWSER_PATH = "_allauth/browser/v1/";
 
 export function SocialLoginForms() {
   return (
@@ -13,7 +12,7 @@ export function SocialLoginForms() {
           key={provider}
           id={`social-login-form-${provider}`}
           method="POST"
-          action={`${config.api.v1.baseUrl}${config.api.v1.allauth.base}auth/provider/redirect`}
+          action={config.api.url("v1", config.api.endpoints.v1.allauth.providerRedirect, "browser")}
           style={{ display: "none" }}
         >
           <input type="hidden" name="provider" value={provider} />

@@ -146,6 +146,10 @@ export const paths = {
         generateRouteFromPath(routes.club.private.config.members, {
           slug,
         }),
+      emails: (slug: string) =>
+        generateRouteFromPath(routes.club.private.config.emails, {
+          slug,
+        }),
 
       submissions: {
         base: (slug: string) =>
@@ -220,7 +224,22 @@ export const paths = {
     chat: {
       chats: routes.chat.chats,
       requests: routes.chat.requests,
+      archived: routes.chat.archived,
       new: routes.chat.new,
+      requestInbox: (id: string) =>
+        generateRouteFromPath(routes.chat.requestInbox, {
+          id,
+        }),
+      archivedInbox: (id: string) =>
+        generateRouteFromPath(routes.chat.archivedInbox, {
+          id,
+        }),
+      /** The conversation URL for a chat opened from a given list. */
+      folderInbox: (folder: "inbox" | "requests" | "archived", id: string) =>
+        generateRouteFromPath(
+          folder === "requests" ? routes.chat.requestInbox : folder === "archived" ? routes.chat.archivedInbox : routes.chat.inbox,
+          { id },
+        ),
       inbox: (id: string) =>
         generateRouteFromPath(routes.chat.inbox, {
           id,
@@ -241,21 +260,6 @@ export const paths = {
         }),
     },
 
-    auth: {
-      activation: routes.auth.private.activation,
-      forgot_password: routes.auth.private.forgot_password,
-      reset_password: (key: string) =>
-        generateRouteFromPath(routes.auth.private.reset_password, {
-          key,
-        }),
-
-      verify_email: (key: string) =>
-        generateRouteFromPath(routes.auth.private.verify_email, {
-          key,
-        }),
-
-      verify_email_otp: routes.auth.private.verify_email_otp,
-    },
   },
 
   public: {
@@ -263,7 +267,14 @@ export const paths = {
     auth: {
       signIn: routes.auth.public.sign_in,
       signUp: routes.auth.public.sign_up,
-      resetPasswordOtp: routes.auth.public.reset_password_otp,
+      loginCode: routes.auth.public.login_code,
+      forgotPassword: routes.auth.public.forgot_password,
+      verifyCode: (flow: string) =>
+        generateRouteFromPath(routes.auth.public.verify_code, { flow }),
+      resetPassword: routes.auth.public.reset_password,
+      socialCallback: routes.auth.public.social_callback,
+      providerSignup: routes.auth.public.provider_signup,
+      twoFactor: routes.auth.public.two_factor,
     },
 
     club: {

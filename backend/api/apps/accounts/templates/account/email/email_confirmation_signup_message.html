@@ -1,0 +1,6 @@
+{% extends "account/email/base_code.html" %}
+{% load email_ui %}
+{% block preheader %}Welcome! Your verification code is {{ code }}.{% endblock %}
+{% block badge_text %}Welcome{% endblock %}
+{% block content %}{% with heading_text="Welcome to Campus & Clubs" %}{{ block.super }}{% endwith %}{% endblock %}
+{% block intro %}{% email_text %}Thanks for signing up. Enter this code to confirm your email address and finish creating your account.{% endemail_text %}{% endblock %}

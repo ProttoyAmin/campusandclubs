@@ -1,158 +1,130 @@
-from django.core.cache import cache
+"""Users as people see them: profiles, discovery, and what they belong to.
 
-
-from typing import Optional
-from apps.accounts.dtos.profile_update_dto import UpdateUserDTO_minimal
-from apps.accounts.dtos.profile_update_dto import UpdateAttrs
-from django.core.exceptions import PermissionDenied, ValidationError
-from xml.dom import ValidationErr
-from allauth.account.models import EmailAddress
-import uuid
-from django.db.models.query import QuerySet
-
-
-from apps.accounts.models import User, UserPreference
+Every visibility rule comes from UserPolicy here, so views never check a
+policy themselves; they ask this service and render what it returns.
+"""
+from __future__ import annotations
 
 import logging
-from django.db.models import QuerySet
+from dataclasses import dataclass
+from typing import Any, Optional, TypedDict
 
-from apps.accounts.policies.user import UserPolicy
-from apps.accounts.models.enums import MessageRequestChoice
-from core.views.base import PolicyMixin
+from django.db.models import QuerySet
+from rest_framework.exceptions import NotFound, ValidationError
+
+from core.mixins import PolicyMixin
 from core.services import BaseService
-from apps.accounts.repositories import UserRepository, UserPreferenceRepository
-from apps.accounts.models import User
-from core.context import RequestContext
+
+from ..models import User
+from ..policies import UserPolicy
+from ..repositories import UserRepository
 
 logger = logging.getLogger(__name__)
 
+SEARCH_MIN_LENGTH = 2
 
-class AccountService(BaseService[User, UserRepository], PolicyMixin[UserPolicy, User]):
-    """
-    Account service class
-    Account service class for business logic related to accounts
-    """
+
+class ProfileChanges(TypedDict, total=False):
+    """What a user may change on their own profile (PATCH accounts/me/)."""
+    name: Optional[str]
+    bio: Optional[str]
+    gender: Optional[str]
+    location: Optional[str]
+    website: Optional[str]
+    date_of_birth: Any
+
+
+@dataclass(frozen=True)
+class ProfileView:
+    """A profile and whether the viewer may see all of it. When `full` is
+    False the view renders the private preview instead."""
+    user: User
+    full: bool
+    reason: str = ""
+
+
+class UserService(PolicyMixin[UserPolicy, User], BaseService[User, UserRepository]):
     repository_class = UserRepository
+    policy_class = UserPolicy
 
-    def __init__(self, actor: Optional[User] = None, repository: Optional[UserRepository] = None) -> None:
-        super().__init__(actor, repository)
-        self.preference = UserPreferenceRepository()
-
-    def _user_profile_key(self, viewer: User) -> str:
-        from ..utils.cache import get_user_profile_version
-
-        version = get_user_profile_version()
-        viewer_part = f"user:{viewer.id}" if viewer.is_authenticated else "anon"
-
-        return f"user:profile:v:{version}:{viewer_part}"
-
-    def _me_key(self, viewer: User) -> str:
-        from ..utils.cache import get_user_profile_version
-
-        version = get_user_profile_version()
-        viewer_part = f"user:{viewer.id}" if viewer.is_authenticated else "anon"
-
-        return f"user:me:v:{version}:{viewer_part}"
-
-
-    def get_object_or_404(self, user_id: uuid.UUID) -> User:
-        return self.repository.get_queryset().filter(id=user_id).first()
-
-    def get_me(self, user: User) -> User:
-        
-        if not self.actor or not self.actor.is_authenticated:
-            raise PermissionDenied()
-
-        cache_key = self._me_key(viewer=self.actor)
-        cached = cache.get(cache_key)
-
-        if cached is not None:
-            logger.info("Cache Hit!! for me data")
-            return cached
-        
-        logger.info("Cache Miss for me data")
-        me =  self.repository.get(id=user.id)
-        cache.set(cache_key, me, timeout=60 * 5)
-        logger.info("Me data cached for 5 minutes.")
-
-        return me
-
-    def list_users(self) -> QuerySet[User]:
-        return self.repository.get_queryset()
-
-    def get_by_username(self, username: str | None) -> User:
-
-        if not self.actor or not self.actor.is_authenticated:
-            raise PermissionDenied()
-
-        if username is None:
-            raise ValidationError("No username found")
-
-        cached = cache.get(self._user_profile_key(viewer=self.actor))
-
-        if cached is not None:
-            logger.info("Cache Hit!! for profile data")
-            return cached
-        
-        logger.info("Cache Miss for profile data")
-
-        user =  self.repository.get(username=username)
+    def _profile(self, **lookup: Any) -> User:
+        user = self.repository.get_profile(**lookup)
+        if user is None:
+            raise NotFound("User not found.")
         return user
 
-    def get_by_professional_email(self, professional_email: str) -> QuerySet[User, User]:
-        return self.repository.get_queryset().filter(professional_email=professional_email)
+    # ---- own profile -------------------------------------------------------
 
-    def affiliation_exists(self, user: User, institute_id: uuid.UUID) -> bool:
-        return user.affiliations.filter(institute_id=institute_id).exists()
+    def get_me(self) -> User:
+        return self._profile(pk=self.require_actor().pk)
 
-    def professional_email_exists(self, professional_email: str) -> bool:
-        return self.repository.get_queryset().filter(professional_email=professional_email).exists()
+    def update_me(self, changes: ProfileChanges) -> User:
+        me = self.require_actor()
+        self.authorize(self.policy_for(me).can_edit_profile())
+        self.repository.update_profile(me, **changes)
+        return self.get_me()
 
-    def has_professional_email(self, user_id: uuid.UUID) -> bool:
-        return self.repository.get_queryset().filter(id=user_id, professional_email__isnull=False).exists()
+    # ---- other people -------------------------------------------------------
 
-    def emails(self, user: User) -> QuerySet[EmailAddress]:
-        return self.repository.emails(user)
+    def get_profile(self, username: str) -> ProfileView:
+        user = self._profile(username=username)
+        if user.deactivated_at is not None and user.pk != getattr(self.user, "pk", None):
+            raise NotFound("User not found.")  # a disabled account is hidden entirely
+        decision = self.policy_for(user).can_view_profile()
+        return ProfileView(user=user, full=bool(decision), reason=getattr(decision, "reason", ""))
 
-    def update_privacy(self, user: User, is_private: bool) -> User:
-        return self.repository.update(user, is_private=is_private)
+    def list_users(self) -> QuerySet[User]:
+        self.require_actor()
+        return self.repository.discoverable(self.user).order_by("username")
 
-    def update_message_privacy(self, user: User, message_preference: str) -> UserPreference:
+    def search(self, query: str) -> QuerySet[User]:
+        self.require_actor()
+        query = (query or "").strip()
+        if len(query) < SEARCH_MIN_LENGTH:
+            raise ValidationError({"q": [f"Type at least {SEARCH_MIN_LENGTH} characters."]})
+        return self.repository.search(query, self.user)
 
-        if not self.preference.filter(user=user).exists():
-            self.preference.create(user=user)
-            self.preference.update_message_preference(user, message_preference)
-            return self.preference.get(user=user)
-        
-        if user.preferences.message_request_choice == message_preference:
-            print("same. returning all pref")
-            return self.preference.get(user=user)
-        return self.preference.update_message_preference(user, message_preference)
+    def posts_of(self, user_id: Any, media: str | None = None) -> QuerySet:
+        """A user's own (non-club) posts, newest first, if the viewer may see them."""
+        from apps.posts.models import Post
 
-    def update_user(self, data: UpdateAttrs) -> User:
-        # Map UpdateAttrs to UpdateUserDTO_minimal
-        dto_data = {}
-        
-        if 'first_name' in data:
-            dto_data['first_name'] = data['first_name']
-        else:
-            dto_data['first_name'] = self.actor.first_name
-        
-        if 'last_name' in data:
-            dto_data['last_name'] = data['last_name']
-        else:
-            dto_data['last_name'] = self.actor.last_name
-        
-        if 'bio' in data:
-            dto_data['bio'] = data['bio']
-        else:
-            dto_data['bio'] = self.actor.bio
-        
-        if 'gender' in data:
-            dto_data['gender'] = data['gender']
-        else:
-            dto_data['gender'] = self.actor.gender
-        
-        dto = UpdateUserDTO_minimal(**dto_data)
-        
-        return self.get_repository().update_user(self.user, dto)
+        user = self.repository.get_or_none(pk=user_id)
+        if user is None:
+            raise NotFound("User not found.")
+        self.authorize(self.policy_for(user).can_view_posts(), "You can't see this user's posts.")
+
+        posts = Post.objects.filter(
+            author=user, club__isnull=True, original_post__isnull=True, deleted_at__isnull=True,
+        ).select_related("author")
+        if media is not None:
+            if media.lower() == "true":
+                posts = posts.filter(media__isnull=False)
+            elif media.lower() == "false":
+                posts = posts.filter(media__isnull=True)
+        return posts.order_by("-created_at")
+
+    def clubs_of(self, username: str) -> tuple[User, QuerySet]:
+        """Active clubs a user is a member of, if the viewer may see them."""
+        from apps.clubs.models import Club, ClubStatus
+
+        user = self.repository.get_or_none(username=username)
+        if user is None:
+            raise NotFound("User not found.")
+        self.authorize(self.policy_for(user).can_view_clubs(), "You can't see this user's clubs.")
+
+        clubs = Club.objects.filter(
+            memberships__user=user, memberships__left_at__isnull=True, status=ClubStatus.ACTIVE,
+        ).distinct()
+        return user, clubs
+
+    # ---- what I belong to ---------------------------------------------------
+
+    def my_memberships(self) -> QuerySet:
+        from apps.clubs.models import Membership
+
+        return Membership.objects.filter(user=self.require_actor(), left_at__isnull=True).select_related("club")
+
+    def my_affiliations(self) -> QuerySet:
+        from apps.institutes.models import InstituteAffiliate
+
+        return InstituteAffiliate.objects.filter(user=self.require_actor()).select_related("institute")

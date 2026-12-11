@@ -1,5 +1,5 @@
-import { BaseClient } from "@/settings/api";
-import { config } from "@/settings/app/config";
+import type { AxiosInstance } from "axios";
+import { BaseClient, endpoints } from "@/settings/api";
 import {
 
 } from "@campus/api";
@@ -41,9 +41,9 @@ export type NotificationsPaginated = {
 }
 
 export class NotificationHttp extends BaseClient<NotificationsPaginated, any, any> {
-    constructor() {
-        super(config.api.v1.notification.base);
-    }
+    constructor(client?: AxiosInstance) {
+    super(endpoints.v1.notification.base, client);
+  }
 
     async getNotifications() {
         const response = await this.client.get<NotificationsPaginated>(this.endpoint);

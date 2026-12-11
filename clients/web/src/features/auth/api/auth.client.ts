@@ -1,177 +1,167 @@
-import { BaseAuthClient } from "@/settings/api/";
-import type {
-  RegisterWritable,
-  RegisterRequestWritable,
-  AccountsAuthJwtRefreshCreateResponse,
-  RefreshToken,
-  ActivationRequest,
-} from "@campus/api";
-import { AxiosError, type AxiosResponse } from "axios";
+import type { AxiosError, AxiosInstance } from "axios";
+import { api } from "@/settings/api";
 import { config } from "@/settings/app";
-import type { SignInSchemaType } from "validation/auth";
-import { cookie } from "@/settings/storage/cookie";
 import { routes } from "@/settings/routes";
-import type { AppSession } from "../services/authentication";
+import { AppError } from "@/settings/app/error";
+import { authEndpoints as url } from "./endpoints";
+import type {
+  ApiEnvelope,
+  ApiErrorBody,
+  AppSession,
+  AuthConfig,
+  CodeIssued,
+  EmailConfirmResult,
+  LoginRequest,
+  PasswordResetConfirmRequest,
+  PendingProviderSignup,
+  ProviderSignupRequest,
+  SignUpRequest,
+  SignUpResult,
+  SocialProvider,
+} from "../types";
 
+/** @deprecated Use `ApiErrorBody` from `features/auth/types`. Same shape. */
+export type AllauthError = ApiErrorBody;
+/** @deprecated Use `ApiErrorBody`. */
+export type SignUpError = ApiErrorBody;
+export type { LoginRequest, SignUpRequest };
 
-export type LoginRequest = {
-  login: string;
-  password: string;
-}
+/**
+ * Thin HTTP layer over the accounts auth endpoints. Returns response bodies;
+ * errors are `AppError<ApiErrorBody>`. Credentials (cookie or bearer) are
+ * handled by the transport installed on the axios client.
+ */
+export class AuthClient {
+  private client: AxiosInstance = api.v1.auth;
 
-
-export type AllauthError = {
-  errors: {
-    message: string;
-    code: string;
-    param: string;
-  }[];
-};
-
-
-export type SignUpRequest = {
-  username: string;
-  email: string;
-  password1: string
-  password2: string
-}
-
-export type CodeSendResponse = {
-  email: string;
-  verification_required: boolean;
-  code_expires_in: number;
-  max_attempts: number;
-  expiresAt: number
-}
-
-export type ResetPasswordRequestResponse = {
-  success: true;
-  message: string;
-  data: {
-    code_expires_in: number;
-    max_attempts: number;
-    expiresAt?: number;
-  }
-}
-
-export type SignUpResponse = {
-  success: number;
-  message: string;
-  data: CodeSendResponse
-}
-
-// Kept as an alias while sign-up consumers migrate to the shared allauth shape.
-export type SignUpError = AllauthError;
-
-export class AuthClient extends BaseAuthClient {
-  constructor() {
-    super(config.api.v1.account.base, config.api.v1.allauth.base);
-  }
-
-  async signUp(
-    data: SignUpRequest,
-  ): Promise<AxiosResponse<SignUpResponse>> {
-    const response = await this.client.post<SignUpResponse>(
-      `${this.endpoint}signup/`,
-      data,
-    );
-    return response;
-  }
-
-  async activate({ uid, token }: ActivationRequest): Promise<AxiosResponse> {
+  private async post<T>(path: string, body?: unknown): Promise<T> {
     try {
-      const response = await this.client.post<AxiosResponse>(
-        `${this.endpoint}users/activation/`,
-        {
-          uid,
-          token,
-        },
-      );
-      return response;
+      const res = await this.client.post<T>(path, body ?? {});
+      return res.data;
     } catch (err) {
-      console.error("Activate error:", (err as AxiosError).response?.data);
-      throw err;
+      throw new AppError(err as AxiosError<ApiErrorBody>);
     }
   }
 
-  async verifyPasswordResetCode(code: string): Promise<AxiosResponse> {
-    const response = await this.client.post(
-      `${this.endpoint}reset-password/verify/`,
-      {
-        code,
-      },
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
-    );
-    return response;
+  private async get<T>(path: string): Promise<T> {
+    try {
+      const res = await this.client.get<T>(path);
+      return res.data;
+    } catch (err) {
+      throw new AppError(err as AxiosError<ApiErrorBody>);
+    }
   }
 
-  async verifyEmail(key: string): Promise<AxiosResponse> {
-    const response = await this.client.post(
-      `${this.allauthBrowser}auth/email/verify`,
-      {
-        key,
-      },
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
-    );
-    return response;
+  /* -------------------------------- session ------------------------------- */
+
+  getSession() {
+    return this.get<AppSession>(url.session);
   }
 
-  async resendEmailVerification(): Promise<AxiosResponse> {
-    const response = await this.client.post(
-      `${this.allauthBrowser}auth/email/verify/resend`,
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
-    );
-    return response;
+  async logout(): Promise<AppSession> {
+    try {
+      const res = await this.client.delete<AppSession>(url.session);
+      return res.data;
+    } catch (err) {
+      throw new AppError(err as AxiosError<ApiErrorBody>);
+    }
   }
 
-  async login(
-    data: SignInSchemaType,
-  ): Promise<AxiosResponse<AccountsAuthJwtRefreshCreateResponse>> {
-    const response =
-      await this.client.post<AccountsAuthJwtRefreshCreateResponse>(
-        `${this.endpoint}login/`,
-        data,
-      );
-    return response;
+  getConfig() {
+    return this.get<ApiEnvelope<AuthConfig>>(url.config);
   }
 
-  async providerLogin(provider: string, token?: object, code?: string){
-    return this.client.post(
-      `${this.endpoint}provider/login/`,
-      {
-        provider,
-        token,
-        code,
-      },
-    )
+  /* ------------------------------- password ------------------------------- */
+
+  login(data: LoginRequest) {
+    return this.post<AppSession>(url.login, { remember: true, ...data });
   }
 
-  async loginWithGoogle() {
-    await this.getSession();
+  /* ------------------------------ two-factor ------------------------------ */
+
+  /** The second sign-in step (`pending_stage` "mfa_authenticate"): app code or backup code. */
+  authenticateTwoFactor(code: string) {
+    return this.post<AppSession>(url.twoFactorAuthenticate, { code });
+  }
+
+  /** Confirm the password before a sensitive change (after a `reauthentication_required` error). */
+  reauthenticate(password: string) {
+    return this.post<AppSession>(url.reauthenticate, { password });
+  }
+
+  /* -------------------------------- sign up ------------------------------- */
+
+  signUp(data: SignUpRequest) {
+    return this.post<ApiEnvelope<SignUpResult>>(url.signup, data);
+  }
+
+  confirmEmailCode(code: string) {
+    return this.post<ApiEnvelope<EmailConfirmResult>>(url.emailVerify, { code });
+  }
+
+  resendEmailCode() {
+    return this.post<ApiEnvelope<CodeIssued>>(url.emailVerifyResend);
+  }
+
+  /* ---------------------------- sign in by code --------------------------- */
+
+  requestLoginCode(email: string) {
+    return this.post<ApiEnvelope<CodeIssued & { pending_stage: string }>>(url.loginCodeRequest, { email });
+  }
+
+  confirmLoginCode(code: string) {
+    return this.post<AppSession>(url.loginCodeConfirm, { code });
+  }
+
+  resendLoginCode() {
+    return this.post<ApiEnvelope<CodeIssued>>(url.loginCodeResend);
+  }
+
+  /* ---------------------------- password reset ---------------------------- */
+
+  requestPasswordReset(email: string) {
+    return this.post<ApiEnvelope<CodeIssued>>(url.passwordResetRequest, { email });
+  }
+
+  verifyPasswordResetCode(code: string) {
+    return this.post<ApiEnvelope<{ code_confirmed: boolean }>>(url.passwordResetVerify, { code });
+  }
+
+  confirmPasswordReset(data: PasswordResetConfirmRequest) {
+    return this.post<AppSession>(url.passwordResetConfirm, data);
+  }
+
+  /* ------------------------------- providers ------------------------------ */
+
+  /** Google auth-code flow: the backend swaps the code for an id_token. */
+  providerLogin(provider: SocialProvider, code: string) {
+    return this.post<AppSession>(url.providerLogin, { provider, code });
+  }
+
+  getPendingProviderSignup() {
+    return this.get<ApiEnvelope<PendingProviderSignup>>(url.providerSignup);
+  }
+
+  completeProviderSignup(data: ProviderSignupRequest) {
+    return this.post<AppSession>(url.providerSignup, data);
+  }
+
+  /**
+   * allauth's full-page redirect flow (kept as a fallback to the popup flow).
+   * Needs allauth's headless URLs mounted; posts a real form so the browser
+   * follows the provider redirect.
+   */
+  providerRedirect(provider: SocialProvider, csrfToken: string) {
     const form = document.createElement("form");
     form.method = "POST";
-    form.action = `/api/v1/${this.allauthBrowser}auth/provider/redirect`;
+    form.action = config.api.url("v1", config.api.endpoints.v1.allauth.providerRedirect, "browser");
     form.style.display = "none";
-
     const fields: Record<string, string> = {
-      provider: "google",
+      provider,
       process: "login",
       callback_url: `${config.app.origin}${routes.auth.public.social_callback}`,
-      csrfmiddlewaretoken: cookie.get("csrftoken") ?? "", // 'csrftoken' cookie, same as your allauthClient setup
+      csrfmiddlewaretoken: csrfToken,
     };
-
     for (const [name, value] of Object.entries(fields)) {
       const input = document.createElement("input");
       input.type = "hidden";
@@ -179,88 +169,8 @@ export class AuthClient extends BaseAuthClient {
       input.value = value;
       form.appendChild(input);
     }
-
     document.body.appendChild(form);
     form.submit();
-  }
-
-  async logout(): Promise<AxiosResponse> {
-    try {
-      const response = await this.client.delete(
-        `${this.endpoint}session/`,
-      );
-      // window.dispatchEvent(new Event("auth:logout"));
-      return response;
-    } catch (err) {
-      const axiosErr = err as AxiosError;
-      if (axiosErr.response?.status === 401) {
-        // window.dispatchEvent(new Event("auth:logout"));
-        return axiosErr.response;
-      }
-      throw err;
-    }
-  }
-
-  async requestPasswordReset(email: string): Promise<AxiosResponse<ResetPasswordRequestResponse>> {
-    const response = await this.client.post<ResetPasswordRequestResponse>(
-      this.endpoint + "reset-password/",
-      {
-        email,
-      },
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
-    );
-    return response;
-  }
-
-  async resetPasswordVerify(code: string): Promise<AxiosResponse> {
-    const response = await this.client.post(
-      this.endpoint + "reset-password/verify/",
-      {
-        code,
-      },
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
-    );
-    return response;
-  }
-
-  async resetPassword(key: string, password: string): Promise<AxiosResponse> {
-    const response = await this.client.post(
-      this.allauthBrowser + "auth/password/reset",
-      {
-        key,
-        password,
-      },
-      {
-        headers: {
-          "Content-Type": "application/json",
-        },
-      },
-    );
-    return response;
-  }
-
-  async refresh(): Promise<AxiosResponse<RefreshToken>> {
-    try {
-      const response = await this.client.post<RefreshToken>(
-        `${this.endpoint}refresh/`,
-      );
-      return response;
-    } catch (err) {
-      console.error("Refresh error:", (err as AxiosError).response?.data);
-      throw err;
-    }
-  }
-
-  async getSession(): Promise<AxiosResponse<AppSession>> {
-    return this.client.get<AppSession>(`${this.endpoint}session`);
   }
 }
 

@@ -5,6 +5,8 @@ export const settingsRoutes = {
     password: "/settings/account/password/",
     sessions: "/settings/account/sessions/",
     email: "/settings/account/email/",
+    preference: "/settings/account/preference/",
+    connections: "/settings/account/connections/",
     notifications: "/settings/account/notifications/",
     profile: "/settings/account/profile/",
     security: "/settings/account/security/",

@@ -2,7 +2,6 @@
 
 from django.db import models
 
-import uuid
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -21,8 +20,6 @@ class PostMedia(models.Model):
         ('VIDEO', 'Video'),
     ]
 
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False)
     post = models.ForeignKey(
         'posts.Post', on_delete=models.CASCADE, related_name='media_files')
     media_type = models.CharField(max_length=10, choices=MEDIA_TYPE_CHOICES)

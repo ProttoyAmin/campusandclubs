@@ -1,10 +1,9 @@
-import { BaseClient } from "@/settings/api";
-import type { AxiosResponse } from "axios";
-import { config } from "@/settings/app/config";
+import { BaseClient, endpoints } from "@/settings/api";
+import type { AxiosResponse, AxiosInstance } from "axios";
 
 class ConnectionClient extends BaseClient<any, any, any> {
-  constructor() {
-    super(config.api.v1.connections.base);
+  constructor(client?: AxiosInstance) {
+    super(endpoints.v1.connections.base, client);
   }
 
   async toggleFollow(userId: string): Promise<AxiosResponse<any>> {

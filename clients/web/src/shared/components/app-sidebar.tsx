@@ -73,6 +73,7 @@ export function AppSidebar() {
 
 
   const handleClubCreate = async (data: ClubCreateRequestWritableExtended) => {
+    console.log(data)
     await create.mutateAsync(data, {
       onSuccess: () => {
         toast.add({

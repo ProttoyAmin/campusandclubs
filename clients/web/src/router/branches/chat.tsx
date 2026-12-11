@@ -11,6 +11,23 @@ import type { RouteNode } from "../types";
  * so SSR answers with a real 302 instead of rendering a page that only
  * redirects after hydration.
  */
+/** chat-layout + chat page, mounted under any list path (inbox, requests, archived). */
+function conversationRoute(id: string, path: string, title: string): RouteNode {
+    return {
+        id,
+        path,
+        page: () => import("@/layouts/chat/chat-layout"),
+        meta: { title: pageTitle(title) },
+        children: [
+            {
+                id: `${id}-index`,
+                index: true,
+                page: () => import("@/features/chat/pages/chat"),
+            },
+        ],
+    };
+}
+
 export const chatBranch: RouteNode[] = [
     {
         id: "chat-root-no-slash",
@@ -29,6 +46,16 @@ export const chatBranch: RouteNode[] = [
         Component: ChatEmptyPlaceholder,
         meta: { title: pageTitle("Message requests") },
     },
+    // A request opened from the requests list: same conversation page, but
+    // the sidebar keeps showing the requests until the user goes back.
+    conversationRoute("request-inbox", routes.chat.requestInbox, "Message request"),
+    {
+        id: "chat-archived",
+        path: routes.chat.archived,
+        Component: ChatEmptyPlaceholder,
+        meta: { title: pageTitle("Archived chats") },
+    },
+    conversationRoute("archived-inbox", routes.chat.archivedInbox, "Chat"),
     {
         id: "chat-new-no-slash",
         path: "/@/chats/new",

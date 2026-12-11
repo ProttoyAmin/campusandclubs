@@ -45,6 +45,14 @@ const SessionsPage = React.lazy(
   () => import("./pages/private/profile-settings/account/sessions-page"),
 );
 
+const PreferencePage = React.lazy(
+  () => import("./pages/private/profile-settings/account/preference"),
+);
+
+const ConnectionsPage = React.lazy(
+  () => import("./pages/private/profile-settings/account/connections-page"),
+);
+
 export const userRoutes = [
   {
     id: "user-profile",
@@ -132,6 +140,16 @@ export const userSettingsRoutes = [
     id: "user-settings-account-password",
     path: routes.settings.account.password,
     element: <PasswordsPage />,
+  },
+  {
+    id: "user-settings-account-preference",
+    path: routes.settings.account.preference,
+    element: <PreferencePage />,
+  },
+  {
+    id: "user-settings-account-connections",
+    path: routes.settings.account.connections,
+    element: <ConnectionsPage />,
   },
   {
     id: "user-settings-account-email",

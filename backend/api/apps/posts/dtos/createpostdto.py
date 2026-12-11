@@ -5,5 +5,6 @@ from typing import TypedDict
 
 class PostCreateAttrs(TypedDict, total=False):
     content: str | None
-    media: File | None
-    clubs: Club | None
+    media: list[File]
+    media_ids: list[str]
+    clubs: Club | None

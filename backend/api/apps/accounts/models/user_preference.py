@@ -25,6 +25,10 @@ class UserPreference(models.Model):
         default=MessageRequestChoice.EVERYONE,
     )
 
+    # Chat: when off, others never see that you read their messages, and you
+    # don't see when they read yours (reciprocal, like most messengers).
+    read_receipts = models.BooleanField(default=True)
+
     class Meta:
         verbose_name = 'User Preference'
         verbose_name_plural = 'User Preferences'

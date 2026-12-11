@@ -1,16 +1,28 @@
-"""Small DRF utilities used by multiple realtime views."""
+"""Small DRF utilities used by the realtime views."""
 from __future__ import annotations
-from core.policies.utils import current_user
 
-from typing import cast
+import uuid
+from typing import Optional, TypeVar
 
 from rest_framework.request import Request
 
-from apps.accounts.models import User
-from apps.realtime.services.chat_service import ChatService
+from core.policies.utils import current_user
+
+S = TypeVar("S")
 
 
+def service(cls: type[S], request: Request) -> S:
+    """Build a realtime service bound to the authenticated user."""
+    return cls(actor=current_user(request))  # type: ignore[call-arg]
 
-def chat_service(request: Request) -> ChatService:
-    """Build a ``ChatService`` bound to the authenticated user."""
-    return ChatService(actor=current_user(request))
+
+def chat_service(request: Request):
+    from apps.realtime.services import ChatService
+    return service(ChatService, request)
+
+
+def parse_uuid(value) -> Optional[uuid.UUID]:
+    try:
+        return uuid.UUID(str(value)) if value else None
+    except (TypeError, ValueError):
+        return None

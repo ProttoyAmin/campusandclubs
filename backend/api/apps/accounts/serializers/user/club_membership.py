@@ -31,7 +31,7 @@ class UserClubMembershipSerializer(serializers.ModelSerializer):
     def _get_request(self) -> Request | None:
         return self.context.get('request')
 
-    def get_is_active(self, obj: Membership):
+    def get_is_active(self, obj: Membership) -> bool:
         status = obj.club.status
         if status == ClubStatus.ACTIVE:
             return True
@@ -43,13 +43,13 @@ class UserClubMembershipSerializer(serializers.ModelSerializer):
             return True
         return False
 
-    def get_club_url(self, obj: Membership):
+    def get_club_url(self, obj: Membership) -> str | None:
         request = self._get_request()
         if request:
             return request.build_absolute_uri(f'/api/v1/clubs/{obj.club.id}/')
         return None
 
-    def get_avatar(self, obj: Membership):
+    def get_avatar(self, obj: Membership) -> str | None:
         request = self._get_request()
         if obj.club.avatar:
             if request:
@@ -57,7 +57,7 @@ class UserClubMembershipSerializer(serializers.ModelSerializer):
         else:
             return None
 
-    def get_banner(self, obj: Membership):
+    def get_banner(self, obj: Membership) -> str | None:
         request = self._get_request()
         if obj.club.banner:
             if request:
@@ -65,13 +65,13 @@ class UserClubMembershipSerializer(serializers.ModelSerializer):
         else:
             return None
 
-    def get_is_owner(self, obj: Membership):
+    def get_is_owner(self, obj: Membership) -> bool:
         request = self._get_request()
         if not (request and request.user.is_authenticated):
             return False
         return obj.club.owner == request.user
 
-    def get_role_name(self, obj: Membership):
+    def get_role_name(self, obj: Membership) -> str:
         """Get role name for this membership"""
         if obj.primary_role:
             return obj.primary_role.name
@@ -80,10 +80,10 @@ class UserClubMembershipSerializer(serializers.ModelSerializer):
             return roles[0].name
         return "Member"
 
-    def get_role_permissions(self, obj: Membership):
+    def get_role_permissions(self, obj: Membership) -> list[str]:
         """Get combined role permissions for this membership"""
         permissions = set()
         for role in obj.roles.all():
             role_perms = role.get_all_permissions()
             permissions.update(role_perms)
-        return permissions
+        return sorted(permissions)

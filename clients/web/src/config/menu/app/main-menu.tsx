@@ -5,7 +5,8 @@
 import { paths, routes } from "@/settings/routes";
 import { isRouteActive } from "@/utils/route";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { BellRingIcon, Home01Icon, MessageCircleIcon, UserRoundIcon } from "@hugeicons/core-free-icons";
+import { BellRingIcon, Home01Icon, UserRoundIcon } from "@hugeicons/core-free-icons";
+import ChatsNavIcon from "@/features/chat/components/chats-nav-icon";
 import { House } from "lucide-react";
 import type { MenuItemType } from "../types";
 
@@ -31,8 +32,8 @@ export const mainMenu = (username: string): MenuItemType[] => [
   {
     id: 3,
     label: "Chats",
-    icon: <HugeiconsIcon icon={MessageCircleIcon} size={20} />,
-    iconActive: <HugeiconsIcon icon={MessageCircleIcon} size={20} color="currentColor" strokeWidth={2} stroke="currentColor" fill="currentColor" />,
+    icon: <ChatsNavIcon />,
+    iconActive: <ChatsNavIcon active />,
     link: () => paths.private.chat.chats,
     isActive: (currentPath) => isRouteActive(routes.chat.chats, currentPath),
   },

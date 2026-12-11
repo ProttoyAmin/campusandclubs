@@ -64,8 +64,7 @@ const ProfileLayoutHeader = ({
   }
 
   const getNameLabel = () => {
-    if (user.first_name && user.last_name) return `${user.first_name} ${user.last_name}`
-    return user.username
+    return user.name || user.username
   }
 
   return (
@@ -75,7 +74,7 @@ const ProfileLayoutHeader = ({
           <header className="flex items-center justify-between w-full md:p-2 p-1 md:rounded-full bg-background/5 backdrop-blur-xl transition-colors duration-300">
             <div className="flex gap-2 items-center p-2">
               <div>
-                {currentUser?.data.user.id !== user.id && (
+                {currentUser?.data?.user?.id !== user?.id && (
                   <NavigateButtons hideForward />
                 )}
               </div>
@@ -89,7 +88,7 @@ const ProfileLayoutHeader = ({
                   size="lg"
                 >
                   <AvatarImage
-                    src={user.avatar}
+                    src={user.avatar ?? undefined}
                     alt={user.username}
                   />
                   <AvatarFallback>{user.username[0].toUpperCase()}</AvatarFallback>
@@ -113,15 +112,13 @@ const ProfileLayoutHeader = ({
               </div>
             </div>
             <div className="flex gap-2 items-center">
-              {user?.id === currentUser?.data.user.id ? (
-                <>
-                  <EditProfileDialog
-                    trigger={<Button variant={"outline"}>Edit</Button>}
-                    title="Edit Profile"
-                    data={user as UserProfile}
-                    uploadAvatar={uploadAvatar}
-                  />
-                </>
+              {user?.id === currentUser?.data?.user?.id ? (
+                <EditProfileDialog
+                  trigger={<Button variant={"outline"}>Edit</Button>}
+                  title="Edit Profile"
+                  data={user as UserProfile}
+                  uploadAvatar={uploadAvatar}
+                />
               ) : (
                 <>
                   {/* <Button variant={"outline"}>Follow</Button>
@@ -131,7 +128,7 @@ const ProfileLayoutHeader = ({
               <Button variant={"ghost"} className={"rounded-full"} size="icon">
                 <HugeiconsIcon icon={Search01Icon} className="size-5" />
               </Button>
-              {user?.id === currentUser?.data.user.id ? (
+              {currentUser && currentUser.data && (user?.id === currentUser.data.user?.id) ? (
                 <Button
                   variant={"ghost"}
                   className={"rounded-full group"}

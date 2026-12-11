@@ -1,11 +1,7 @@
-import type {
-  PatchedUserProfileRequest,
-  SetPasswordRequest,
-} from "@campus/api";
+import type { ChangePasswordRequest } from "@campus/api";
 import { userClient } from "../api/user.client";
-import { useSession } from "@/features/auth/hooks";
 import { UserService } from "./user.service";
-import { authentication, type AppSession, type AuthSession } from "@/features/auth/services/authentication";
+import type { AppSession } from "@/features/auth/types";
 import type { ChangePasswordSchemaType } from "validation/auth";
 
 
@@ -38,18 +34,22 @@ class AccountService {
     return response.data;
   }
 
-  async verify_email(key: string) {
-    return await authentication.verify_email(key);
+  /** Confirm the code sent to a newly added address. */
+  async verify_email(code: string) {
+    const response = await this.userClient.confirmEmailCode(code);
+    return response.data;
   }
 
-  async resend_email_verification() {
-    return await authentication.resend_email_verification();
+  /** Send a fresh code to an unverified address of this account. */
+  async resend_email_verification(email: string) {
+    const response = await this.userClient.resendEmailCode(email);
+    return response.data;
   }
 
   /** `session` comes from the caller's QueryClient (the service never reaches for one). */
   async password_change(data: ChangePasswordSchemaType, session?: AppSession) {
 
-    let payload: Partial<SetPasswordRequest>;
+    let payload: Partial<ChangePasswordRequest>;
 
     if (!session?.data?.user?.has_usable_password) {
       payload = {
@@ -64,7 +64,7 @@ class AccountService {
       };
     }
 
-    const response = await this.userClient.passwordChange(payload as SetPasswordRequest);
+    const response = await this.userClient.passwordChange(payload as ChangePasswordRequest);
     return response.data;
   }
 

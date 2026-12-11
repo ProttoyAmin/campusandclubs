@@ -1,15 +1,20 @@
-import ChatMessageBubble from "./chat-message-bubble";
-import type { Message as MessageT } from "../http/chat.http";
 import type { ReactNode } from "react";
-import { getTimeAgo } from "@/utils/format-date";
 import { Skeleton } from "design/components/ui/skeleton";
+import { MessageTimeline, timeAgo } from "@/shared/components/conversation";
+import type { ChatResponse, Message as MessageT } from "../http/chat.http";
+import { MessageRow } from "./message/message-row";
 
 interface ChatMessageListProps {
+    /** newest first */
     messages: MessageT[];
     isLoading: boolean;
     currentUserId?: string;
+    chat?: ChatResponse;
     header?: ReactNode;
     className?: string;
+    hasMore?: boolean;
+    isLoadingMore?: boolean;
+    onLoadMore?: () => void;
 }
 
 const MessageListLoadingSkeleton = () => {
@@ -35,44 +40,61 @@ const MessageListLoadingSkeleton = () => {
     )
 }
 
+/** "Seen" / "Seen by N" / "Sent · 5 minutes ago" under my latest message (DM-specific). */
+function LastMessageStatus({ message, currentUserId, chat }: { message?: MessageT; currentUserId?: string; chat?: ChatResponse }) {
+    if (!message || message._local) return null;
+    const mine = message.sender?.id === currentUserId;
 
-const groupBySender = (messages: MessageT[]): MessageT[][] => {
-    const groups: MessageT[][] = [];
-    for (const message of messages) {
-        const lastGroup = groups[groups.length - 1];
-        if (lastGroup && lastGroup[0].sender.id === message.sender.id) {
-            lastGroup.push(message);
-        } else {
-            groups.push([message]);
-        }
+    if (!mine) {
+        return (
+            <div className="text-left ml-12">
+                <span className="font-normal text-xs text-muted-foreground">{timeAgo(message.created_at)}</span>
+            </div>
+        );
     }
-    return groups;
-};
 
-const ChatMessageList = ({ messages, isLoading, currentUserId, header, className }: ChatMessageListProps) => {
-    // Container is flex-col-reverse, so the DOM's first child renders at the
-    // bottom of the screen. Reversing the array puts the newest message
-    // first in the DOM → bottom of screen, oldest last → top, right under `header`.
-    // Assumes `messages` comes oldest-first from the API — flip this reverse if not.
-    const groups = groupBySender(messages);
-    const lastMessage = messages[0];
+    const seen = (message.statuses ?? []).filter((s) => s.user?.id !== currentUserId && s.status === "seen");
+    let label = `Sent · ${timeAgo(message.created_at)}`;
+    if (seen.length > 0) {
+        label = chat?.type === "DIRECT" || (chat?.participants?.length ?? 0) <= 2
+            ? `Seen · ${timeAgo(seen[0].seen_at ?? message.created_at)}`
+            : `Seen by ${seen.length}`;
+    }
+    return (
+        <div className="text-right mr-4">
+            <span className="font-normal text-xs text-muted-foreground">{label}</span>
+        </div>
+    );
+}
 
+/** DM timeline: the shared MessageTimeline + chat rows + read status. */
+const ChatMessageList = ({
+    messages,
+    isLoading,
+    currentUserId,
+    chat,
+    header,
+    className,
+    hasMore,
+    isLoadingMore,
+    onLoadMore,
+}: ChatMessageListProps) => {
     if (isLoading) {
         return <MessageListLoadingSkeleton />;
     }
 
-
-
     return (
-        <div className={`flex-1 min-h-0 overflow-y-auto flex flex-col-reverse scrollbar-none ${className}`}>
-            <div className={`${lastMessage?.sender?.id === currentUserId ? "text-right mr-4" : "text-left ml-12"}`}>
-                <span className="font-normal text-xs text-muted-foreground">{getTimeAgo(lastMessage?.created_at)} ago</span>
-            </div>
-            {groups.map((group) => (
-                <ChatMessageBubble key={group[0].id} messages={group} isOwn={group[0].sender.id === currentUserId} />
-            ))}
-            {header}
-        </div>
+        <MessageTimeline
+            messages={messages}
+            myId={currentUserId}
+            renderMessage={(m, isOwn) => <MessageRow message={m} isOwn={isOwn} />}
+            footer={<LastMessageStatus message={messages[0]} currentUserId={currentUserId} chat={chat} />}
+            header={header}
+            hasMore={hasMore}
+            isLoadingMore={isLoadingMore}
+            onLoadMore={onLoadMore}
+            className={className}
+        />
     );
 };
 

@@ -18,7 +18,7 @@ pnpm-workspace monorepo (Windows dev machine; `rav.yaml` scripts use PowerShell 
 Task runner: `rav run <script>` (see `rav.yaml`). Equivalent raw commands:
 
 Backend (run from `backend/api`):
-- Redis (required for Channels): `docker compose up -d` (container `campusandclubs-redis`)
+- Redis (Channels) and PostgreSQL (dev database): `docker compose up -d` (containers `campusandclubs-redis`, `campusandclubs-postgres`). Dev connects with `DEV_DATABASE_URL` (default `postgresql://campus:campus@127.0.0.1:5432/campusandclubs`); prod uses `PG_DATABASE_URL`. See `backend/api/docs/database.md` for the primary-key rules (UUID v7 via `core.ids.UUIDv7PrimaryKey` only for public/high-volume models).
 - Dev server: `uv run python manage.py runserver localhost:8000`
 - Migrations: `uv run python manage.py makemigrations` / `migrate`
 - Tests: `uv run python manage.py test` — single app `... test apps.clubs`, single test `... test apps.clubs.tests.SomeTestCase.test_method` (Django test runner; tests live in each app's `tests.py`)

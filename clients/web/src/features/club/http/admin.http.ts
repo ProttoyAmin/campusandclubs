@@ -1,9 +1,9 @@
+import type { AxiosInstance } from "axios";
 /**
  * Club admin endpoints: moderation (kick / ban / timeout), leave requests,
  * the settings pages and creating invites with details.
  */
-import { BaseClient } from "@/settings/api";
-import { config } from "@/settings/app/config";
+import { BaseClient, endpoints } from "@/settings/api";
 import type { InviteResponse } from "./club.http";
 import type {
     ClubPreferences,
@@ -21,9 +21,9 @@ import type {
 } from "../types/admin";
 
 export class ClubAdminClient extends BaseClient<unknown, unknown, unknown> {
-    constructor() {
-        super(config.api.v1.clubs.base);
-    }
+    constructor(client?: AxiosInstance) {
+    super(endpoints.v1.clubs.base, client);
+  }
 
     private member(clubId: string, username: string) {
         return `${this.endpoint}${clubId}/members/${encodeURIComponent(username)}`;

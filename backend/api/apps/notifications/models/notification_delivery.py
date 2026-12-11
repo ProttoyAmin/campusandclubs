@@ -1,5 +1,4 @@
 from django.db import models
-import uuid
 from .notification import Notification
 from .enums import NotificationStatus, NotificationChannel
 
@@ -9,8 +8,6 @@ class NotificationDelivery(models.Model):
     Allows tracking of push notifications, email, SMS, etc.
     """
 
-    id = models.UUIDField(
-        primary_key=True, default=uuid.uuid4, editable=False)
     notification = models.ForeignKey(
         Notification,
         on_delete=models.CASCADE,

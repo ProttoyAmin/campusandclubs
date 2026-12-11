@@ -97,7 +97,7 @@ class ClubDetailSerializer(serializers.ModelSerializer):
             'total_members', 'total_posts', 'total_events', 'join_mode', 'access', 'status', 'scope', 'category', 'application',
             'user_role', 'me_permissions', 'is_member', 'is_owner', 'preferences',
             'url', 'members_url', 'posts_url', 'events_url', 'leave_url', 'join_url',
-            'created_at', 'updated_at'
+            'created_at', 'updated_at', 'active_since', 'archived_at', 'suspended_at',
         ]
 
     def _get_request(self) -> Request | None:
@@ -143,11 +143,13 @@ class ClubDetailSerializer(serializers.ModelSerializer):
             return obj.avatar
 
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.AVATAR).first().file.url if obj.media.filter(role=MediaRole.AVATAR).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.AVATAR)
 
     def get_banner(self, obj: Club):
         from apps.media.models import MediaRole
-        return obj.media.filter(role=MediaRole.BANNER).first().file.url if obj.media.filter(role=MediaRole.BANNER).exists() else None
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj, MediaRole.BANNER)
 
     def get_media(self, obj: Club):
         from apps.media.serializers import MediaListSerializer

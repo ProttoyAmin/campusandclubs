@@ -50,3 +50,4 @@ export * from "./invite.mutations";
 export * from "./role.mutations";
 export * from "./application.mutations";
 export * from "./admin.mutations";
+export * from "./email.mutations";

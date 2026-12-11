@@ -55,8 +55,6 @@ class InstituteAffiliateForUserSerializer(serializers.ModelSerializer):
 
 class ClaimAffiliateSerializer(serializers.Serializer):
     """Serializer for assigning a role to a user in a club"""
-    role = serializers.ChoiceField(
-        choices=User.USER_TYPES, required=True, allow_null=False)
     institute = serializers.PrimaryKeyRelatedField(
         queryset=Institute.objects.filter(is_active=True),
         required=True,
@@ -82,20 +80,17 @@ class ClaimAffiliateSerializer(serializers.Serializer):
 
     def validate(self, attrs: AffiliateCreateDTO):
         from apps.institutes.utils import get_email_domain_list
-        from apps.accounts.services import AccountService
         from apps.institutes.services import AffiliateService
         from apps.institutes.repositories import AcademicRepository
 
         academic_repository = AcademicRepository()
         affiliate_service = AffiliateService()
-        account_service = AccountService()
         request = self.get_request()
         user: User = request.user
         password = attrs.get('password')
         email_obj = attrs.get('email')
         professional_email = email_obj.email
         institute = attrs.get('institute')
-        role = attrs.get('role')
 
         if affiliate_service.does_exist(user.id, institute.id):
             raise serializers.ValidationError({
@@ -122,10 +117,10 @@ class ClaimAffiliateSerializer(serializers.Serializer):
                 "institute": "The selected institute does not have any registered email domains."
             })
 
-        if role not in domain_map:
-            raise serializers.ValidationError({
-                "role": f"This institute does not have any registered email domains for {role}s."
-            })
+        # if role not in domain_map:
+        #     raise serializers.ValidationError({
+        #         "role": f"This institute does not have any registered email domains for {role}s."
+        #     })
 
         # Pick the most specific (longest) domain that actually matches the email,
         # rather than trusting endswith() against only the claimed type's domain.
@@ -142,9 +137,9 @@ class ClaimAffiliateSerializer(serializers.Serializer):
                 "email": f"This email domain is not authorized for {institute.name}. Add your authorized email to resume"
             })
 
-        if best_type != role:
-            raise serializers.ValidationError({
-                "email": f"This email is not registered for {role}s."
-            })
+        # if best_type != role:
+        #     raise serializers.ValidationError({
+        #         "email": f"This email is not registered for {role}s."
+        #     })
 
         return attrs

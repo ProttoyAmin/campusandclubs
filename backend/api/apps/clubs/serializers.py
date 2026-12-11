@@ -36,13 +36,13 @@ class DemoSerializer(rest_serializers.ModelSerializer):
 
 
 class EventSerializer(rest_serializers.ModelSerializer):
-    id = rest_serializers.CharField(read_only=True)
+    id = rest_serializers.IntegerField(read_only=True)
     creator_username = rest_serializers.CharField(
         source='creator.username', read_only=True)
-    creator_id = rest_serializers.IntegerField(
+    creator_id = rest_serializers.UUIDField(
         source='creator.id', read_only=True)
     creator_profile_picture = rest_serializers.SerializerMethodField()
-    club_id = rest_serializers.CharField(read_only=True)
+    club_id = rest_serializers.IntegerField(read_only=True)
     club_name = rest_serializers.CharField(source='club.name', read_only=True)
     club_origin = rest_serializers.CharField(
         source='club.origin', read_only=True)
@@ -54,13 +54,13 @@ class EventSerializer(rest_serializers.ModelSerializer):
     class Meta:
         model = models.Event
         fields = [
-            'id', 'club_id', 'club_name', 'club_origin',
+            'id', 'slug', 'club_id', 'club_name', 'club_origin',
             'creator_id', 'creator_username', 'creator_profile_picture',
             'title', 'description', 'location', 'start_time', 'end_time',
             'status', 'max_participants', 'participant_count', 'is_full',
             'is_participant', 'can_edit', 'image', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'creator', 'participant_count',
+        read_only_fields = ['id', 'slug', 'creator', 'participant_count',
                             'is_full', 'created_at', 'updated_at']
 
     def get_creator_profile_picture(self, obj):

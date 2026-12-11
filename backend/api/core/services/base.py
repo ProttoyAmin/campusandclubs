@@ -47,6 +47,12 @@ class BaseService(Generic[T, RepoT], ABC):
         service.request = request
         return service
 
+    @property
+    def http_request(self) -> Any:
+        """The plain Django HttpRequest behind `self.request` (allauth's
+        flows want that one, not DRF's Request)."""
+        return getattr(self.request, "_request", self.request)
+
     def _default_repository(self) -> RepoT:
         assert self.repository_class is not None, (
             f"{self.__class__.__name__} must set repository_class or receive a repository instance"

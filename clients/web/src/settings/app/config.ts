@@ -1,4 +1,11 @@
 import { PORT, VITE_PUBLIC_API_URL } from "./env";
+import {
+  API_VERSIONS,
+  DEFAULT_API_VERSION,
+  apiUrl,
+  endpoints,
+  versionBaseUrl,
+} from "@/settings/api/versions";
 
 import { ACCESS_TOKEN, REFRESH_TOKEN } from "./constants";
 
@@ -13,59 +20,37 @@ export const config = {
     description: "campusandclubs",
   },
   port: PORT,
+  /**
+   * API settings. Versions, base URLs and endpoint paths live in
+   * settings/api/versions; this is the one place app code reads them from:
+   *
+   *   config.api.endpoints.v1.clubs.base      "clubs/"
+   *   config.api.url("v1", "clubs/")          "/api/v1/clubs/" (browser, dev) or absolute
+   *   config.api.baseUrl("v1", "server")      "https://api.../api/v1/"
+   *
+   * HTTP calls themselves go through `api.<version>.<audience>` from
+   * "@/settings/api", never through URLs built here.
+   */
   api: {
+    origin: VITE_PUBLIC_API_URL,
+    defaultVersion: DEFAULT_API_VERSION,
+    versions: API_VERSIONS,
+    endpoints,
+    baseUrl: versionBaseUrl,
+    url: apiUrl,
+    /**
+     * @deprecated Use `config.api.endpoints.v1` (paths) and
+     * `config.api.baseUrl("v1", side)` (base URLs). Kept for older imports.
+     */
     v1: {
+      ...endpoints.v1,
       name: "v1",
-      raw: import.meta.env.DEV ? "" : VITE_PUBLIC_API_URL,
-      suffix: "/api/v1/",
-      baseUrl: (import.meta.env.DEV ? "" : VITE_PUBLIC_API_URL) + "/api/v1/",
-      /**
-       * For requests made on the server (SSR loaders). In dev the browser goes
-       * through Vite's /api proxy, but the server has no page origin, so it
-       * always calls the API directly. Only the axios clients use this.
-       */
-      serverBaseUrl: VITE_PUBLIC_API_URL + "/api/v1/",
-      version: "1.0.0",
-      account: {
-        base: `accounts/`,
-        login: `accounts/login/`,
-        register: `accounts/register/`,
-        logout: `accounts/logout/`,
+      version: API_VERSIONS.v1.label,
+      get baseUrl() {
+        return versionBaseUrl("v1", "browser");
       },
-      allauth: {
-        base: `_allauth/browser/v1/`,
-        signup: `auth/signup/`,
-      },
-      clubs: {
-        base: `clubs/`,
-        create: `clubs/create/`,
-        retrieve: `clubs/retrieve/`,
-      },
-      posts: {
-        base: "posts/",
-      },
-      events: {
-        base: `events/`,
-        create: `events/create/`,
-        retrieve: `events/retrieve/`,
-      },
-      institutes: {
-        base: `institutes/`,
-        affiliations: `institutes/affiliations/`,
-      },
-      connections: {
-        base: `connections/`,
-      },
-      interactions: {
-        base: `activities/`,
-      },
-      realtime: {
-        base: "realtime/",
-        chatList: "realtime/chats/",
-        chatStart: "realtime/chats/start/",
-      },
-      notification: {
-        base: "notifications/",
+      get serverBaseUrl() {
+        return versionBaseUrl("v1", "server");
       },
     },
   },

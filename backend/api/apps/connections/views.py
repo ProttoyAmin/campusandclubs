@@ -255,8 +255,7 @@ def pending_follow_requests(request):
             'user': {
                 'user_id': pending.follower.id,
                 'username': pending.follower.username,
-                'first_name': pending.follower.first_name,
-                'last_name': pending.follower.last_name,
+                'name': pending.follower.name,
                 'profile_picture': request.build_absolute_uri(pending.follower.profile_picture.url) if pending.follower.profile_picture else None,
                 'bio': pending.follower.bio,
                 'you_follow_them': Follow.is_following(request.user, pending.follower),
@@ -778,8 +777,7 @@ def pending_request_view(request):
                 'username': pending.follower.username,
                 'profile_picture': request.build_absolute_uri(pending.follower.profile_picture.url) if pending.follower.profile_picture else None,
                 'bio': pending.follower.bio,
-                'first_name': pending.follower.first_name,
-                'last_name': pending.follower.last_name,
+                'name': pending.follower.name,
             },
             'requested_at': pending.created_at,
             'actions': {
@@ -824,8 +822,7 @@ def sent_requests_view(request):
                 'profile_picture': request.build_absolute_uri(follow.following.profile_picture.url) if follow.following.profile_picture else None,
                 'bio': follow.following.bio,
                 'is_private': follow.following.is_private,
-                'first_name': follow.following.first_name,
-                'last_name': follow.following.last_name,
+                'name': follow.following.name,
             },
             'requested_at': follow.created_at,
             'actions': {
@@ -883,8 +880,7 @@ def connected_followers_view(request):
             'username': u.username,
             'profile_picture': request.build_absolute_uri(u.profile_picture.url) if u.profile_picture else None,
             'bio': u.bio,
-            'first_name': u.first_name,
-            'last_name': u.last_name,
+            'name': u.name,
             'is_private': u.is_private,
             'profile_url': request.build_absolute_uri(f'/api/v1/accounts/auth/{u.id}/'),
         }

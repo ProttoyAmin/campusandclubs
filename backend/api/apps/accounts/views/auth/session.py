@@ -1,30 +1,42 @@
-from __future__ import annotations
-
-
-from allauth.headless.base.response import get_config_data
-
-from rest_framework import permissions
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.request import Request
-from rest_framework.response import Response
-from apps.accounts.services.auth_service import AuthService
-from apps.accounts.views.auth.login import auth_response
+
+from core.response import ok
 from core.views.base import AuthAPIView
+
+from ...schema.auth import (
+    config_schema,
+    end_session_schema,
+    logout_schema,
+    session_schema,
+)
+from ...services.auth import AuthService
+from .responses import auth_response
 
 
 class ConfigAPIView(AuthAPIView):
-    permission_classes = [permissions.AllowAny]
-    authentication_classes = [SessionAuthentication]
+    """allauth's configuration (login methods, providers) for the client."""
 
+    @config_schema
     def get(self, request: Request):
-        return Response(get_config_data(request._request))
+        return ok(AuthService().get_config(request._request))
+
 
 class SessionView(AuthAPIView):
-    permission_classes = [permissions.AllowAny]
-    authentication_classes = [SessionAuthentication]
+    """GET the auth state; DELETE signs out."""
 
+    @session_schema
     def get(self, request: Request):
         return auth_response(AuthService().get_state(request._request), "Session state.")
-        
+
+    @end_session_schema
+    def delete(self, request: Request):
+        return auth_response(AuthService().logout(request._request), "Signed out.")
+
+
+class LogoutView(AuthAPIView):
+    """accounts/logout/: DELETE signs out (same as DELETE session/)."""
+    http_method_names = ["delete", "options"]
+
+    @logout_schema
     def delete(self, request: Request):
         return auth_response(AuthService().logout(request._request), "Signed out.")

@@ -12,17 +12,16 @@ import { useSession } from "@/features/auth/hooks";
 import { ServerEvent } from "./events";
 import { useSocketEvent } from "./use-socket-event";
 import {
+    applyChatMe,
     applyChatStart,
     applySeen,
+    patchMessage,
+    removeMessage,
+    tombstoneMessage,
     upsertMessage,
 } from "./handlers/chat-cache";
 import { showNotificationToast } from "./handlers/notification-toast";
-import { showMessageToast } from "./handlers/message-toast";
-import { routes } from "@/settings/routes";
-
-/** true on /chats, /chats/new, /chats/:id, ... (but not e.g. /chatsfoo) */
-const isChatRoute = (pathname: string) =>
-    pathname === routes.chat.chats || pathname.startsWith(routes.chat.chats);
+import { onIncomingMessage } from "./handlers/incoming-message";
 
 export function useGlobalSocketEvents() {
     const qc = useQueryClient();
@@ -32,22 +31,52 @@ export function useGlobalSocketEvents() {
     // always see the current pathname / user without re-subscribing.
     const { pathname } = useLocation();
 
-    // ── Chat ────────────────────────────────────────────────────────
+    // ── Chat: new messages ──────────────────────────────────────────
     useSocketEvent(ServerEvent.ChatStart, (data) => {
-        applyChatStart(qc, data);
+        applyChatStart(qc, data, currentUserId);
+        onIncomingMessage(qc, data?.message ?? undefined, { currentUserId, pathname });
     });
 
     useSocketEvent(ServerEvent.ChatMessage, (message) => {
-        upsertMessage(qc, message);
+        upsertMessage(qc, message, { currentUserId });
+        onIncomingMessage(qc, message, { currentUserId, pathname });
+    });
 
-        // Toast only for messages from someone else, and only outside the chat pages
-        // (inside /chats the inbox and the open conversation already show it).
-        const fromMe = !!currentUserId && message?.sender?.id === currentUserId;
-        if (!fromMe && !isChatRoute(pathname)) showMessageToast(message);
+    // ── Chat: changes to existing messages ──────────────────────────
+    useSocketEvent(ServerEvent.ChatMessageUpdate, (message) => {
+        upsertMessage(qc, message, { currentUserId, keepReceipts: true, skipInbox: true });
+    });
+
+    useSocketEvent(ServerEvent.ChatMessageEdit, (message) => {
+        upsertMessage(qc, message, { currentUserId, keepReceipts: true, skipInbox: true });
+    });
+
+    useSocketEvent(ServerEvent.ChatMessageDelete, (data) => {
+        tombstoneMessage(qc, data.chat_id, data.message_id);
+    });
+
+    useSocketEvent(ServerEvent.ChatMessageHide, (data) => {
+        removeMessage(qc, data.chat_id, data.message_id);
+    });
+
+    useSocketEvent(ServerEvent.ChatMessagePin, (data) => {
+        patchMessage(qc, data.chat_id, data.message_id, {
+            is_pinned: data.is_pinned,
+            pinned_at: data.pinned_at,
+        });
+    });
+
+    useSocketEvent(ServerEvent.ChatReaction, (data) => {
+        patchMessage(qc, data.chat_id, data.message_id, { reactions: data.reactions });
     });
 
     useSocketEvent(ServerEvent.ChatMessageSeen, (data) => {
         applySeen(qc, data, currentUserId);
+    });
+
+    // ── Chat: my own state changed in another tab ───────────────────
+    useSocketEvent(ServerEvent.ChatUpdate, (data) => {
+        applyChatMe(qc, data.chat_id, data.me);
     });
 
     // ── Notifications ───────────────────────────────────────────────

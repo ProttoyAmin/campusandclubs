@@ -27,7 +27,7 @@ type props = {
   field: ControllerRenderProps<ClubCreateSchemaType, "department_templates">;
   fieldState: ControllerFieldState;
   clubTemplatesWithLabel: {
-    value: string;
+    value: number;
     label: string;
   }[];
 };
@@ -49,7 +49,7 @@ const RenderDepartmentsComboboxField = (props: props) => {
             <ComboboxValue>
               {(values) => (
                 <>
-                  {values.map((value: string) => {
+                  {values.map((value: number) => {
                     const template = props.clubTemplatesWithLabel.find(
                       (item) => item.value === value,
                     );

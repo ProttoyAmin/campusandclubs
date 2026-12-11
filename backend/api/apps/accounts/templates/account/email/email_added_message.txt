@@ -1,0 +1,4 @@
+{% extends "account/email/base_notification.txt" %}
+{% load i18n %}
+
+{% block notification_message %}{% autoescape off %}{% blocktrans %}The email address {{ added_email }} has been added to your account.{% endblocktrans %}{% endautoescape %}{% endblock notification_message %}

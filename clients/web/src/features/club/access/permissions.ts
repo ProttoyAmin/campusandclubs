@@ -19,6 +19,7 @@ export const CLUB_PERMISSIONS = [
     "invites.manage",
     "applications.review",
     "leaves.review",
+    "emails.send",
     "members.kick",
     "members.ban",
     "members.manage",

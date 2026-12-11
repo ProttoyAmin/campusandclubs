@@ -1,5 +1,4 @@
 # apps/followers/models.py
-import uuid
 from django.db import models
 from django.core.exceptions import ValidationError
 
@@ -18,7 +17,6 @@ class Follow(models.Model):
     - Indexed for fast lookups
     """
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     
     # The user who is following (follower)
     follower = models.ForeignKey(
@@ -104,7 +102,6 @@ class FollowRequest(models.Model):
     Separate model for follow requests (optional - for notifications)
     Used primarily for tracking and notifications
     """
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     follow = models.OneToOneField(Follow, on_delete=models.CASCADE, related_name='request')
     seen = models.BooleanField(default=False)  # Has the user seen this request?
     notified = models.BooleanField(default=False)  # Has notification been sent?
@@ -125,7 +122,6 @@ class Block(models.Model):
     Block relationship - users can block others
     Blocked users cannot follow, see posts, or interact
     """
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     
     # User who is blocking
     blocker = models.ForeignKey(
