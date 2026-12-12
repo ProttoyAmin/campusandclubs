@@ -31,4 +31,5 @@ dev = [
     "django-stubs>=6.0.7",
     "djangorestframework-stubs>=3.17.0",
     "ruff>=0.15.21",
+    "faker>=37.0.0",
 ]

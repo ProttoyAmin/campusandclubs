@@ -1,0 +1,12 @@
+[project]
+name = "campus-loadtest"
+version = "0.1.0"
+description = "Locust bots that use the app over HTTP and the socket, like real browsers."
+requires-python = ">=3.13"
+dependencies = [
+    "locust>=2.37.0",
+    "websocket-client>=1.8.0",
+]
+
+[tool.uv]
+package = false

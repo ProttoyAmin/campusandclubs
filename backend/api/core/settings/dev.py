@@ -2,6 +2,7 @@ from redis.maint_notifications import MaintNotificationsConfig
 from .base import *  # noqa: F401,F403
 from .base import BASE_DIR, INSTALLED_APPS, MIDDLEWARE
 from os import getenv
+from importlib.util import find_spec
 
 from .database import database_from_url
 
@@ -43,6 +44,11 @@ INTERNAL_IPS = [
 
 # debug_toolbar only wired up locally
 INSTALLED_APPS = INSTALLED_APPS + ["debug_toolbar"]
+
+# Bot simulator (seed_bots, wipe_bots, bot_sessions): dev only. Needs Faker,
+# which is in the dev dependency group.
+if find_spec("faker") is not None:
+    INSTALLED_APPS = INSTALLED_APPS + ["apps.simulator"]
 MIDDLEWARE = MIDDLEWARE[:6] + \
     ["debug_toolbar.middleware.DebugToolbarMiddleware"] + MIDDLEWARE[6:]
 

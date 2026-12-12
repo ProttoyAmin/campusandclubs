@@ -1,0 +1,4 @@
+.venv/
+.bot-sessions.json
+reports/
+__pycache__/

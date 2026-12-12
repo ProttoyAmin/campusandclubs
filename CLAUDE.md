@@ -24,6 +24,9 @@ Backend (run from `backend/api`):
 - Tests: `uv run python manage.py test` — single app `... test apps.clubs`, single test `... test apps.clubs.tests.SomeTestCase.test_method` (Django test runner; tests live in each app's `tests.py`)
 - Lint: `uv run ruff check .`
 - Regenerate OpenAPI schema: `uv run python manage.py spectacular --file ../../packages/api/schema/openapi.yaml`
+- Bots (dev only, `apps/simulator`): `seed_bots --users 200 --clubs 20`, `bot_sessions` (writes `tools/loadtest/.bot-sessions.json`), `wipe_bots`. Bots are `bot_NNNNN` with `@bots.local` emails; the owner keeps them in the dev DB on purpose.
+
+Load test (`tools/loadtest`, its own uv project, talks HTTP + socket only, never imports Django): `uv sync`, then `uv run locust` (dashboard http://127.0.0.1:8089; target set in `locust.conf`). Use `127.0.0.1`, not `localhost` (Windows IPv6 fallback adds ~2s per connection). See `tools/loadtest/README.md`. Known slow spots are tracked in `backend/api/docs/performance.md`.
 
 Frontend:
 - Regenerate SDK after schema change: `pnpm --filter @campus/api generate`
@@ -47,7 +50,8 @@ API change workflow: edit backend → `spectacular` to regenerate `openapi.yaml`
 - **Auth**: custom `accounts.User`; JWT (SimpleJWT, rotating refresh + blacklist) delivered as HTTP-only cookies via `CookieJWTAuthentication`, session auth fallback; djoser for registration/reset; allauth headless for Google.
 - **URLs**: mounted under `/api/<app>/` in `core/urls.py` (`interactions` is mounted at `/api/activities/`). Swagger at `/api/docs/`.
 - **Realtime**: one socket per user. `core/asgi.py` routes only `apps.realtime.routing` (`ws/socket/` → `AppSocketConsumer`). The consumer is a thin dispatcher; inbound events go to `apps/realtime/handlers/`, event names are constants in `apps/realtime/events.py` (`WSEvent`, e.g. `chat:message:new`). See `apps/realtime/architecture.md`. Channel layer is Redis.
-- Other design docs: `backend/api/README.md`, `apps/clubs/clubs-architecture.md`, `FEED_ALGORITHM.md`.
+- **Notifications**: other apps create notices only through `apps.notifications.services.notifier` (`notify`/`withdraw`, runs after commit, groups repeats); `NotificationPublisher` pushes `notification:created/updated/read/seen/deleted` (with counts) over the shared socket. Frontend header tabs come from `clients/web/src/features/notifications/config/categories.ts` (Clubs, Likes, Comments, Mentions are placeholders until built).
+- Other design docs: `backend/api/README.md`, `apps/clubs/clubs-architecture.md`, `FEED_ALGORITHM.md`, `docs/performance.md`.
 
 ## Frontend architecture (`clients/web`)
 
