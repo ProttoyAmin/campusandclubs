@@ -1,77 +1,10 @@
 """
 In-app notifications for club events (applications, moderation, removed posts).
 
-Every notice is queued with `transaction.on_commit`, so nothing is sent for
-work that later rolls back, and a delivery failure is logged instead of
-breaking the request that caused it.
-
-Celery later: `_deliver` only takes ids and plain values, so it can become a
-`@shared_task` and `_queue` can call `.delay(...)` instead of running it inline.
+Only the wording lives here. Creating, queuing after commit and pushing over
+the socket is apps.notifications.services.notifier.
 """
 from __future__ import annotations
-
-import logging
-from typing import Any
-
-from django.db import transaction
-
-logger = logging.getLogger(__name__)
-
-
-def _deliver(
-    *,
-    recipient_id: Any,
-    verb: str,
-    description: str,
-    actor_id: Any | None,
-    target_ct_id: int | None,
-    target_id: Any | None,
-) -> None:
-    from apps.accounts.models import User
-    from apps.notifications.models import Notification, NotificationActor, NotificationDelivery
-    from apps.notifications.models.enums import NotificationChannel, NotificationStatus
-
-    try:
-        notification = Notification.objects.create(
-            recipient_id=recipient_id,
-            verb=verb,
-            description=description,
-            target_ct_id=target_ct_id,
-            target_id=target_id,
-        )
-        actor = None
-        if actor_id is not None:
-            actor = User.objects.filter(pk=actor_id).first()
-            if actor is not None:
-                NotificationActor.objects.create(notification=notification, actor=actor)
-        NotificationDelivery.objects.create(
-            notification=notification,
-            channel=NotificationChannel.IN_APP,
-            status=NotificationStatus.DELIVERED,
-        )
-    except Exception:
-        logger.exception("Could not create %s notification for user %s", verb, recipient_id)
-        return
-
-    try:
-        from apps.accounts.serializers.user.profile import UserMinimalSerializer
-        from apps.realtime.broadcast import broadcast_to_user_sync
-        from apps.realtime.events import ChannelsHandler
-
-        broadcast_to_user_sync(
-            user_id=recipient_id,
-            event_type=ChannelsHandler.NOTIFICATION_CREATED,
-            data={
-                "id": notification.id,
-                "verb": verb,
-                "content": description,
-                "actor": UserMinimalSerializer(actor).data if actor else None,
-                "created_at": notification.created_at.isoformat(),
-            },
-        )
-    except Exception:
-        # The row exists; the user sees it on the next fetch.
-        logger.warning("Websocket push failed for notification %s", notification.id, exc_info=True)
 
 
 class ClubNotifier:
@@ -79,22 +12,12 @@ class ClubNotifier:
 
     @staticmethod
     def notify(recipient, verb: str, description: str, *, actor=None, target=None) -> None:
-        from django.contrib.contenttypes.models import ContentType
+        """Club notices write their own sentence; delivery, on_commit, self-skip
+        and the realtime push are the shared notifier's job."""
+        from apps.notifications.services.notifier import notifier
 
-        if recipient is None:
-            return
-        if actor is not None and getattr(actor, "pk", None) == recipient.pk:
-            return  # never notify people about their own actions
-
-        payload = {
-            "recipient_id": recipient.pk,
-            "verb": str(verb),
-            "description": description,
-            "actor_id": getattr(actor, "pk", None),
-            "target_ct_id": ContentType.objects.get_for_model(target).pk if target is not None else None,
-            "target_id": getattr(target, "pk", None),
-        }
-        transaction.on_commit(lambda: _deliver(**payload))
+        notifier.notify(recipient=recipient, verb=verb, actor=actor, target=target,
+                        description=description, aggregate=False)
 
     # ---- Applications ----------------------------------------------------
 

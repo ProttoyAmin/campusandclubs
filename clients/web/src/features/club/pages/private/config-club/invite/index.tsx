@@ -301,10 +301,12 @@ const Invites = () => {
                                                     <HugeiconsIcon icon={CopyIcon} className="size-4" />
                                                     <DropdownMenuLabel>Copy</DropdownMenuLabel>
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem variant="destructive" onClick={() => removeInvite.mutate(invite.code)}>
-                                                    <HugeiconsIcon icon={Remove} className="size-4" />
-                                                    <DropdownMenuLabel>Revoke</DropdownMenuLabel>
-                                                </DropdownMenuItem>
+                                                {invite.can_manage && (
+                                                    <DropdownMenuItem variant="destructive" onClick={() => removeInvite.mutate(invite.code)}>
+                                                        <HugeiconsIcon icon={Remove} className="size-4" />
+                                                        <DropdownMenuLabel>Revoke</DropdownMenuLabel>
+                                                    </DropdownMenuItem>
+                                                )}
                                             </DropdownMenuGroup>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -420,7 +422,8 @@ const Invites = () => {
                                             <HugeiconsIcon icon={Copy01Icon} />
                                         </Button>
                                     </TableCell>
-                                    {canManage && <Button
+                                    {/* Only invites made by someone who ranks below you (or your own). */}
+                                    {canManage && invite.can_manage && <Button
                                         size="icon-sm"
                                         onClick={() => {
                                             removeInvite.mutate(invite.code);

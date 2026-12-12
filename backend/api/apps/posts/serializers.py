@@ -9,6 +9,8 @@ from apps.interactions.models import Like, Comment, Share
 from apps.clubs.models import Role
 import os
 
+from apps.accounts.serializers.user.unavailable import is_unavailable
+
 class PostMediaSerializer(serializers.ModelSerializer):
     """Serializer for PostMedia model"""
     media_url = serializers.ReadOnlyField()
@@ -24,9 +26,8 @@ class PostMediaSerializer(serializers.ModelSerializer):
 class PostSerializer(serializers.ModelSerializer):
     """Detailed serializer for user posts with interaction data"""
     id = serializers.CharField()
-    author_id = serializers.UUIDField(source='author.id', read_only=True)
-    author_username = serializers.CharField(
-        source='author.username', read_only=True)
+    author_id = serializers.SerializerMethodField()
+    author_username = serializers.SerializerMethodField()
     author_avatar = serializers.SerializerMethodField()
     author_url = serializers.SerializerMethodField()
 
@@ -123,8 +124,16 @@ class PostSerializer(serializers.ModelSerializer):
 
         return videos
 
+    def get_author_id(self, obj):
+        return None if is_unavailable(obj.author) else obj.author.id
+
+    def get_author_username(self, obj):
+        return None if is_unavailable(obj.author) else obj.author.username
+
     def get_author_avatar(self, obj):
         """Get author's avatar (profile picture or avatar URL)"""
+        if is_unavailable(obj.author):
+            return None
         if obj.author.profile_picture:
             request = self.context.get('request')
             if request:
@@ -133,7 +142,7 @@ class PostSerializer(serializers.ModelSerializer):
 
     def get_author_url(self, obj):
         request = self.context.get('request')
-        if request:
+        if request and not is_unavailable(obj.author):
             return request.build_absolute_uri(f'/api/v1/accounts/auth/users/{obj.author.id}/')
         return None
 
@@ -236,7 +245,7 @@ class PostSerializer(serializers.ModelSerializer):
         if obj.original_post and not obj.original_post.is_deleted:
             return {
                 'id': str(obj.original_post.id),
-                'author_username': obj.original_post.author.username,
+                'author_username': self.get_author_username(obj.original_post),
                 'author_avatar': self.get_author_avatar(obj.original_post),
                 'content': obj.original_post.content[:100] + '...' if obj.original_post.content and len(obj.original_post.content) > 100 else obj.original_post.content,
                 'post_type': obj.original_post.post_type,
@@ -254,8 +263,7 @@ class PostSerializer(serializers.ModelSerializer):
 class PostListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for listing posts (feed view)"""
     id = serializers.CharField()
-    author_username = serializers.CharField(
-        source='author.username', read_only=True)
+    author_username = serializers.SerializerMethodField()
     author_avatar = serializers.SerializerMethodField()
     like_count = serializers.SerializerMethodField()
     comment_count = serializers.SerializerMethodField()
@@ -322,7 +330,12 @@ class PostListSerializer(serializers.ModelSerializer):
 
         return videos
 
+    def get_author_username(self, obj):
+        return None if is_unavailable(obj.author) else obj.author.username
+
     def get_author_avatar(self, obj):
+        if is_unavailable(obj.author):
+            return None
         if obj.author.profile_picture:
             request = self.context.get('request')
             if request:

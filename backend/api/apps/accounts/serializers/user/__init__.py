@@ -12,7 +12,7 @@ from .private_profile import PrivateUserSerializer
 from .profile import UserMinimalSerializer, UserProfileSerializer, UserSessionSerializer, UserUpdateSerializer
 from .sessions import RevokeSessionSerializer, UserSessionsSerializer
 from .social_serializers import ConnectedProviderSerializer, DisconnectProviderSerializer, ProviderTokenSerializer
-from .account import DeactivateAccountSerializer, DeleteAccountSerializer
+from .account import AvatarUploadSerializer, DeactivateAccountSerializer, DeleteAccountSerializer
 from .privacy import BlockedProfileSerializer, PrivacySettingsSerializer
 from .two_factor import (
     AuthenticatorSetupSerializer,
@@ -36,6 +36,7 @@ __all__ = [
     'BlockedProfileSerializer',
 
     # account
+    'AvatarUploadSerializer',
     'DeactivateAccountSerializer',
     'DeleteAccountSerializer',
 

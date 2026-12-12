@@ -102,11 +102,13 @@ class MediaService(BaseService[Media, MediaRepository]):
             return []
 
         created: list[Media] = []
-        positions = {self._key(t): self._next_position(t, role) for t in targets}
+        positions = {self._key(t): self._next_position(t, role)
+                     for t in targets}
         for index, file in enumerate(files):
             path = self.storage_path(file.name or "file", targets[0])
             if process_async():
-                rows = self._stage(file, targets=targets, role=role, positions=positions, offset=index)
+                rows = self._stage(file, targets=targets,
+                                   role=role, positions=positions, offset=index)
             else:
                 stored = self._store(file, path=path)
                 rows = [
@@ -117,7 +119,8 @@ class MediaService(BaseService[Media, MediaRepository]):
             created.extend(rows)
 
         if process_async():
-            self._dispatch({m.staged_file.name for m in created if m.staged_file})
+            self._dispatch(
+                {m.staged_file.name for m in created if m.staged_file})
         return created
 
     def reuse(
@@ -137,10 +140,12 @@ class MediaService(BaseService[Media, MediaRepository]):
             pk__in=ids, uploaded_by=actor, status=MediaStatus.READY)}
         missing = [str(i) for i in ids if str(i) not in sources]
         if missing:
-            raise ValidationError({"media_ids": f"Unknown media: {', '.join(missing)}"})
+            raise ValidationError(
+                {"media_ids": f"Unknown media: {', '.join(missing)}"})
 
         targets = self._as_list(targets)
-        positions = {self._key(t): self._next_position(t, role) for t in targets}
+        positions = {self._key(t): self._next_position(t, role)
+                     for t in targets}
         created: list[Media] = []
         for index, media_id in enumerate(ids):
             source = sources[str(media_id)]
@@ -185,7 +190,8 @@ class MediaService(BaseService[Media, MediaRepository]):
         except (ValueError, TypeError, DjangoValidationError):
             target = None  # malformed id for this target's key type
         if target is None:
-            raise ValidationError({"object_id": f"No {dto.target_type} found with this id."})
+            raise ValidationError(
+                {"object_id": f"No {dto.target_type} found with this id."})
         return self.upload(dto.file, targets=target, role=dto.role)[0]
 
     # ---- Celery entry point ------------------------------------------------
@@ -197,11 +203,13 @@ class MediaService(BaseService[Media, MediaRepository]):
         if not rows:
             return []
         first = rows[0]
-        Media.objects.filter(pk__in=[r.pk for r in rows]).update(status=MediaStatus.UPLOADING)
+        Media.objects.filter(pk__in=[r.pk for r in rows]).update(
+            status=MediaStatus.UPLOADING)
         try:
             with first.staged_file.open("rb") as fh:
                 stored = self.storage.save(
-                    fh, path=self._path_for_uploader(first.original_file_name, first),
+                    fh, path=self._path_for_uploader(
+                        first.original_file_name, first),
                     content_type=first.mime_type or None)
         except Exception as exc:  # noqa: BLE001 - recorded on the rows, retried by Celery
             logger.exception("Media upload failed for %s", staged_name)
@@ -218,7 +226,8 @@ class MediaService(BaseService[Media, MediaRepository]):
             row.last_error = ""
             row.save()
         first.staged_file.storage.delete(staged_name)
-        Media.objects.filter(pk__in=[r.pk for r in rows]).update(staged_file=None)
+        Media.objects.filter(
+            pk__in=[r.pk for r in rows]).update(staged_file=None)
         # Let other apps react (e.g. chat re-sends a message once its files are ready).
         from apps.media.signals import media_ready
         media_ready.send(sender=Media, media=rows)
@@ -233,7 +242,11 @@ class MediaService(BaseService[Media, MediaRepository]):
                 "file": f"{file.name}: larger than {MAX_MEDIA_SIZE // (1024 * 1024)} MB."
             })
         if file.content_type not in ACCEPTED_CONTENT_TYPES:
-            raise ValidationError({"file": f"{file.name}: unsupported media type."})
+            raise ValidationError(
+                {"file": f"{file.name}: unsupported media type."})
+        if not _content_matches(file):
+            raise ValidationError(
+                {"file": f"{file.name}: the file's contents don't match its type."})
 
     def storage_path(self, filename: str, target: Model) -> str:
         """users/<username>-<id>/uploads/<target type>/<target id>/<uuid>-<name>.<ext>"""
@@ -263,7 +276,8 @@ class MediaService(BaseService[Media, MediaRepository]):
             return self.storage.save(file, path=path, content_type=file.content_type)
         except Exception as exc:  # noqa: BLE001 - surfaced as a 400
             logger.exception("Media upload failed")
-            raise ValidationError({"file": f"Failed to upload {file.name}: {exc}"})
+            raise ValidationError(
+                {"file": f"Failed to upload {file.name}: {exc}"})
 
     def _attach(self, stored: StoredMedia, *, target: Model, role: str, original_name: str,
                 mime_type: str, position: int) -> Media:
@@ -291,7 +305,8 @@ class MediaService(BaseService[Media, MediaRepository]):
             original_file_name=file.name or "", mime_type=file.content_type or "",
             bytes=file.size, status=MediaStatus.PENDING, uploaded_by=self._uploader(),
         )
-        first.staged_file.save(f"{uuid4().hex}{Path(file.name or '').suffix.lower()}", file, save=False)
+        first.staged_file.save(
+            f"{uuid4().hex}{Path(file.name or '').suffix.lower()}", file, save=False)
         first.save()
         rows = [first]
         for t in targets[1:]:
@@ -308,7 +323,8 @@ class MediaService(BaseService[Media, MediaRepository]):
         """Queue each staged file once the request's transaction commits."""
         from apps.media.tasks import process_media_task
         for name in staged_names:
-            transaction.on_commit(lambda name=name: process_media_task.delay(name))
+            transaction.on_commit(
+                lambda name=name: process_media_task.delay(name))
 
     def _copy(self, source: Media, *, target: Model, role: str, position: int) -> Media:
         """A new row on ``target`` pointing at ``source``'s stored file."""
@@ -318,7 +334,8 @@ class MediaService(BaseService[Media, MediaRepository]):
             object_id=target.pk, role=role, position=position,
             original_file_name=source.original_file_name, mime_type=source.mime_type,
             uploaded_by=source.uploaded_by, file=source.file.name,
-            extra_metadata={**(source.extra_metadata or {}), "reused_from": source.pk},
+            extra_metadata={**(source.extra_metadata or {}),
+                            "reused_from": source.pk},
             **fields,
         )
 
@@ -338,7 +355,8 @@ class MediaService(BaseService[Media, MediaRepository]):
         media.height = stored.height
         media.duration = stored.duration
         media._raw = stored.raw
-        media.extra_metadata = {**(media.extra_metadata or {}), "storage": stored.backend}
+        media.extra_metadata = {
+            **(media.extra_metadata or {}), "storage": stored.backend}
         media.status = MediaStatus.READY
 
     # ------------------------------------------------------------------ #
@@ -371,3 +389,33 @@ _STORED_FIELDS = (
     "public_id", "url", "secure_url", "playback_url", "resource_type", "format",
     "bytes", "version", "width", "height", "duration", "status", "_raw",
 )
+
+
+#: Pillow's names for the image types in ACCEPTED_CONTENT_TYPES.
+_IMAGE_FORMATS = {"image/jpeg": "JPEG", "image/png": "PNG",
+                  "image/gif": "GIF", "image/webp": "WEBP"}
+
+
+def _content_matches(file: UploadedFile) -> bool:
+    """Check the bytes, not just the browser's Content-Type (which anyone can
+    set). Images must open in Pillow as the declared format; videos must
+    start with an MP4/MOV ``ftyp`` box or the WebM (EBML) signature."""
+    content_type = file.content_type or ""
+    try:
+        if content_type in _IMAGE_FORMATS:
+            from PIL import Image
+
+            file.seek(0)
+            with Image.open(file) as image:
+                ok = image.format == _IMAGE_FORMATS[content_type]
+                image.verify()
+            return ok
+        if content_type.startswith("video/"):
+            file.seek(0)
+            head = file.read(12)
+            return head[4:8] == b"ftyp" or head[:4] == b"\x1a\x45\xdf\xa3"
+        return False
+    except Exception:  # noqa: BLE001 - unreadable or truncated file
+        return False
+    finally:
+        file.seek(0)

@@ -8,7 +8,7 @@ import {
     type SetStateAction,
     type ReactNode
 } from "react";
-import type { ChatResponse, ChatUser, Message } from "../http/chat.http";
+import type { ChatResponse, ChatViewer, Message } from "../http/chat.http";
 
 export type ReplyMessage = Pick<
     Message,
@@ -26,7 +26,7 @@ type ChatContextType = {
     chatId: string;
     chat: ChatResponse | undefined;
     /** me, shaped like a message sender (for optimistic sends / reactions) */
-    me: ChatUser | undefined;
+    me: ChatViewer | undefined;
     replying: ReplyMessage;
     setReplying: Dispatch<SetStateAction<ReplyMessage>>;
     dialog: MessageDialog | null;
@@ -48,7 +48,7 @@ export function ChatProvider({
     children: ReactNode;
     chatId: string;
     chat?: ChatResponse;
-    me?: ChatUser;
+    me?: ChatViewer;
 }) {
     const [replying, setReplying] = useState<ReplyMessage>(null);
     const [dialog, setDialog] = useState<MessageDialog | null>(null);

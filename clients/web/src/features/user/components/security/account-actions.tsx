@@ -48,7 +48,7 @@ const AccountActions = () => {
     navigate(paths.public.auth.signIn, { replace: true });
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = (e: React.SubmitEvent) => {
     e.preventDefault();
     const pw = hasPassword ? { password } : {};
     const action =

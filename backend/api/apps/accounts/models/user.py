@@ -31,7 +31,8 @@ class User(AbstractUser):
     ]
 
     id = UUIDv7PrimaryKey()
-    name = models.CharField(max_length=150, blank=True, null=True, default=None)
+    name = models.CharField(max_length=150, blank=True,
+                            null=True, default=None)
     # One display name (`name`) replaces AbstractUser's first/last name.
     first_name = None
     last_name = None
@@ -85,7 +86,7 @@ class User(AbstractUser):
 
     USERNAME_FIELD = 'username'
 
-    class Meta:
+    class Meta:  # type:ignore
         ordering = ['-created_at']
         indexes = [
             models.Index(fields=['username']),

@@ -12,6 +12,7 @@ import React, { useEffect } from 'react';
 import NavigateButtons from '@/shared/components/navigate-buttons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '@/settings/routes';
+import { userSlug } from "@/utils/unavailable-user";
 
 const PostDetail = () => {
     const { username, postId } = useParams();
@@ -26,8 +27,8 @@ const PostDetail = () => {
         focusReply?: boolean;
     }
 
-    if (retrieve.data && retrieve.data?.author?.username !== username) {
-        navigate(paths.private.user.posts.detail(retrieve.data?.author?.username, retrieve.data?.id), { replace: true });
+    if (retrieve.data && userSlug(retrieve.data?.author) !== username) {
+        navigate(paths.private.user.posts.detail(userSlug(retrieve.data?.author), retrieve.data?.id), { replace: true });
     }
 
     useEffect(() => {
@@ -88,4 +89,4 @@ const PostDetail = () => {
     )
 }
 
-export default PostDetail
+export default PostDetail

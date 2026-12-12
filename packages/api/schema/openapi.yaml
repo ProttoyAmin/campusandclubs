@@ -545,6 +545,45 @@ paths:
                 items:
                   $ref: '#/components/schemas/InstituteAffiliateForUser'
           description: ''
+  /api/v1/accounts/me/avatar/:
+    post:
+      operationId: upload_avatar
+      description: Stores the image through the media service and returns my profile.
+      summary: Change my profile photo
+      tags:
+      - Account
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AvatarUploadRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarResponse'
+          description: ''
+        '400':
+          description: Validation failed.
+    delete:
+      operationId: remove_avatar
+      description: Hides the current photo; earlier uploads are kept.
+      summary: Remove my profile photo
+      tags:
+      - Account
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvatarResponse'
+          description: ''
   /api/v1/accounts/me/clubs/:
     get:
       operationId: get_my_clubs
@@ -4056,263 +4095,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedEmailList'
           description: ''
-  /api/v1/connections/{user_id}/block/:
-    post:
-      operationId: connections_block_create
-      description: |-
-        Block a user
-        - Removes any existing follow relationships
-        - Prevents future follows
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/{user_id}/followers/:
-    get:
-      operationId: connections_followers_retrieve
-      description: Get list of users following this user
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/{user_id}/following/:
-    get:
-      operationId: connections_following_retrieve
-      description: Get list of users this user is following
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/{user_id}/mutual/:
-    get:
-      operationId: connections_mutual_retrieve
-      description: Get mutual followers between current user and target user
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/{user_id}/relationship/:
-    get:
-      operationId: connections_relationship_retrieve
-      description: |-
-        Get comprehensive relationship information between current user and target user
-        Returns:
-        - Follow status (is_following, is_followed_by, is_mutual, follow_status)
-        - Block status (is_blocked, is_blocking)
-        - Mutual followers count
-        - Privacy status
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/{user_id}/remove/:
-    delete:
-      operationId: connections_remove_destroy
-      description: Remove a follower (they were following you, you remove them)
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '204':
-          description: No response body
-  /api/v1/connections/{user_id}/status/:
-    get:
-      operationId: connections_status_retrieve
-      description: Get follow status between current user and target user
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/{user_id}/toggle/:
-    post:
-      operationId: connections_toggle_create
-      description: |-
-        Follow or unfollow a user (toggle)
-        - If target user is private: creates pending request
-        - If target user is public: creates accepted follow
-        - If already following: unfollows
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/{user_id}/unblock/:
-    post:
-      operationId: connections_unblock_create
-      description: Unblock a user
-      parameters:
-      - in: path
-        name: user_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/blocked/:
-    get:
-      operationId: connections_blocked_retrieve
-      description: Get list of users current user has blocked
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/relations/:
-    get:
-      operationId: connections_relations_retrieve
-      description: |-
-        Get comprehensive overview of current user's relationships
-        Categories:
-        - mutual: Users who follow each other
-        - followers_only: Users who follow you but you don't follow back
-        - following_only: Users you follow but don't follow you back
-        - pending_received: Follow requests you received (pending)
-        - pending_sent: Follow requests you sent (pending)
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/relations/connected/:
-    get:
-      operationId: connections_relations_connected_retrieve
-      description: Get only mutual followers (users who follow each other with current
-        user)
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/relations/pending/:
-    get:
-      operationId: connections_relations_pending_retrieve
-      description: |-
-        Get only pending follow requests received by current user
-        (Others want to follow you, waiting for your approval)
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/connections/relations/sent/:
-    get:
-      operationId: connections_relations_sent_retrieve
-      description: |-
-        Get only pending follow requests sent by current user
-        (You want to follow others, waiting for their approval)
-      tags:
-      - connections
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
   /api/v1/connections/requests/:
     get:
-      operationId: connections_requests_retrieve
-      description: Get all pending follow requests for current user
+      operationId: list_follow_requests
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Requests waiting for you
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
       tags:
-      - connections
+      - Connections · Requests
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedFollowRequestList'
+          description: ''
   /api/v1/connections/requests/{user_id}/accept/:
     post:
-      operationId: connections_requests_accept_create
-      description: Accept a pending follow request
+      operationId: accept_follow_request
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Accept a request
       parameters:
       - in: path
         name: user_id
@@ -4321,16 +4133,23 @@ paths:
           format: uuid
         required: true
       tags:
-      - connections
+      - Connections · Requests
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
   /api/v1/connections/requests/{user_id}/reject/:
     post:
-      operationId: connections_requests_reject_create
-      description: Reject/delete a pending follow request
+      operationId: reject_follow_request
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Decline a request
       parameters:
       - in: path
         name: user_id
@@ -4339,28 +4158,353 @@ paths:
           format: uuid
         required: true
       tags:
-      - connections
+      - Connections · Requests
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
+  /api/v1/connections/requests/accept-all/:
+    post:
+      operationId: accept_all_follow_requests
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Accept every request
+      tags:
+      - Connections · Requests
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcceptAllFollowRequestsResponse'
+          description: ''
+  /api/v1/connections/requests/sent/:
+    get:
+      operationId: list_sent_follow_requests
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Requests you sent
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      tags:
+      - Connections · Requests
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSentFollowRequestList'
+          description: ''
   /api/v1/connections/suggestions/:
     get:
-      operationId: connections_suggestions_retrieve
-      description: |-
-        Get suggested users to follow
-        Based on:
-        - Users with mutual followers
-        - Users in same clubs
-        - Popular users
+      operationId: list_follow_suggestions
+      description: Followed by people you follow first, then popular accounts.
+      summary: People you may know
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
       tags:
-      - connections
+      - Connections · Follows
       security:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserMinimalList'
+          description: ''
+  /api/v1/connections/users/{user_id}/block/:
+    post:
+      operationId: block_user
+      description: Removes follows and requests both ways. They can't follow or message
+        you.
+      summary: Block someone
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Blocks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
+        '403':
+          description: Not allowed (blocked, private, yourself...).
+    delete:
+      operationId: unblock_user
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Unblock someone
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Blocks
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
+  /api/v1/connections/users/{user_id}/follow/:
+    post:
+      operationId: follow_user
+      description: 'Public account: you follow them now. Private account: sends a
+        request (`following` becomes "requested"). Doing it again changes nothing.'
+      summary: Follow someone
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Follows
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
+        '403':
+          description: Not allowed (blocked, private, yourself...).
+    delete:
+      operationId: unfollow_user
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Unfollow, or cancel your request
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Follows
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
+  /api/v1/connections/users/{user_id}/follower/:
+    delete:
+      operationId: remove_follower
+      description: Also drops their pending request.
+      summary: Remove someone from your followers
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Follows
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
+  /api/v1/connections/users/{user_id}/followers/:
+    get:
+      operationId: list_followers
+      description: Newest first. Same visibility as the profile.
+      summary: Someone's followers
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Filter by username or name.
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Follows
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserMinimalList'
+          description: ''
+        '403':
+          description: Not allowed (blocked, private, yourself...).
+        '404':
+          description: No such user, or nothing to undo.
+  /api/v1/connections/users/{user_id}/following/:
+    get:
+      operationId: list_following
+      description: Newest first. Same visibility as the profile.
+      summary: Who someone follows
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Filter by username or name.
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Follows
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserMinimalList'
+          description: ''
+        '403':
+          description: Not allowed (blocked, private, yourself...).
+        '404':
+          description: No such user, or nothing to undo.
+  /api/v1/connections/users/{user_id}/mutual/:
+    get:
+      operationId: list_mutual_followers
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Followers of theirs you follow
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Follows
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserMinimalList'
+          description: ''
+        '403':
+          description: Not allowed (blocked, private, yourself...).
+        '404':
+          description: No such user, or nothing to undo.
+  /api/v1/connections/users/{user_id}/relationship/:
+    get:
+      operationId: get_relationship
+      description: Signed-in only. Lists page; actions answer with the Relationship.
+      summary: Your relationship with someone
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - Connections · Follows
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RelationshipResponse'
+          description: ''
+        '404':
+          description: No such user, or nothing to undo.
   /api/v1/institutes/:
     get:
       operationId: institutes_list
@@ -4798,22 +4942,83 @@ paths:
   /api/v1/notifications/:
     get:
       operationId: notifications_list
-      description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
+      description: 'GET /notifications/?verb=&unread=&page= : my notifications, newest
+        activity first.'
       parameters:
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
+      - in: query
+        name: page
         schema:
           type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
+      - in: query
+        name: page_size
         schema:
           type: integer
+      - in: query
+        name: unread
+        schema:
+          type: boolean
+          nullable: true
+      - in: query
+        name: verb
+        schema:
+          enum:
+          - post
+          - like
+          - comment
+          - follow_request
+          - follow_accept
+          - new_follower
+          - mention
+          - share
+          - reply
+          - repost
+          - post_like
+          - club_join_request
+          - club_join_accept
+          - club_join_reject
+          - club_invite
+          - club_invite_accept
+          - club_invite_reject
+          - club_invite_remove
+          - club_invite_remove_accept
+          - club_invite_remove_reject
+          - club_interview_scheduled
+          - club_post_removed
+          - club_kicked
+          - club_banned
+          - club_unbanned
+          - club_timed_out
+          - club_timeout_lifted
+          type: string
+          minLength: 1
+        description: |-
+          * `post` - Post
+          * `like` - Like
+          * `comment` - Comment
+          * `follow_request` - Follow Request
+          * `follow_accept` - Follow Accept
+          * `new_follower` - New Follower
+          * `mention` - Mention
+          * `share` - Share
+          * `reply` - Reply
+          * `repost` - Repost
+          * `post_like` - Post Like
+          * `club_join_request` - Club Join Request
+          * `club_join_accept` - Club Join Accept
+          * `club_join_reject` - Club Join Reject
+          * `club_invite` - Club Invite
+          * `club_invite_accept` - Club Invite Accept
+          * `club_invite_reject` - Club Invite Reject
+          * `club_invite_remove` - Club Invite Remove
+          * `club_invite_remove_accept` - Club Invite Remove Accept
+          * `club_invite_remove_reject` - Club Invite Remove Reject
+          * `club_interview_scheduled` - Club Interview Scheduled
+          * `club_post_removed` - Club Post Removed
+          * `club_kicked` - Removed From Club
+          * `club_banned` - Banned From Club
+          * `club_unbanned` - Unbanned From Club
+          * `club_timed_out` - Timed Out In Club
+          * `club_timeout_lifted` - Club Timeout Lifted
       tags:
       - notifications
       security:
@@ -4823,25 +5028,117 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedNotificationListList'
+                $ref: '#/components/schemas/NotificationPageResponse'
+          description: ''
+  /api/v1/notifications/{notification_id}/:
+    get:
+      operationId: notifications_retrieve
+      description: GET / DELETE /notifications/<id>/
+      parameters:
+      - in: path
+        name: notification_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - notifications
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationItemResponse'
+          description: ''
+    delete:
+      operationId: notifications_delete
+      description: GET / DELETE /notifications/<id>/
+      parameters:
+      - in: path
+        name: notification_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - notifications
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/notifications/{notification_id}/read/:
+    post:
+      operationId: notifications_mark_read
+      description: POST /notifications/<id>/read/
+      parameters:
+      - in: path
+        name: notification_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - notifications
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationItemResponse'
+          description: ''
+  /api/v1/notifications/{notification_id}/unread/:
+    post:
+      operationId: notifications_mark_unread
+      description: POST /notifications/<id>/unread/
+      parameters:
+      - in: path
+        name: notification_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - notifications
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationItemResponse'
+          description: ''
+  /api/v1/notifications/counts/:
+    get:
+      operationId: notifications_counts
+      description: 'GET /notifications/counts/ : badge numbers.'
+      tags:
+      - notifications
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationCountsResponse'
           description: ''
   /api/v1/notifications/follow-requests/:
     get:
-      operationId: notifications_follow_requests_list
-      description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
+      operationId: notifications_follow_requests
+      description: 'GET /notifications/follow-requests/ : follow-request notices only.'
       parameters:
-      - name: page
-        required: false
-        in: query
-        description: A page number within the paginated result set.
+      - in: query
+        name: page
         schema:
           type: integer
-      - name: page_size
-        required: false
-        in: query
-        description: Number of results to return per page.
+      - in: query
+        name: page_size
         schema:
           type: integer
       tags:
@@ -4853,7 +5150,65 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PaginatedNotificationListList'
+                $ref: '#/components/schemas/NotificationPageResponse'
+          description: ''
+  /api/v1/notifications/read/:
+    post:
+      operationId: notifications_mark_many_read
+      description: 'POST /notifications/read/ {ids: [...]}'
+      tags:
+      - notifications
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationBulkReadRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NotificationBulkReadRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotificationBulkReadRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReadResultResponse'
+          description: ''
+  /api/v1/notifications/read-all/:
+    post:
+      operationId: notifications_read_all
+      description: POST /notifications/read-all/
+      tags:
+      - notifications
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReadResultResponse'
+          description: ''
+  /api/v1/notifications/seen-all/:
+    post:
+      operationId: notifications_seen_all
+      description: 'POST /notifications/seen-all/ (the panel was opened: clear the
+        badge).'
+      tags:
+      - notifications
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationReadResultResponse'
           description: ''
   /api/v1/posts/:
     get:
@@ -5730,6 +6085,19 @@ paths:
           description: ''
 components:
   schemas:
+    AcceptAllFollowRequestsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/AcceptedCount'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
     AcceptInvite:
       type: object
       properties:
@@ -5764,6 +6132,13 @@ components:
       - id
       - invite_type
       - role
+    AcceptedCount:
+      type: object
+      properties:
+        accepted:
+          type: integer
+      required:
+      - accepted
     AccessEnum:
       enum:
       - instant
@@ -5928,6 +6303,29 @@ components:
       - data
       - message
       - success
+    AvatarResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/UserProfile'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    AvatarUploadRequest:
+      type: object
+      description: multipart/form-data with one image under `file`.
+      properties:
+        file:
+          type: string
+          format: binary
+          description: JPEG, PNG, GIF or WebP, up to 10 MB.
+      required:
+      - file
     BlankEnum:
       enum:
       - ''
@@ -7405,6 +7803,44 @@ components:
       - data
       - message
       - success
+    FollowRequest:
+      type: object
+      description: A request someone sent you.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/UserMinimal'
+          readOnly: true
+        requested_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - requested_at
+      - user
+    FollowedByEnum:
+      enum:
+      - none
+      - requested
+      - following
+      type: string
+      description: |-
+        * `none` - None
+        * `requested` - Requested
+        * `following` - Following
+    FollowingEnum:
+      enum:
+      - none
+      - requested
+      - following
+      type: string
+      description: |-
+        * `none` - None
+        * `requested` - Requested
+        * `following` - Following
     FormCreate:
       type: object
       properties:
@@ -7982,6 +8418,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/InviteRole'
           readOnly: true
+        can_manage:
+          type: boolean
+          readOnly: true
         invite_type:
           $ref: '#/components/schemas/InviteTypeF25Enum'
         code:
@@ -8024,6 +8463,7 @@ components:
           type: integer
           nullable: true
       required:
+      - can_manage
       - club
       - code
       - created_at
@@ -8712,67 +9152,236 @@ components:
         * `followers` - People who follow you
         * `mutual` - People you follow back
         * `none` - No one
-    NotificationList:
+    Notification:
       type: object
-      description: |-
-        Lightweight serializer for listing notifications.
-        Optimized for feed/list views with less detailed information.
       properties:
         id:
           type: string
           readOnly: true
         verb:
-          $ref: '#/components/schemas/VerbEnum'
-        description:
-          type: string
-          nullable: true
-        is_read:
-          type: boolean
-        is_seen:
-          type: boolean
-        primary_actor:
-          type: string
-          readOnly: true
-        actor_count:
-          type: string
-          readOnly: true
-        target_ct:
-          type: integer
-          nullable: true
-        target_preview:
-          type: string
-          readOnly: true
-        target_id:
-          type: string
-          nullable: true
-          maxLength: 64
-        target_type:
-          type: string
-          readOnly: true
-        notification_url:
-          type: string
-          readOnly: true
-        preview_url:
-          type: string
+          allOf:
+          - $ref: '#/components/schemas/VerbEnum'
           readOnly: true
         message:
           type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+          nullable: true
+        is_read:
+          type: boolean
+          readOnly: true
+        is_seen:
+          type: boolean
+          readOnly: true
+        read_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        seen_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        actors:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserMinimal'
+          readOnly: true
+        actor_count:
+          type: integer
+          readOnly: true
+        target:
+          allOf:
+          - $ref: '#/components/schemas/NotificationTarget'
+          nullable: true
           readOnly: true
         created_at:
           type: string
           format: date-time
           readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
       required:
       - actor_count
+      - actors
       - created_at
+      - description
       - id
+      - is_read
+      - is_seen
       - message
-      - notification_url
-      - preview_url
-      - primary_actor
-      - target_preview
-      - target_type
+      - read_at
+      - seen_at
+      - target
+      - updated_at
       - verb
+    NotificationBulkReadRequest:
+      type: object
+      description: Body of POST read/ (several at once).
+      properties:
+        ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+      required:
+      - ids
+    NotificationCounts:
+      type: object
+      description: Badge numbers. Sent by GET counts/ and inside every socket event.
+      properties:
+        total:
+          type: integer
+        unread:
+          type: integer
+        unseen:
+          type: integer
+        follow_requests:
+          type: integer
+      required:
+      - follow_requests
+      - total
+      - unread
+      - unseen
+    NotificationCountsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationCounts'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    NotificationItemResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Notification'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    NotificationPage:
+      type: object
+      description: One page of notifications (inside the response envelope).
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    NotificationPageResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationPage'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    NotificationReadResult:
+      type: object
+      description: What read-all / seen-all / bulk read return.
+      properties:
+        updated:
+          type: integer
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+      required:
+      - counts
+      - updated
+    NotificationReadResultResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationReadResult'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    NotificationTarget:
+      type: object
+      description: What the notification is about. The frontend builds the link from
+        it.
+      properties:
+        type:
+          $ref: '#/components/schemas/NotificationTargetTypeEnum'
+        id:
+          type: string
+          nullable: true
+        preview:
+          type: string
+          nullable: true
+        post_id:
+          type: string
+          nullable: true
+        slug:
+          type: string
+          nullable: true
+        name:
+          type: string
+          nullable: true
+        username:
+          type: string
+          nullable: true
+        club:
+          type: object
+          additionalProperties: {}
+          nullable: true
+      required:
+      - id
+      - type
+    NotificationTargetTypeEnum:
+      enum:
+      - post
+      - comment
+      - club
+      - user
+      - other
+      type: string
+      description: |-
+        * `post` - post
+        * `comment` - comment
+        * `club` - club
+        * `user` - user
+        * `other` - other
     NullEnum:
       enum:
       - null
@@ -8845,6 +9454,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Email'
+    PaginatedFollowRequestList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/FollowRequest'
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     PaginatedInstituteList:
       type: object
       required:
@@ -8914,29 +9545,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MembershipApplication'
-    PaginatedNotificationListList:
-      type: object
-      required:
-      - count
-      - results
-      properties:
-        count:
-          type: integer
-          example: 123
-        next:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=4
-        previous:
-          type: string
-          nullable: true
-          format: uri
-          example: http://api.example.org/accounts/?page=2
-        results:
-          type: array
-          items:
-            $ref: '#/components/schemas/NotificationList'
     PaginatedPostList:
       type: object
       required:
@@ -8960,6 +9568,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Post'
+    PaginatedSentFollowRequestList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SentFollowRequest'
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - count
+      - next
+      - previous
+      - results
     PaginatedUserMinimalList:
       type: object
       properties:
@@ -9389,10 +10019,12 @@ components:
           type: string
           readOnly: true
         author:
-          type: string
+          allOf:
+          - $ref: '#/components/schemas/UserMinimal'
           readOnly: true
         author_url:
           type: string
+          nullable: true
           readOnly: true
         club:
           type: string
@@ -9905,6 +10537,48 @@ components:
       - data
       - message
       - success
+    Relationship:
+      type: object
+      description: |-
+        The signed-in user's relationship with one person.
+
+        `following`: me → them, `followed_by`: them → me, each "none",
+        "requested" (waiting for approval) or "following".
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        following:
+          $ref: '#/components/schemas/FollowingEnum'
+        followed_by:
+          $ref: '#/components/schemas/FollowedByEnum'
+        is_mutual:
+          type: boolean
+        is_blocked:
+          type: boolean
+          description: You blocked them.
+        can_follow:
+          type: boolean
+      required:
+      - can_follow
+      - followed_by
+      - following
+      - is_blocked
+      - is_mutual
+      - user_id
+    RelationshipResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Relationship'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
     RenderedEmail:
       type: object
       properties:
@@ -10152,6 +10826,24 @@ components:
         * `open` - Open
         * `exclusive` - Exclusive
         * `intra` - Intra
+    SentFollowRequest:
+      type: object
+      description: A request you sent that hasn't been answered.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/UserMinimal'
+          readOnly: true
+        requested_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - requested_at
+      - user
     SessionListResponse:
       type: object
       properties:
@@ -10489,18 +11181,21 @@ components:
       - id
     UserMinimal:
       type: object
-      description: A user in a list. `email` is only ever the viewer's own.
+      description: |-
+        A user in a list. `email` is only ever the viewer's own.
+
+        A disabled or deleted user comes out as "Unavailable account" with
+        `is_unavailable: true` and null id/username/avatar (see unavailable.py).
       properties:
         id:
           type: string
           format: uuid
           readOnly: true
+          nullable: true
         username:
           type: string
-          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
-            only.
-          pattern: ^[\w.@+-]+$
-          maxLength: 150
+          readOnly: true
+          nullable: true
         name:
           type: string
           nullable: true
@@ -10530,6 +11225,9 @@ components:
         follow_status:
           nullable: true
           readOnly: true
+        is_unavailable:
+          type: boolean
+          readOnly: true
       required:
       - avatar
       - email
@@ -10537,27 +11235,23 @@ components:
       - id
       - is_followed_by
       - is_following
+      - is_unavailable
       - status
       - username
     UserMinimalRequest:
       type: object
-      description: A user in a list. `email` is only ever the viewer's own.
+      description: |-
+        A user in a list. `email` is only ever the viewer's own.
+
+        A disabled or deleted user comes out as "Unavailable account" with
+        `is_unavailable: true` and null id/username/avatar (see unavailable.py).
       properties:
-        username:
-          type: string
-          minLength: 1
-          description: Required. 150 characters or fewer. Letters, digits and @/./+/-/_
-            only.
-          pattern: ^[\w.@+-]+$
-          maxLength: 150
         name:
           type: string
           nullable: true
           maxLength: 150
         is_private:
           type: boolean
-      required:
-      - username
     UserPreferences:
       type: object
       description: |-

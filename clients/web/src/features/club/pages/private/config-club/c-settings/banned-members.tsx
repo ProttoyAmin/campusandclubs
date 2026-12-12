@@ -6,6 +6,7 @@ import { useSanctions } from "@/features/club/hooks/admin.hooks";
 import { useUnbanMutation } from "@/features/club/mutations";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
 import { useClubAccess } from "@/features/club/access";
+import { isUnavailable, userLabel } from "@/utils/unavailable-user";
 
 const BannedMembers = () => {
     const { club } = useClubOutlet();
@@ -38,17 +39,17 @@ const BannedMembers = () => {
                 <tbody>
                     {bans.map((ban) => (
                         <tr key={ban.id}>
-                            <td>{ban.user.username}</td>
+                            <td>{userLabel(ban.user)}</td>
                             <td>{ban.reason || "—"}</td>
-                            <td>{ban.issued_by?.username ?? "—"}</td>
+                            <td>{ban.issued_by ? userLabel(ban.issued_by) : "—"}</td>
                             <td>{new Date(ban.created_at).toLocaleString()}</td>
                             <td align="right">
-                                {can("members.ban") && (
+                                {can("members.ban") && !isUnavailable(ban.user) && (
                                     <button
                                         type="button"
                                         disabled={unban.isPending}
                                         onClick={() =>
-                                            unban.mutate(ban.user.username, {
+                                            unban.mutate(ban.user.username!, {
                                                 onSuccess: () => toast.add({ title: `${ban.user.username} was unbanned`, type: "success" }),
                                                 onError: (e) => toast.add({ title: apiErrorMessage(e), type: "error" }),
                                             })

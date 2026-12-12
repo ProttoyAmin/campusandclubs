@@ -10,6 +10,7 @@ import React from 'react'
 import { paths } from '@/settings/routes';
 import { useBlockedProfiles } from '@/features/user/hooks/settings.hooks';
 import { useUnblockMutation } from '@/features/user/mutations/settings';
+import { isAvailable, type LinkableUser } from "@/utils/unavailable-user";
 
 /** Profiles I blocked, with Unblock. me/privacy/blocked/. */
 const BlockedUsers = () => {
@@ -51,7 +52,7 @@ const BlockedUsers = () => {
 
     return (
         <ul className="flex flex-col gap-3">
-            {rows.map(({ user, blocked_at }) => (
+            {rows.filter((row) => isAvailable(row.user)).map(({ user: maybeUser, blocked_at }) => { const user = maybeUser as LinkableUser; return (
                 <li key={user.id} className="flex items-center justify-between gap-3">
                     <Link to={paths.private.user.profile(user.username)} className="flex items-center gap-3 min-w-0">
                         <Avatar>
@@ -78,7 +79,7 @@ const BlockedUsers = () => {
                         Unblock
                     </Button>
                 </li>
-            ))}
+            ); })}
         </ul>
     )
 }

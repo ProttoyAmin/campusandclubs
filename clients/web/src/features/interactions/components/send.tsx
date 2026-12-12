@@ -7,29 +7,24 @@ import type { PostExtended } from "@/features/posts/components/post-card";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import type { UserMinimal } from "@campus/api";
 import { useSession } from "@/features/auth/hooks";
-import { useConnections } from "@/features/activities/hooks/activity.hook";
+import { useFollowing } from "@/features/connections";
 import { Avatar, AvatarFallback, AvatarImage } from "design/components/ui/avatar"
 import { Input } from "design/components/ui/input";
+import { isAvailable } from "@/utils/unavailable-user";
 
 
 const SendDirectPost = ({ post }: { post: PostExtended }) => {
     const { requireAuth } = useRequireAuth();
     const [attemptSendPost, setAttemptSendPost] = React.useState(false);
     const [sendCount, setSendCount] = React.useState(post.share_count);
-    const [users, setUsers] = React.useState<UserMinimal[]>([]);
     const [selectedUsers, setSelectedUsers] = React.useState<UserMinimal[]>([]);
     const [searchQuery, setSearchQuery] = React.useState("");
 
 
     const { data: session } = useSession()
-    const { listFollowing } = useConnections()
-    const { data: usersData, isLoading: usersLoading, isError: usersError, error: usersErrorData } = listFollowing(session?.data.user.id!)
+    const following = useFollowing(session?.data.user?.id ?? "", "", !!session?.data.user?.id)
+    const { isLoading: usersLoading, isError: usersError, error: usersErrorData } = following
 
-    React.useEffect(() => {
-        if (usersData) {
-            setUsers(usersData.data?.results || []);
-        }
-    }, [usersData])
 
     const toggleSelectedUser = (user: UserMinimal) => {
         if (selectedUsers.includes(user)) {
@@ -72,7 +67,7 @@ const SendDirectPost = ({ post }: { post: PostExtended }) => {
                             ) : usersError ? (
                                 <span>Error {JSON.stringify(usersErrorData, null, 2)}</span>
                             ) : (
-                                usersData.data?.results?.filter((user: UserMinimal) => user.username.toLowerCase().includes(searchQuery.toLowerCase())).map((user: UserMinimal) => (
+                                following.items.filter(isAvailable).filter((user) => user.username.toLowerCase().includes(searchQuery.toLowerCase())).map((user) => (
                                     <div key={user.id}
                                         className="relative flex flex-col items-center gap-2.5 active:not-aria-[haspopup]:scale-90 transition-all duration-200 cursor-pointer hover:bg-accent/50 rounded-md p-2"
                                         onClick={() => toggleSelectedUser(user)}

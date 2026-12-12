@@ -6,10 +6,16 @@ import type { ConversationMedia, ReactionSummary } from "@/shared/components/con
 /* ------------------------------------------------------------------ */
 /* Types (mirror apps/realtime/serializers/chat/chat_serializers.py)   */
 /* ------------------------------------------------------------------ */
+/** id/username are null for a disabled or deleted account ("Unavailable account"). */
 export type ChatUser = Pick<UserMinimal, "id" | "username"> & {
+    name?: string | null;
     avatar?: string | null;
-    status?: string;
+    status?: string | null;
+    is_unavailable?: boolean;
 };
+
+/** The signed-in user as a ChatUser: always has an id and username. */
+export type ChatViewer = ChatUser & { id: string; username: string };
 
 export type ChatParticipant = {
     id: string;

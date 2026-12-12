@@ -12,7 +12,7 @@ import {
 import type { UserMinimal, UserProfile } from "@campus/api";
 import { Button } from "design/components/ui/button";
 import type { AppSession, } from "@/features/auth/services/authentication";
-import ToggleFollowButton from "@/features/user/components/actions/follow-button";
+import { ConnectionCounts, FollowButton, ProfileConnectionMenu, toFollowState } from "@/features/connections";
 import { useNavigate } from "react-router-dom";
 import { paths } from "@/settings/routes";
 import { Skeleton } from "design/components/ui/skeleton";
@@ -92,13 +92,12 @@ export const PublicProfileHeader: React.FC<{
             <p className="text-muted-foreground">@{data.username}</p>
           </div>
           <div className="flex gap-2 items-center mt-2 justify-center">
-            <span className="text-sm">
-              {data.follower_count}{" "}
-              {data.follower_count === 1 ? "follower" : "followers"}
-            </span>
-            <span className="text-sm">
-              {data.following_count} following
-            </span>
+            <ConnectionCounts
+              userId={data.id}
+              username={data.username}
+              followerCount={data.follower_count}
+              followingCount={data.following_count}
+            />
             {data.club_count > 0 && (
               <span className="text-sm">
                 {data.club_count} {data.club_count === 1 ? "club" : "clubs"}
@@ -115,8 +114,16 @@ export const PublicProfileHeader: React.FC<{
       <CardContent className="p-2">
         {data?.id !== currentUser?.data?.user?.id && <div className="p-2">
           <div className="flex gap-2 mt-2">
-            <ToggleFollowButton userId={data.id} username={data.username} followStatus={data.follow_status as string} />
-            <Button variant={"outline"} className="w-1/2 rounded-full" size="lg" onClick={handleMessage}>Message</Button>
+            <FollowButton
+              userId={data.id}
+              username={data.username}
+              initialState={toFollowState(data.follow_status)}
+              followsYou={data.is_followed_by}
+              className="flex-1 rounded-full"
+              size="lg"
+            />
+            <Button variant={"outline"} className="flex-1 rounded-full" size="lg" onClick={handleMessage}>Message</Button>
+            <ProfileConnectionMenu userId={data.id} username={data.username} />
           </div>
         </div>}
         {/* <pre>

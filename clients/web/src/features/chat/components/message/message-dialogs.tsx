@@ -20,6 +20,7 @@ import { useSeenBy } from "../../queries";
 import { useDeleteMessageMutation } from "../../mutations";
 import type { Message } from "../../http/chat.http";
 import { formatFull } from "../../utils";
+import { isUnavailable, userInitial, userLabel } from "@/utils/unavailable-user";
 
 /** Hosts every message dialog once per chat; actions open them via ChatContext. */
 export function MessageDialogs() {
@@ -47,21 +48,20 @@ function SeenByDialog({ message, onClose }: DialogProps) {
             onOpenChange={(open) => !open && onClose()}
             title="Seen by"
             description={message ? `Sent ${formatFull(message.created_at)}` : undefined}
-            size="sm"
             guardDirty={false}
         >
             {isLoading ? (
                 <div className="flex justify-center p-6"><Spinner /></div>
             ) : data?.length ? (
                 <ul className="flex flex-col gap-3 py-2">
-                    {data.map((entry) => (
-                        <li key={entry.user.id} className="flex items-center gap-3">
+                    {data.map((entry, i) => (
+                        <li key={entry.user.id ?? `unavailable-${i}`} className="flex items-center gap-3">
                             <Avatar>
-                                <AvatarImage src={entry.user.avatar ?? undefined} alt={entry.user.username} />
-                                <AvatarFallback>{entry.user.username[0]?.toUpperCase()}</AvatarFallback>
+                                <AvatarImage src={entry.user.avatar ?? undefined} alt={userLabel(entry.user)} />
+                                <AvatarFallback>{userInitial(entry.user)}</AvatarFallback>
                             </Avatar>
                             <div className="flex-1 min-w-0">
-                                <p className="text-sm font-medium truncate">@{entry.user.username}</p>
+                                <p className="text-sm font-medium truncate">{isUnavailable(entry.user) ? userLabel(entry.user) : `@${entry.user.username}`}</p>
                                 <p className="text-xs text-muted-foreground">{formatFull(entry.seen_at)}</p>
                             </div>
                         </li>

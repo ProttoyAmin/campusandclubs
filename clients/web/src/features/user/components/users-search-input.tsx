@@ -5,14 +5,14 @@
  */
 import React from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { UserMinimal } from "@campus/api";
+import { isAvailable, type LinkableUser } from "@/utils/unavailable-user";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced";
 import { accounts } from "@/features/user/services/account.service";
 import PeopleChipsInput from "@/shared/components/people-chips-input";
 
 interface UserSearchInputProps {
-    selectedUsers: UserMinimal[];
-    setSelectedUsers: (users: UserMinimal[]) => void;
+    selectedUsers: LinkableUser[];
+    setSelectedUsers: (users: LinkableUser[]) => void;
     placeholder?: string;
     autoFocus?: boolean;
 }
@@ -36,12 +36,12 @@ const UsersSearchInput = ({
     });
 
     return (
-        <PeopleChipsInput<UserMinimal>
+        <PeopleChipsInput<LinkableUser>
             value={selectedUsers}
             onValueChange={setSelectedUsers}
             query={query}
             onQueryChange={setQuery}
-            results={searching ? (data?.results ?? []) : []}
+            results={searching ? (data?.results ?? []).filter(isAvailable) : []}
             loading={isFetching || query.trim() !== debouncedQuery}
             placeholder={placeholder}
             emptyText={searching ? "No users found" : "Type to search users"}

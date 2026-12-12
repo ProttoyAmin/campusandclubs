@@ -10,9 +10,8 @@
  *  useAccount().passwordChange  -> useChangePasswordMutation
  *      features/user/pages/private/profile-settings/account/passwords-page.tsx
  *  useProfile().updateProfile,
- *  useUpdateProfile(username)   -> useUpdateProfileMutation
- *      features/user/components/profile/edit-profile-dialog.tsx
- *      components/forms/user/profile-update.tsx
+ *  useUpdateProfile(username)   -> useUpdateProfileMutation (done:
+ *      features/user/components/profile/edit-profile-dialog.tsx)
  *  useRevokeSession()           -> useRevokeSessionMutation
  *  useRevokeOtherSessions()     -> useRevokeOtherSessionsMutation
  *      features/user/pages/private/profile-settings/account/sessions-page.tsx
@@ -20,10 +19,16 @@
 import type { PatchedUserUpdateRequest, UserEmail } from "@campus/api";
 import type { ChangePasswordSchemaType } from "validation/auth";
 import type { AppError } from "@/settings/app/error";
-import type { ApiErrorBody as AllauthError, AppSession } from "@/features/auth/types";
+import type {
+    ApiErrorBody as AllauthError,
+    AppSession,
+} from "@/features/auth/types";
 import { clearUserCache } from "@/config/query-client";
 import { authKeys } from "@/features/auth/queries/keys";
-import { useFeatureMutation, type MutationOverrides } from "@/shared/query/define-mutation";
+import {
+    useFeatureMutation,
+    type MutationOverrides,
+} from "@/shared/query/define-mutation";
 import { useQueryClient } from "@tanstack/react-query";
 import { accounts } from "../services/account.service";
 import type { UserEmailList } from "../api/user.client";
@@ -36,23 +41,38 @@ type Data<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
 
 const emails = () => [userKeys.emails()];
 
-export function useAddEmailMutation(overrides?: MutationOverrides<UserEmailList, Err, string>) {
+export function useAddEmailMutation(
+    overrides?: MutationOverrides<UserEmailList, Err, string>,
+) {
     return useFeatureMutation(
-        { mutationFn: (email: string) => accounts.add_email(email), invalidates: emails },
+        {
+            mutationFn: (email: string) => accounts.add_email(email),
+            invalidates: emails,
+        },
         overrides,
     );
 }
 
-export function useDeleteEmailMutation(overrides?: MutationOverrides<UserEmailList, Err, string>) {
+export function useDeleteEmailMutation(
+    overrides?: MutationOverrides<UserEmailList, Err, string>,
+) {
     return useFeatureMutation(
-        { mutationFn: (email: string) => accounts.delete_email(email), invalidates: emails },
+        {
+            mutationFn: (email: string) => accounts.delete_email(email),
+            invalidates: emails,
+        },
         overrides,
     );
 }
 
-export function useChangePrimaryEmailMutation(overrides?: MutationOverrides<UserEmailList, Err, string>) {
+export function useChangePrimaryEmailMutation(
+    overrides?: MutationOverrides<UserEmailList, Err, string>,
+) {
     return useFeatureMutation(
-        { mutationFn: (email: string) => accounts.change_primary_email(email), invalidates: emails },
+        {
+            mutationFn: (email: string) => accounts.change_primary_email(email),
+            invalidates: emails,
+        },
         overrides,
     );
 }
@@ -70,19 +90,32 @@ export function useRequestEmailVerificationMutation(
 }
 
 export function useVerifyAccountEmailMutation(
-    overrides?: MutationOverrides<Data<typeof accounts.verify_email>, Err, string>,
+    overrides?: MutationOverrides<
+        Data<typeof accounts.verify_email>,
+        Err,
+        string
+    >,
 ) {
     return useFeatureMutation(
-        { mutationFn: (code: string) => accounts.verify_email(code), invalidates: emails },
+        {
+            mutationFn: (code: string) => accounts.verify_email(code),
+            invalidates: emails,
+        },
         overrides,
     );
 }
 
 export function useResendEmailVerificationMutation(
-    overrides?: MutationOverrides<Data<typeof accounts.resend_email_verification>, Err, string>,
+    overrides?: MutationOverrides<
+        Data<typeof accounts.resend_email_verification>,
+        Err,
+        string
+    >,
 ) {
     return useFeatureMutation(
-        { mutationFn: (email: string) => accounts.resend_email_verification(email) },
+        {
+            mutationFn: (email: string) => accounts.resend_email_verification(email),
+        },
         overrides,
     );
 }
@@ -103,7 +136,10 @@ export function useChangePasswordMutation(
             // The service needs to know if the user has a usable password; it
             // reads that from THIS client's session, not from a global one.
             mutationFn: (data: ChangePasswordSchemaType) =>
-                accounts.password_change(data, queryClient.getQueryData<AppSession>(authKeys.session)),
+                accounts.password_change(
+                    data,
+                    queryClient.getQueryData<AppSession>(authKeys.session),
+                ),
             onSettledCache: (qc, session) => {
                 if (!session.data.authenticated) clearUserCache(qc);
                 qc.setQueryData(authKeys.session, session);
@@ -117,12 +153,54 @@ export function useChangePasswordMutation(
 
 /** Refreshes every user key (lists, profiles, me), since names/avatars show everywhere. */
 export function useUpdateProfileMutation(
-    overrides?: MutationOverrides<Data<typeof accounts.user.update>, AppError, PatchedUserUpdateRequest>,
+    overrides?: MutationOverrides<
+        Data<typeof accounts.user.update>,
+        AppError,
+        PatchedUserUpdateRequest
+    >,
 ) {
     return useFeatureMutation(
         {
-            mutationFn: (data: PatchedUserUpdateRequest) => accounts.user.update(data),
+            mutationFn: (data: PatchedUserUpdateRequest) =>
+                accounts.user.update(data),
             invalidates: () => [userKeys.all()],
+        },
+        overrides,
+    );
+}
+
+/**
+ * Upload a new profile photo (accounts/me/avatar/). The avatar shows on
+ * every user key and in the signed-in session, so both are refreshed.
+ */
+export function useUploadAvatarMutation(
+    overrides?: MutationOverrides<
+        Data<typeof accounts.user.upload_avatar>,
+        AppError,
+        File
+    >,
+) {
+    return useFeatureMutation(
+        {
+            mutationFn: (file: File) => accounts.user.upload_avatar(file),
+            invalidates: () => [userKeys.all(), authKeys.session],
+        },
+        overrides,
+    );
+}
+
+/** Remove the profile photo. */
+export function useRemoveAvatarMutation(
+    overrides?: MutationOverrides<
+        Data<typeof accounts.user.remove_avatar>,
+        AppError,
+        void
+    >,
+) {
+    return useFeatureMutation(
+        {
+            mutationFn: () => accounts.user.remove_avatar(),
+            invalidates: () => [userKeys.all(), authKeys.session],
         },
         overrides,
     );
@@ -131,11 +209,16 @@ export function useUpdateProfileMutation(
 /* -------------------------------- sessions ------------------------------- */
 
 export function useRevokeSessionMutation(
-    overrides?: MutationOverrides<Data<typeof accounts.user.revoke_session>, AppError, number>,
+    overrides?: MutationOverrides<
+        Data<typeof accounts.user.revoke_session>,
+        AppError,
+        number
+    >,
 ) {
     return useFeatureMutation(
         {
-            mutationFn: (sessionId: number) => accounts.user.revoke_session(sessionId),
+            mutationFn: (sessionId: number) =>
+                accounts.user.revoke_session(sessionId),
             invalidates: () => [userKeys.sessions()],
         },
         overrides,
@@ -143,7 +226,11 @@ export function useRevokeSessionMutation(
 }
 
 export function useRevokeOtherSessionsMutation(
-    overrides?: MutationOverrides<Data<typeof accounts.user.revoke_other_sessions>, AppError, void>,
+    overrides?: MutationOverrides<
+        Data<typeof accounts.user.revoke_other_sessions>,
+        AppError,
+        void
+    >,
 ) {
     return useFeatureMutation(
         {

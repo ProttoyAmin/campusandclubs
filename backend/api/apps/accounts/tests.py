@@ -461,6 +461,69 @@ class AccountLifecycleTests(TestCase):
         self.assertFalse(response.json()["data"]["authenticated"])
         self.assertFalse(User.objects.filter(pk=self.ana.pk).exists())
 
+    def test_delete_removes_personal_content_and_keeps_shared(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.clubs.models import Club, Event
+        from apps.posts.models import Post
+        from apps.realtime.models import Chat, Message
+
+        club = Club.objects.create(name="Chess", owner=self.bo)
+        own_post = Post.objects.create(author=self.ana, content="mine")
+        club_post = Post.objects.create(author=self.ana, club=club, content="for the club")
+        start = timezone.now() + timedelta(days=1)
+        event = Event.objects.create(club=club, creator=self.ana, title="Meetup", description="x",
+                                     start_time=start, end_time=start + timedelta(hours=1))
+        chat = Chat.objects.create()
+        message = Message.objects.create(chat=chat, sender=self.ana, content="hi bo")
+
+        response = self.client.post(f"{BASE}me/delete/", {"password": PASSWORD, "confirm": "ana"}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+
+        self.assertFalse(Post.objects.filter(pk=own_post.pk).exists())
+        club_post.refresh_from_db()
+        event.refresh_from_db()
+        message.refresh_from_db()
+        self.assertIsNone(club_post.author)
+        self.assertIsNone(event.creator)
+        self.assertIsNone(message.sender)
+
+
+class UnavailableAccountTests(TestCase):
+    """Disabled and deleted users look the same to others."""
+
+    def setUp(self):
+        self.ana = make_user("ana")
+
+    def test_disabled_user_is_a_placeholder(self):
+        from django.utils import timezone
+        from apps.accounts.serializers.user.profile import UserMinimalSerializer
+        self.ana.deactivated_at = timezone.now()
+        self.ana.save(update_fields=["deactivated_at"])
+        data = UserMinimalSerializer(self.ana).data
+        self.assertTrue(data["is_unavailable"])
+        self.assertEqual(data["name"], "Unavailable account")
+        self.assertIsNone(data["id"])
+        self.assertIsNone(data["username"])
+        self.assertIsNone(data["avatar"])
+
+    def test_active_user_is_not(self):
+        from apps.accounts.serializers.user.profile import UserMinimalSerializer
+        data = UserMinimalSerializer(self.ana).data
+        self.assertFalse(data["is_unavailable"])
+        self.assertEqual(data["username"], "ana")
+
+    def test_deleted_user_is_a_placeholder(self):
+        from apps.accounts.serializers.user.profile import UserMinimalSerializer
+        from apps.accounts.serializers.user.unavailable import serialize_user
+        from apps.realtime.models import Chat, Message
+        from apps.realtime.serializers.chat.chat_serializers import MessageSerializer
+        self.assertTrue(serialize_user(UserMinimalSerializer, None)["is_unavailable"])
+        message = Message.objects.create(chat=Chat.objects.create(), sender=None, content="hi")
+        sender = MessageSerializer(message).data["sender"]
+        self.assertTrue(sender["is_unavailable"])
+        self.assertEqual(sender["name"], "Unavailable account")
+
 
 class ConfigTests(TestCase):
     def test_lists_google_and_two_factor(self):
@@ -468,3 +531,66 @@ class ConfigTests(TestCase):
         self.assertIn("google", [p["id"] for p in data["socialaccount"]["providers"]])
         self.assertIn("totp", data["mfa"]["supported_types"])
         self.assertTrue(data["account"]["login_by_code_enabled"])
+
+
+# ---- profile photo --------------------------------------------------------------
+
+def _png(name: str = "me.png"):
+    import base64
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    pixel = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+    return SimpleUploadedFile(name, pixel, content_type="image/png")
+
+
+class AvatarTests(TestCase):
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        storages = override_settings(
+            MEDIA_STORAGE_BACKEND="local", MEDIA_PROCESS_ASYNC=False,
+            STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage",
+                                  "OPTIONS": {"location": self.tmp.name,
+                                              "base_url": "http://localhost:8000/storage/"}},
+                      "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
+        )
+        storages.enable()
+        self.addCleanup(storages.disable)
+        # A long username makes a long stored path (and URL), as in dev.
+        self.ana = make_user("ana_with_a_rather_long_username_for_paths")
+        self.client = signed_in(self.ana)
+
+    def test_upload_sets_avatar_and_returns_profile(self):
+        response = self.client.post(f"{BASE}me/avatar/", {"file": _png()}, format="multipart")
+        self.assertEqual(response.status_code, 200, response.content)
+        body = response.json()
+        self.assertTrue(body["success"])
+        self.assertIn("/storage/", body["data"]["avatar"])
+        self.assertEqual(self.client.get(f"{BASE}me/").json()["avatar"], body["data"]["avatar"])
+
+    def test_newest_upload_wins(self):
+        first = self.client.post(f"{BASE}me/avatar/", {"file": _png("a.png")}, format="multipart").json()
+        second = self.client.post(f"{BASE}me/avatar/", {"file": _png("b.png")}, format="multipart").json()
+        self.assertNotEqual(first["data"]["avatar"], second["data"]["avatar"])
+        self.assertIn("-b.png", second["data"]["avatar"])
+
+    def test_rejects_non_images(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        clip = SimpleUploadedFile("clip.mp4", b"0000", content_type="video/mp4")
+        response = self.client.post(f"{BASE}me/avatar/", {"file": clip}, format="multipart")
+        self.assertEqual(response.status_code, 400)
+        fake = SimpleUploadedFile("fake.png", b"not really a png", content_type="image/png")
+        self.assertEqual(self.client.post(f"{BASE}me/avatar/", {"file": fake}, format="multipart").status_code, 400)
+        missing = self.client.post(f"{BASE}me/avatar/", {}, format="multipart")
+        self.assertEqual(missing.status_code, 400)
+
+    def test_remove(self):
+        self.client.post(f"{BASE}me/avatar/", {"file": _png()}, format="multipart")
+        response = self.client.delete(f"{BASE}me/avatar/")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertIsNone(response.json()["data"]["avatar"])
+
+    def test_requires_sign_in(self):
+        self.assertIn(APIClient().post(f"{BASE}me/avatar/", {"file": _png()}, format="multipart").status_code,
+                      (401, 403))

@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "design/components/ui/avatar
 import { BubbleGroup } from "design/components/ui/bubble";
 import { Message, MessageAvatar, MessageContent, MessageHeader } from "design/components/ui/message";
 import type { ConversationUser } from "./types";
+import { userInitial, userLabel } from "@/utils/unavailable-user";
 
 /**
  * Consecutive messages from one sender: avatar + name (for others) and the
@@ -26,8 +27,8 @@ export function MessageGroup({
                 {!isOwn && (
                     <MessageAvatar>
                         <Avatar>
-                            <AvatarImage src={sender?.avatar ?? undefined} alt={sender?.username} />
-                            <AvatarFallback>{sender?.username?.[0]?.toUpperCase()}</AvatarFallback>
+                            <AvatarImage src={sender?.avatar ?? undefined} alt={userLabel(sender)} />
+                            <AvatarFallback>{userInitial(sender)}</AvatarFallback>
                         </Avatar>
                     </MessageAvatar>
                 )}
@@ -35,7 +36,7 @@ export function MessageGroup({
                     {/* w-full: MessageContent self-aligns its children to the end for own
                         messages, which would shrink the group to its content and squeeze bubbles */}
                     <BubbleGroup className="w-full">
-                        {!isOwn && showSender && <MessageHeader>{sender?.username}</MessageHeader>}
+                        {!isOwn && showSender && <MessageHeader>{userLabel(sender)}</MessageHeader>}
                         {children}
                     </BubbleGroup>
                 </MessageContent>

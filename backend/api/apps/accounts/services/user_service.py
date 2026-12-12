@@ -64,6 +64,29 @@ class UserService(PolicyMixin[UserPolicy, User], BaseService[User, UserRepositor
         self.repository.update_profile(me, **changes)
         return self.get_me()
 
+    def set_avatar(self, file: Any) -> User:
+        """Upload a new profile photo through the media service. Older photos
+        stay in the media table (reusable); the newest ready one is shown."""
+        from apps.media.models.enums import MediaRole
+        from apps.media.services.media_service import MediaService
+
+        me = self.require_actor()
+        self.authorize(self.policy_for(me).can_edit_profile())
+        if not (getattr(file, "content_type", "") or "").startswith("image/"):
+            raise ValidationError({"file": "Choose an image (JPEG, PNG, GIF or WebP)."})
+        MediaService(actor=me).upload(file, targets=me, role=MediaRole.AVATAR)
+        return self.get_me()
+
+    def remove_avatar(self) -> User:
+        """Go back to the initial-letter placeholder. The files are kept."""
+        from apps.media.models.enums import MediaRole
+        from apps.media.services.media_service import MediaService
+
+        me = self.require_actor()
+        self.authorize(self.policy_for(me).can_edit_profile())
+        MediaService(actor=me).remove_role(me, MediaRole.AVATAR)
+        return self.get_me()
+
     # ---- other people -------------------------------------------------------
 
     def get_profile(self, username: str) -> ProfileView:

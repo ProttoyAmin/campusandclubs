@@ -37,6 +37,8 @@ import { toast } from "design/components/ui/toast";
 import { useDeletePostMutation } from "@/features/posts/mutations";
 import { useRemoveClubPostMutation } from "@/features/club/mutations";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
+import UserLink from "@/shared/components/user-link";
+import { userInitial, userLabel, userSlug } from "@/utils/unavailable-user";
 
 export type MediaListExtended = MediaList & {
   id: string;
@@ -137,14 +139,14 @@ const PostCard = ({
       {/* <pre>{JSON.stringify(post, null, 2)}</pre> */}
       <Card className="bg-background rounded-none h-fit flex flex-row gap-2 px-1 py-1 md:px-2 md:py-2 ring-0">
         <CardHeader className="flex flex-col items-center py-2">
-          <Link to={`${paths.private.user.profile(post.author?.username)}`}>
+          <UserLink user={post.author}>
             <Avatar>
               <AvatarImage src={post.author.avatar || undefined} />
               <AvatarFallback>
-                {post.author.username?.[0]?.toUpperCase()}
+                {userInitial(post.author)}
               </AvatarFallback>
             </Avatar>
-          </Link>
+          </UserLink>
         </CardHeader>
         <div
           className={`w-full`}
@@ -154,11 +156,11 @@ const PostCard = ({
         >
           <CardDescription className="flex flex-row justify-between items-center">
             <div className="flex flex-row gap-2 items-center">
-              <Link to={`${paths.private.user.profile(post.author?.username)}`}>
+              <UserLink user={post.author}>
                 <span className="text-base text-accent-foreground hover:underline font-bold cursor-pointer">
-                  {post.author?.username}
+                  {userLabel(post.author)}
                 </span>
-              </Link>
+              </UserLink>
               <span className="text-xs text-muted-foreground">
                 {getTimeAgo(post.created_at)}
               </span>
@@ -244,7 +246,7 @@ const PostCard = ({
               if (enableNavigate) {
                 navigate(
                   paths.private.user.posts.detail(
-                    post.author?.username,
+                    userSlug(post.author),
                     post.id,
                   ),
                 );
@@ -299,7 +301,7 @@ const PostCard = ({
               <CardAction>
                 <Link
                   to={paths.private.user.posts.detail(
-                    post.author?.username,
+                    userSlug(post.author),
                     post.id,
                   )}
                   state={{
@@ -347,7 +349,7 @@ const PostCard = ({
           open={moderating}
           onOpenChange={setModerating}
           title="Remove this post"
-          description={`The author, ${post.author?.username}, is notified with your reason.`}
+          description={`The author, ${userLabel(post.author)}, is notified with your reason.`}
         >
           <div className="space-y-3 p-2">
             <label htmlFor={`removal-reason-${post.id}`}>

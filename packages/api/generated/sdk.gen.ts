@@ -10,6 +10,11 @@ import {
 } from "./client";
 import { client } from "./client.gen";
 import type {
+  AcceptAllFollowRequestsData,
+  AcceptAllFollowRequestsResponses,
+  AcceptFollowRequestData,
+  AcceptFollowRequestErrors,
+  AcceptFollowRequestResponses,
   ActivateAuthenticatorData,
   ActivateAuthenticatorErrors,
   ActivateAuthenticatorResponses,
@@ -46,6 +51,9 @@ import type {
   BeginAuthenticatorData,
   BeginAuthenticatorErrors,
   BeginAuthenticatorResponses,
+  BlockUserData,
+  BlockUserErrors,
+  BlockUserResponses,
   ChangePasswordData,
   ChangePasswordErrors,
   ChangePasswordResponses,
@@ -239,42 +247,6 @@ import type {
   ConfirmSignupEmailData,
   ConfirmSignupEmailErrors,
   ConfirmSignupEmailResponses,
-  ConnectionsBlockCreateData,
-  ConnectionsBlockCreateResponses,
-  ConnectionsBlockedRetrieveData,
-  ConnectionsBlockedRetrieveResponses,
-  ConnectionsFollowersRetrieveData,
-  ConnectionsFollowersRetrieveResponses,
-  ConnectionsFollowingRetrieveData,
-  ConnectionsFollowingRetrieveResponses,
-  ConnectionsMutualRetrieveData,
-  ConnectionsMutualRetrieveResponses,
-  ConnectionsRelationsConnectedRetrieveData,
-  ConnectionsRelationsConnectedRetrieveResponses,
-  ConnectionsRelationshipRetrieveData,
-  ConnectionsRelationshipRetrieveResponses,
-  ConnectionsRelationsPendingRetrieveData,
-  ConnectionsRelationsPendingRetrieveResponses,
-  ConnectionsRelationsRetrieveData,
-  ConnectionsRelationsRetrieveResponses,
-  ConnectionsRelationsSentRetrieveData,
-  ConnectionsRelationsSentRetrieveResponses,
-  ConnectionsRemoveDestroyData,
-  ConnectionsRemoveDestroyResponses,
-  ConnectionsRequestsAcceptCreateData,
-  ConnectionsRequestsAcceptCreateResponses,
-  ConnectionsRequestsRejectCreateData,
-  ConnectionsRequestsRejectCreateResponses,
-  ConnectionsRequestsRetrieveData,
-  ConnectionsRequestsRetrieveResponses,
-  ConnectionsStatusRetrieveData,
-  ConnectionsStatusRetrieveResponses,
-  ConnectionsSuggestionsRetrieveData,
-  ConnectionsSuggestionsRetrieveResponses,
-  ConnectionsToggleCreateData,
-  ConnectionsToggleCreateResponses,
-  ConnectionsUnblockCreateData,
-  ConnectionsUnblockCreateResponses,
   ConnectProviderData,
   ConnectProviderErrors,
   ConnectProviderResponses,
@@ -296,6 +268,9 @@ import type {
   EndSessionData,
   EndSessionErrors,
   EndSessionResponses,
+  FollowUserData,
+  FollowUserErrors,
+  FollowUserResponses,
   GetMeData,
   GetMeResponses,
   GetMyAffiliationsData,
@@ -309,6 +284,9 @@ import type {
   GetRecoveryCodesData,
   GetRecoveryCodesErrors,
   GetRecoveryCodesResponses,
+  GetRelationshipData,
+  GetRelationshipErrors,
+  GetRelationshipResponses,
   GetUserByUsernameData,
   GetUserByUsernameErrors,
   GetUserByUsernameResponses,
@@ -337,8 +315,23 @@ import type {
   ListBlockedProfilesResponses,
   ListConnectedProvidersData,
   ListConnectedProvidersResponses,
+  ListFollowersData,
+  ListFollowersErrors,
+  ListFollowersResponses,
+  ListFollowingData,
+  ListFollowingErrors,
+  ListFollowingResponses,
+  ListFollowRequestsData,
+  ListFollowRequestsResponses,
+  ListFollowSuggestionsData,
+  ListFollowSuggestionsResponses,
+  ListMutualFollowersData,
+  ListMutualFollowersErrors,
+  ListMutualFollowersResponses,
   ListMyEmailsData,
   ListMyEmailsResponses,
+  ListSentFollowRequestsData,
+  ListSentFollowRequestsResponses,
   ListSessionsData,
   ListSessionsResponses,
   ListUserClubsData,
@@ -360,10 +353,26 @@ import type {
   MediaCreateResponses,
   MediaListData,
   MediaListResponses,
-  NotificationsFollowRequestsListData,
-  NotificationsFollowRequestsListResponses,
+  NotificationsCountsData,
+  NotificationsCountsResponses,
+  NotificationsDeleteData,
+  NotificationsDeleteResponses,
+  NotificationsFollowRequestsData,
+  NotificationsFollowRequestsResponses,
   NotificationsListData,
   NotificationsListResponses,
+  NotificationsMarkManyReadData,
+  NotificationsMarkManyReadResponses,
+  NotificationsMarkReadData,
+  NotificationsMarkReadResponses,
+  NotificationsMarkUnreadData,
+  NotificationsMarkUnreadResponses,
+  NotificationsReadAllData,
+  NotificationsReadAllResponses,
+  NotificationsRetrieveData,
+  NotificationsRetrieveResponses,
+  NotificationsSeenAllData,
+  NotificationsSeenAllResponses,
   PendingProviderSignupData,
   PendingProviderSignupErrors,
   PendingProviderSignupResponses,
@@ -455,9 +464,17 @@ import type {
   RegisterData,
   RegisterErrors,
   RegisterResponses,
+  RejectFollowRequestData,
+  RejectFollowRequestErrors,
+  RejectFollowRequestResponses,
+  RemoveAvatarData,
+  RemoveAvatarResponses,
   RemoveEmailData,
   RemoveEmailErrors,
   RemoveEmailResponses,
+  RemoveFollowerData,
+  RemoveFollowerErrors,
+  RemoveFollowerResponses,
   RequestLoginCodeData,
   RequestLoginCodeErrors,
   RequestLoginCodeResponses,
@@ -490,6 +507,12 @@ import type {
   UnblockProfileData,
   UnblockProfileErrors,
   UnblockProfileResponses,
+  UnblockUserData,
+  UnblockUserErrors,
+  UnblockUserResponses,
+  UnfollowUserData,
+  UnfollowUserErrors,
+  UnfollowUserResponses,
   UpdateMeData,
   UpdateMeErrors,
   UpdateMeResponses,
@@ -499,6 +522,9 @@ import type {
   UpdatePrivacyData,
   UpdatePrivacyErrors,
   UpdatePrivacyResponses,
+  UploadAvatarData,
+  UploadAvatarErrors,
+  UploadAvatarResponses,
   VerifyAffiliationData,
   VerifyAffiliationErrors,
   VerifyAffiliationResponses,
@@ -1106,6 +1132,61 @@ export const getMyAffiliations = <ThrowOnError extends boolean = false>(
     ],
     url: "/api/v1/accounts/me/affiliations/",
     ...options,
+  });
+
+/**
+ * Remove my profile photo
+ *
+ * Hides the current photo; earlier uploads are kept.
+ */
+export const removeAvatar = <ThrowOnError extends boolean = false>(
+  options?: Options<RemoveAvatarData, ThrowOnError>,
+): RequestResult<RemoveAvatarResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).delete<
+    RemoveAvatarResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/accounts/me/avatar/",
+    ...options,
+  });
+
+/**
+ * Change my profile photo
+ *
+ * Stores the image through the media service and returns my profile.
+ */
+export const uploadAvatar = <ThrowOnError extends boolean = false>(
+  options: Options<UploadAvatarData, ThrowOnError>,
+): RequestResult<UploadAvatarResponses, UploadAvatarErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    UploadAvatarResponses,
+    UploadAvatarErrors,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/accounts/me/avatar/",
+    ...options,
+    headers: {
+      "Content-Type": null,
+      ...options.headers,
+    },
   });
 
 /**
@@ -4725,388 +4806,19 @@ export const communicationsEmailsList = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Block a user
- * - Removes any existing follow relationships
- * - Prevents future follows
+ * Requests waiting for you
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
  */
-export const connectionsBlockCreate = <ThrowOnError extends boolean = false>(
-  options: Options<ConnectionsBlockCreateData, ThrowOnError>,
-): RequestResult<ConnectionsBlockCreateResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).post<
-    ConnectionsBlockCreateResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/block/",
-    ...options,
-  });
-
-/**
- * Get list of users following this user
- */
-export const connectionsFollowersRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<ConnectionsFollowersRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsFollowersRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    ConnectionsFollowersRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/followers/",
-    ...options,
-  });
-
-/**
- * Get list of users this user is following
- */
-export const connectionsFollowingRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<ConnectionsFollowingRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsFollowingRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    ConnectionsFollowingRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/following/",
-    ...options,
-  });
-
-/**
- * Get mutual followers between current user and target user
- */
-export const connectionsMutualRetrieve = <ThrowOnError extends boolean = false>(
-  options: Options<ConnectionsMutualRetrieveData, ThrowOnError>,
-): RequestResult<ConnectionsMutualRetrieveResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).get<
-    ConnectionsMutualRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/mutual/",
-    ...options,
-  });
-
-/**
- * Get comprehensive relationship information between current user and target user
- * Returns:
- * - Follow status (is_following, is_followed_by, is_mutual, follow_status)
- * - Block status (is_blocked, is_blocking)
- * - Mutual followers count
- * - Privacy status
- */
-export const connectionsRelationshipRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<ConnectionsRelationshipRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsRelationshipRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    ConnectionsRelationshipRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/relationship/",
-    ...options,
-  });
-
-/**
- * Remove a follower (they were following you, you remove them)
- */
-export const connectionsRemoveDestroy = <ThrowOnError extends boolean = false>(
-  options: Options<ConnectionsRemoveDestroyData, ThrowOnError>,
-): RequestResult<ConnectionsRemoveDestroyResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).delete<
-    ConnectionsRemoveDestroyResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/remove/",
-    ...options,
-  });
-
-/**
- * Get follow status between current user and target user
- */
-export const connectionsStatusRetrieve = <ThrowOnError extends boolean = false>(
-  options: Options<ConnectionsStatusRetrieveData, ThrowOnError>,
-): RequestResult<ConnectionsStatusRetrieveResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).get<
-    ConnectionsStatusRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/status/",
-    ...options,
-  });
-
-/**
- * Follow or unfollow a user (toggle)
- * - If target user is private: creates pending request
- * - If target user is public: creates accepted follow
- * - If already following: unfollows
- */
-export const connectionsToggleCreate = <ThrowOnError extends boolean = false>(
-  options: Options<ConnectionsToggleCreateData, ThrowOnError>,
-): RequestResult<ConnectionsToggleCreateResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).post<
-    ConnectionsToggleCreateResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/toggle/",
-    ...options,
-  });
-
-/**
- * Unblock a user
- */
-export const connectionsUnblockCreate = <ThrowOnError extends boolean = false>(
-  options: Options<ConnectionsUnblockCreateData, ThrowOnError>,
-): RequestResult<ConnectionsUnblockCreateResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).post<
-    ConnectionsUnblockCreateResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/{user_id}/unblock/",
-    ...options,
-  });
-
-/**
- * Get list of users current user has blocked
- */
-export const connectionsBlockedRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ConnectionsBlockedRetrieveData, ThrowOnError>,
-): RequestResult<ConnectionsBlockedRetrieveResponses, unknown, ThrowOnError> =>
+export const listFollowRequests = <ThrowOnError extends boolean = false>(
+  options?: Options<ListFollowRequestsData, ThrowOnError>,
+): RequestResult<ListFollowRequestsResponses, unknown, ThrowOnError> =>
   (options?.client ?? client).get<
-    ConnectionsBlockedRetrieveResponses,
+    ListFollowRequestsResponses,
     unknown,
     ThrowOnError
   >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/blocked/",
-    ...options,
-  });
-
-/**
- * Get comprehensive overview of current user's relationships
- * Categories:
- * - mutual: Users who follow each other
- * - followers_only: Users who follow you but you don't follow back
- * - following_only: Users you follow but don't follow you back
- * - pending_received: Follow requests you received (pending)
- * - pending_sent: Follow requests you sent (pending)
- */
-export const connectionsRelationsRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ConnectionsRelationsRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsRelationsRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    ConnectionsRelationsRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/relations/",
-    ...options,
-  });
-
-/**
- * Get only mutual followers (users who follow each other with current user)
- */
-export const connectionsRelationsConnectedRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ConnectionsRelationsConnectedRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsRelationsConnectedRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    ConnectionsRelationsConnectedRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/relations/connected/",
-    ...options,
-  });
-
-/**
- * Get only pending follow requests received by current user
- * (Others want to follow you, waiting for your approval)
- */
-export const connectionsRelationsPendingRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ConnectionsRelationsPendingRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsRelationsPendingRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    ConnectionsRelationsPendingRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/relations/pending/",
-    ...options,
-  });
-
-/**
- * Get only pending follow requests sent by current user
- * (You want to follow others, waiting for their approval)
- */
-export const connectionsRelationsSentRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ConnectionsRelationsSentRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsRelationsSentRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    ConnectionsRelationsSentRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/connections/relations/sent/",
-    ...options,
-  });
-
-/**
- * Get all pending follow requests for current user
- */
-export const connectionsRequestsRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ConnectionsRequestsRetrieveData, ThrowOnError>,
-): RequestResult<ConnectionsRequestsRetrieveResponses, unknown, ThrowOnError> =>
-  (options?.client ?? client).get<
-    ConnectionsRequestsRetrieveResponses,
-    unknown,
-    ThrowOnError
-  >({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -5119,22 +4831,23 @@ export const connectionsRequestsRetrieve = <
   });
 
 /**
- * Accept a pending follow request
+ * Accept a request
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
  */
-export const connectionsRequestsAcceptCreate = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<ConnectionsRequestsAcceptCreateData, ThrowOnError>,
+export const acceptFollowRequest = <ThrowOnError extends boolean = false>(
+  options: Options<AcceptFollowRequestData, ThrowOnError>,
 ): RequestResult<
-  ConnectionsRequestsAcceptCreateResponses,
-  unknown,
+  AcceptFollowRequestResponses,
+  AcceptFollowRequestErrors,
   ThrowOnError
 > =>
   (options.client ?? client).post<
-    ConnectionsRequestsAcceptCreateResponses,
-    unknown,
+    AcceptFollowRequestResponses,
+    AcceptFollowRequestErrors,
     ThrowOnError
   >({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -5147,22 +4860,23 @@ export const connectionsRequestsAcceptCreate = <
   });
 
 /**
- * Reject/delete a pending follow request
+ * Decline a request
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
  */
-export const connectionsRequestsRejectCreate = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<ConnectionsRequestsRejectCreateData, ThrowOnError>,
+export const rejectFollowRequest = <ThrowOnError extends boolean = false>(
+  options: Options<RejectFollowRequestData, ThrowOnError>,
 ): RequestResult<
-  ConnectionsRequestsRejectCreateResponses,
-  unknown,
+  RejectFollowRequestResponses,
+  RejectFollowRequestErrors,
   ThrowOnError
 > =>
   (options.client ?? client).post<
-    ConnectionsRequestsRejectCreateResponses,
-    unknown,
+    RejectFollowRequestResponses,
+    RejectFollowRequestErrors,
     ThrowOnError
   >({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -5175,26 +4889,69 @@ export const connectionsRequestsRejectCreate = <
   });
 
 /**
- * Get suggested users to follow
- * Based on:
- * - Users with mutual followers
- * - Users in same clubs
- * - Popular users
+ * Accept every request
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
  */
-export const connectionsSuggestionsRetrieve = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<ConnectionsSuggestionsRetrieveData, ThrowOnError>,
-): RequestResult<
-  ConnectionsSuggestionsRetrieveResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    ConnectionsSuggestionsRetrieveResponses,
+export const acceptAllFollowRequests = <ThrowOnError extends boolean = false>(
+  options?: Options<AcceptAllFollowRequestsData, ThrowOnError>,
+): RequestResult<AcceptAllFollowRequestsResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).post<
+    AcceptAllFollowRequestsResponses,
     unknown,
     ThrowOnError
   >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/requests/accept-all/",
+    ...options,
+  });
+
+/**
+ * Requests you sent
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
+ */
+export const listSentFollowRequests = <ThrowOnError extends boolean = false>(
+  options?: Options<ListSentFollowRequestsData, ThrowOnError>,
+): RequestResult<ListSentFollowRequestsResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListSentFollowRequestsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/requests/sent/",
+    ...options,
+  });
+
+/**
+ * People you may know
+ *
+ * Followed by people you follow first, then popular accounts.
+ */
+export const listFollowSuggestions = <ThrowOnError extends boolean = false>(
+  options?: Options<ListFollowSuggestionsData, ThrowOnError>,
+): RequestResult<ListFollowSuggestionsResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListFollowSuggestionsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -5203,6 +4960,239 @@ export const connectionsSuggestionsRetrieve = <
       },
     ],
     url: "/api/v1/connections/suggestions/",
+    ...options,
+  });
+
+/**
+ * Unblock someone
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
+ */
+export const unblockUser = <ThrowOnError extends boolean = false>(
+  options: Options<UnblockUserData, ThrowOnError>,
+): RequestResult<UnblockUserResponses, UnblockUserErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    UnblockUserResponses,
+    UnblockUserErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/block/",
+    ...options,
+  });
+
+/**
+ * Block someone
+ *
+ * Removes follows and requests both ways. They can't follow or message you.
+ */
+export const blockUser = <ThrowOnError extends boolean = false>(
+  options: Options<BlockUserData, ThrowOnError>,
+): RequestResult<BlockUserResponses, BlockUserErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    BlockUserResponses,
+    BlockUserErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/block/",
+    ...options,
+  });
+
+/**
+ * Unfollow, or cancel your request
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
+ */
+export const unfollowUser = <ThrowOnError extends boolean = false>(
+  options: Options<UnfollowUserData, ThrowOnError>,
+): RequestResult<UnfollowUserResponses, UnfollowUserErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    UnfollowUserResponses,
+    UnfollowUserErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/follow/",
+    ...options,
+  });
+
+/**
+ * Follow someone
+ *
+ * Public account: you follow them now. Private account: sends a request (`following` becomes "requested"). Doing it again changes nothing.
+ */
+export const followUser = <ThrowOnError extends boolean = false>(
+  options: Options<FollowUserData, ThrowOnError>,
+): RequestResult<FollowUserResponses, FollowUserErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    FollowUserResponses,
+    FollowUserErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/follow/",
+    ...options,
+  });
+
+/**
+ * Remove someone from your followers
+ *
+ * Also drops their pending request.
+ */
+export const removeFollower = <ThrowOnError extends boolean = false>(
+  options: Options<RemoveFollowerData, ThrowOnError>,
+): RequestResult<RemoveFollowerResponses, RemoveFollowerErrors, ThrowOnError> =>
+  (options.client ?? client).delete<
+    RemoveFollowerResponses,
+    RemoveFollowerErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/follower/",
+    ...options,
+  });
+
+/**
+ * Someone's followers
+ *
+ * Newest first. Same visibility as the profile.
+ */
+export const listFollowers = <ThrowOnError extends boolean = false>(
+  options: Options<ListFollowersData, ThrowOnError>,
+): RequestResult<ListFollowersResponses, ListFollowersErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListFollowersResponses,
+    ListFollowersErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/followers/",
+    ...options,
+  });
+
+/**
+ * Who someone follows
+ *
+ * Newest first. Same visibility as the profile.
+ */
+export const listFollowing = <ThrowOnError extends boolean = false>(
+  options: Options<ListFollowingData, ThrowOnError>,
+): RequestResult<ListFollowingResponses, ListFollowingErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ListFollowingResponses,
+    ListFollowingErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/following/",
+    ...options,
+  });
+
+/**
+ * Followers of theirs you follow
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
+ */
+export const listMutualFollowers = <ThrowOnError extends boolean = false>(
+  options: Options<ListMutualFollowersData, ThrowOnError>,
+): RequestResult<
+  ListMutualFollowersResponses,
+  ListMutualFollowersErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListMutualFollowersResponses,
+    ListMutualFollowersErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/mutual/",
+    ...options,
+  });
+
+/**
+ * Your relationship with someone
+ *
+ * Signed-in only. Lists page; actions answer with the Relationship.
+ */
+export const getRelationship = <ThrowOnError extends boolean = false>(
+  options: Options<GetRelationshipData, ThrowOnError>,
+): RequestResult<
+  GetRelationshipResponses,
+  GetRelationshipErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetRelationshipResponses,
+    GetRelationshipErrors,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/connections/users/{user_id}/relationship/",
     ...options,
   });
 
@@ -5632,8 +5622,7 @@ export const mediaCreate = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
+ * GET /notifications/?verb=&unread=&page= : my notifications, newest activity first.
  */
 export const notificationsList = <ThrowOnError extends boolean = false>(
   options?: Options<NotificationsListData, ThrowOnError>,
@@ -5656,20 +5645,129 @@ export const notificationsList = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
+ * GET / DELETE /notifications/<id>/
  */
-export const notificationsFollowRequestsList = <
+export const notificationsDelete = <ThrowOnError extends boolean = false>(
+  options: Options<NotificationsDeleteData, ThrowOnError>,
+): RequestResult<NotificationsDeleteResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).delete<
+    NotificationsDeleteResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/{notification_id}/",
+    ...options,
+  });
+
+/**
+ * GET / DELETE /notifications/<id>/
+ */
+export const notificationsRetrieve = <ThrowOnError extends boolean = false>(
+  options: Options<NotificationsRetrieveData, ThrowOnError>,
+): RequestResult<NotificationsRetrieveResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<
+    NotificationsRetrieveResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/{notification_id}/",
+    ...options,
+  });
+
+/**
+ * POST /notifications/<id>/read/
+ */
+export const notificationsMarkRead = <ThrowOnError extends boolean = false>(
+  options: Options<NotificationsMarkReadData, ThrowOnError>,
+): RequestResult<NotificationsMarkReadResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<
+    NotificationsMarkReadResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/{notification_id}/read/",
+    ...options,
+  });
+
+/**
+ * POST /notifications/<id>/unread/
+ */
+export const notificationsMarkUnread = <ThrowOnError extends boolean = false>(
+  options: Options<NotificationsMarkUnreadData, ThrowOnError>,
+): RequestResult<NotificationsMarkUnreadResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<
+    NotificationsMarkUnreadResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/{notification_id}/unread/",
+    ...options,
+  });
+
+/**
+ * GET /notifications/counts/ : badge numbers.
+ */
+export const notificationsCounts = <ThrowOnError extends boolean = false>(
+  options?: Options<NotificationsCountsData, ThrowOnError>,
+): RequestResult<NotificationsCountsResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<
+    NotificationsCountsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/counts/",
+    ...options,
+  });
+
+/**
+ * GET /notifications/follow-requests/ : follow-request notices only.
+ */
+export const notificationsFollowRequests = <
   ThrowOnError extends boolean = false,
 >(
-  options?: Options<NotificationsFollowRequestsListData, ThrowOnError>,
-): RequestResult<
-  NotificationsFollowRequestsListResponses,
-  unknown,
-  ThrowOnError
-> =>
+  options?: Options<NotificationsFollowRequestsData, ThrowOnError>,
+): RequestResult<NotificationsFollowRequestsResponses, unknown, ThrowOnError> =>
   (options?.client ?? client).get<
-    NotificationsFollowRequestsListResponses,
+    NotificationsFollowRequestsResponses,
     unknown,
     ThrowOnError
   >({
@@ -5682,6 +5780,79 @@ export const notificationsFollowRequestsList = <
       },
     ],
     url: "/api/v1/notifications/follow-requests/",
+    ...options,
+  });
+
+/**
+ * POST /notifications/read/ {ids: [...]}
+ */
+export const notificationsMarkManyRead = <ThrowOnError extends boolean = false>(
+  options: Options<NotificationsMarkManyReadData, ThrowOnError>,
+): RequestResult<NotificationsMarkManyReadResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<
+    NotificationsMarkManyReadResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/read/",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * POST /notifications/read-all/
+ */
+export const notificationsReadAll = <ThrowOnError extends boolean = false>(
+  options?: Options<NotificationsReadAllData, ThrowOnError>,
+): RequestResult<NotificationsReadAllResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).post<
+    NotificationsReadAllResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/read-all/",
+    ...options,
+  });
+
+/**
+ * POST /notifications/seen-all/ (the panel was opened: clear the badge).
+ */
+export const notificationsSeenAll = <ThrowOnError extends boolean = false>(
+  options?: Options<NotificationsSeenAllData, ThrowOnError>,
+): RequestResult<NotificationsSeenAllResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).post<
+    NotificationsSeenAllResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/notifications/seen-all/",
     ...options,
   });
 

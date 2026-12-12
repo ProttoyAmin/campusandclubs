@@ -28,7 +28,10 @@ class Message(models.Model):
 
     id = UUIDv7PrimaryKey()
     chat = models.ForeignKey("realtime.Chat", on_delete=models.CASCADE, related_name="messages")
-    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="sent_messages")
+    # SET_NULL: messages stay in other people's chats after the sender deletes
+    # their account; they're shown as from "Unavailable account".
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="sent_messages")
     kind = models.CharField(max_length=10, choices=MessageKind.choices, default=MessageKind.TEXT)
     # Plain text, or ciphertext when `is_encrypted` (the server never reads it then).
     content = models.TextField(blank=True, default="")
@@ -92,7 +95,7 @@ class Message(models.Model):
         return self.deleted_mode == MessageDeleteMode.FOR_EVERYONE
 
     def __str__(self):
-        return f"Message {self.id} from {self.sender.username} in {self.chat}"
+        return f"Message {self.id} from {self.sender.username if self.sender else 'deleted user'} in {self.chat}"
 
 
 class MessageStatus(models.Model):

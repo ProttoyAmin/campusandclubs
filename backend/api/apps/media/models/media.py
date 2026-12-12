@@ -78,9 +78,11 @@ class Media(models.Model):
     height = models.PositiveIntegerField(null=True, blank=True)
     duration = models.FloatField(null=True, blank=True)
 
-    url = models.URLField(null=True, blank=True)
-    secure_url = models.URLField(null=True, blank=True)
-    playback_url = models.URLField(null=True, blank=True)
+    # Long enough for local URLs (host + nested storage path) and Cloudinary
+    # URLs with transformations; URLField's default of 200 is not.
+    url = models.URLField(max_length=1000, null=True, blank=True)
+    secure_url = models.URLField(max_length=1000, null=True, blank=True)
+    playback_url = models.URLField(max_length=1000, null=True, blank=True)
 
     status = models.CharField(
         max_length=20,

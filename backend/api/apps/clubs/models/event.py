@@ -10,8 +10,9 @@ class Event(models.Model):
 
     club = models.ForeignKey(
         Club, on_delete=models.CASCADE, related_name='events')
+    # SET_NULL: the event stays in the club after its creator deletes their account.
     creator = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='created_events')
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='created_events')
     title = models.CharField(max_length=255)
     # Readable, shareable id, unique within the club: "spring-hackathon-2027".
     slug = models.SlugField(max_length=80, blank=True)

@@ -21,8 +21,10 @@ class Post(models.Model):
     ]
 
     id = UUIDv7PrimaryKey()
+    # SET_NULL: club posts outlive a deleted author ("Unavailable account");
+    # personal posts are deleted by UserRepository.delete_account().
     author = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='posts')
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='posts')
 
     # Club relationship (nullable - only set for club posts)
     club = models.ForeignKey(
@@ -108,8 +110,8 @@ class Post(models.Model):
     def __str__(self):
         if self.is_club_post:
             title_part = self.title or 'Untitled'
-            return f"[Club: {self.club.name}] {title_part} by {self.author.username}"
-        return f"{self.author.username} - {self.id}"
+            return f"[Club: {self.club.name}] {title_part} by {self.author.username if self.author else 'deleted user'}"
+        return f"{self.author.username if self.author else 'deleted user'} - {self.id}"
 
     @property
     def is_club_post(self):

@@ -12,6 +12,7 @@ import { BellOffIcon, Pin02Icon } from "@hugeicons/core-free-icons";
 import { useTypingIndicator } from "../hooks/use-typing-indicator";
 import TypingBubble from "./type-indicator";
 import { isChatUnread } from "./chat-context-menu";
+import { userInitial, userLabel } from "@/utils/unavailable-user";
 
 /** One-line preview of the last message. */
 const previewOf = (m: Message | null | undefined) => {
@@ -42,7 +43,7 @@ const ChatBox = ({
 
     const getChatLabel = () => {
         if (chat.type === "GROUP") return chat.name as string;
-        return participants[0]?.user.username as string;
+        return userLabel(participants[0]?.user);
     };
 
     return (
@@ -53,10 +54,10 @@ const ChatBox = ({
                 {chat?.type === "GROUP" ? (
                     <AvatarGroup>
                         {participants.slice(0, MAX_VISIBLE).map((p) => (
-                            <Avatar key={p.user.id} size="xl">
+                            <Avatar key={p.id} size="xl">
                                 <AvatarImage src={p.user.avatar ?? undefined} />
                                 <AvatarFallback>
-                                    {p.user.username[0]?.toUpperCase()}
+                                    {userInitial(p.user)}
                                 </AvatarFallback>
                             </Avatar>
                         ))}
@@ -70,7 +71,7 @@ const ChatBox = ({
                     <Avatar size="xl">
                         <AvatarImage src={participants[0]?.user.avatar ?? undefined} />
                         <AvatarFallback>
-                            {participants[0]?.user.username[0]?.toUpperCase()}
+                            {userInitial(participants[0]?.user)}
                         </AvatarFallback>
                     </Avatar>
                 )}
@@ -102,7 +103,7 @@ const ChatBox = ({
                     className={`text-sm ${unread ? "font-medium" : "text-muted-foreground"} max-w-50 truncate`}
                 >
                     <span className="font-semibold">
-                        {chat.last_message?.sender.id === currentUserId ? "You: " : ""}
+                        {chat.last_message?.sender?.id === currentUserId ? "You: " : ""}
                     </span>
                     {previewOf(chat.last_message)}
                 </h3>

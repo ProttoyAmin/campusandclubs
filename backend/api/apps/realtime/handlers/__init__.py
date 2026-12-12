@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
-from . import chat
+from . import chat, notifications
 
 if TYPE_CHECKING:
     from ..consumers import AppSocketConsumer
@@ -20,6 +20,7 @@ Handler = Callable[["AppSocketConsumer", dict[str, Any]], Awaitable[None]]
 
 INBOUND_HANDLERS: dict[str, Handler] = {
     **chat.HANDLERS,
+    **notifications.HANDLERS,
     # **call.HANDLERS,   # later: call:offer / call:answer / call:ice / call:end
     # **live.HANDLERS,
 }

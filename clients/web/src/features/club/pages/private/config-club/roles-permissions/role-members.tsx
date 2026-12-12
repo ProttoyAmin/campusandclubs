@@ -16,6 +16,7 @@ import type { Member } from "@/features/club/http/membership.http";
 import { useAssignRoleMutation } from "@/features/club/mutations/role.mutations";
 import { toast } from "design/components/ui/toast";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
+import { userLabel } from "@/utils/unavailable-user";
 
 type MemberRow = {
     key: string;
@@ -43,7 +44,7 @@ const RoleMembers = () => {
         }))
         : (role?.memberships ?? []).map((m) => ({
             key: String(m.id),
-            username: m.member.username,
+            username: userLabel(m.member),
             avatar: m.member.avatar,
         }));
     const color = (isDraft ? editedRole?.color : role?.color) ?? "transparent";

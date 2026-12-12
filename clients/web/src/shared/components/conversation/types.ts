@@ -5,10 +5,13 @@
  */
 import type { MenuSection } from "../action-menu";
 
+/** id/username are null for a disabled or deleted account ("Unavailable account"). */
 export type ConversationUser = {
-    id: string;
-    username: string;
+    id: string | null;
+    username: string | null;
+    name?: string | null;
     avatar?: string | null;
+    is_unavailable?: boolean;
 };
 
 export type ReactionSummary = {

@@ -1,4 +1,5 @@
 """The signed-in user's own account (accounts/me/...)."""
+from .avatar import AvatarViewSet
 from .lifecycle import AccountLifecycleViewSet
 from .privacy import BlockedProfilesViewSet, PrivacySettingsViewSet
 from .two_factor import TwoFactorViewSet
@@ -11,7 +12,7 @@ from .providers import ProvidersView
 from .sessions import RevokeOtherSessionsView, SessionsView
 
 __all__ = [
-    'MeView',
+    'MeView', 'AvatarViewSet',
     'EmailAddressesView', 'ConfirmEmailView', 'ResendEmailCodeView',
     'ChangePasswordView',
     'ProvidersView',

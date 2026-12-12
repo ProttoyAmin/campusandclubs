@@ -11,3 +11,8 @@ class DeactivateAccountSerializer(serializers.Serializer):
 
 class DeleteAccountSerializer(DeactivateAccountSerializer):
     confirm = serializers.CharField(help_text="The username, typed to confirm.")
+
+
+class AvatarUploadSerializer(serializers.Serializer):
+    """multipart/form-data with one image under `file`."""
+    file = serializers.FileField(help_text="JPEG, PNG, GIF or WebP, up to 10 MB.")

@@ -32,7 +32,7 @@ import { chat } from "../services/chat.service";
 import type {
     ChatResponse,
     ChatStartDTO,
-    ChatUser,
+    ChatViewer,
     Message,
     MessageSendDTO,
     ReactionSummary,
@@ -210,7 +210,7 @@ const newClientMsgId = () =>
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-function optimisticMessage(chatId: string, me: ChatUser, dto: Required<Pick<MessageSendDTO, "client_msg_id">> & MessageSendDTO, replyTo: Message["reply_to"]): Message {
+function optimisticMessage(chatId: string, me: ChatViewer, dto: Required<Pick<MessageSendDTO, "client_msg_id">> & MessageSendDTO, replyTo: Message["reply_to"]): Message {
     return {
         id: `local:${dto.client_msg_id}`,
         chat: chatId,
@@ -247,7 +247,7 @@ function optimisticMessage(chatId: string, me: ChatUser, dto: Required<Pick<Mess
  *  retry(clientMsgId)        re-sends a failed one with the same id
  *  discard(clientMsgId)      drops a failed one
  */
-export function useSendMessage(chatId: string, me: ChatUser | undefined) {
+export function useSendMessage(chatId: string, me: ChatViewer | undefined) {
     const qc = useQueryClient();
 
     const mutation = useMutation<Data<typeof chat.message>, Err, MessageSendDTO & { client_msg_id: string }>({
@@ -333,7 +333,7 @@ export function useMarkSeenMutation(chatId: string, currentUserId: string | unde
  */
 export function withMyReaction(
     reactions: ReactionSummary[] = [],
-    me: Pick<ChatUser, "id" | "username">,
+    me: Pick<ChatViewer, "id" | "username">,
     emoji: string,
     remove: boolean,
 ) {
@@ -358,7 +358,7 @@ export function withMyReaction(
 }
 
 /** Add (remove=false) or remove (remove=true) one of my reactions. */
-export function useReactMutation(chatId: string, me: ChatUser | undefined) {
+export function useReactMutation(chatId: string, me: ChatViewer | undefined) {
     const qc = useQueryClient();
     return useMutation<Data<typeof chat.react>, Err, { messageId: string; emoji: string; remove: boolean }, { before?: ReactionSummary[] }>({
         mutationFn: ({ messageId, emoji, remove }) => chat.react(messageId, emoji, remove),

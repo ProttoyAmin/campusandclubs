@@ -400,9 +400,13 @@ class ListInvitesAPIView(ServiceMixin[InviteService], generics.GenericAPIView[In
 
     def get(self, request: Request, pk: str) -> Response:
         club = ClubService.from_request(request).get_club(pk)
-        invites = self.get_service().list_club_invites(club)
+        service = self.get_service()
+        invites = service.list_club_invites(club)
         page = self.paginate_queryset(invites)
-        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+        manageable = service.manageable_invite_ids(club, page)
+        serializer = InviteListSerializer(
+            page, many=True, context={**self.get_serializer_context(), "manageable_invite_ids": manageable})
+        return self.get_paginated_response(serializer.data)
 
     def post(self, request: Request, pk: str) -> Response:
         serializer = self.get_serializer(data=request.data)
@@ -418,7 +422,9 @@ class ListInvitesAPIView(ServiceMixin[InviteService], generics.GenericAPIView[In
             expires_in=serializer.validated_data["expires_in"],
             max_uses=serializer.validated_data["max_uses"],
         ))
-        return Response(InviteListSerializer(invite, context={"request": request}).data,
+        # The creator always manages their own new invite.
+        return Response(InviteListSerializer(invite, context={
+                            "request": request, "manageable_invite_ids": {invite.pk}}).data,
                         status=status.HTTP_201_CREATED)
 
 

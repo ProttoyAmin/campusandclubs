@@ -1,21 +1,35 @@
 from django.urls import reverse
 from rest_framework import serializers
 from django.contrib.contenttypes.models import ContentType
+from apps.accounts.serializers.user.unavailable import author_fields, is_unavailable
 from .models import Like, Comment, Share
 
 class LikeSerializer(serializers.ModelSerializer):
     """Works for ANY content type due to GenericForeignKey"""
     id = serializers.CharField()
-    username = serializers.CharField(source='user.username', read_only=True)
+    username = serializers.SerializerMethodField()
     user_avatar = serializers.SerializerMethodField()
+    user_is_unavailable = serializers.SerializerMethodField()
     object_id = serializers.CharField()
 
     class Meta:
         model = Like
         fields = "__all__"
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if is_unavailable(instance.user):
+            data["user"] = None  # disabled account: no id to link to
+        return data
+
+    def get_username(self, obj) -> str | None:
+        return None if is_unavailable(obj.user) else obj.user.username
+
     def get_user_avatar(self, obj):
-        return getattr(obj.user, 'avatar', None)
+        return None if is_unavailable(obj.user) else getattr(obj.user, 'avatar', None)
+
+    def get_user_is_unavailable(self, obj) -> bool:
+        return is_unavailable(obj.user)
 
 
 class CommentSerializer(serializers.ModelSerializer):
@@ -40,15 +54,11 @@ class CommentSerializer(serializers.ModelSerializer):
         read_only_fields = ['author', 'is_edited', 'created_at', 'updated_at', 'parent', 'object_id']
 
     def get_author(self, obj):
-        return {
-            'id': obj.author.id,
-            'username': obj.author.username,
-            'avatar': obj.author.avatar if obj.author.avatar else None
-        }
+        return author_fields(obj.author)
 
     def get_author_url(self, obj: Comment):
         request = self.context.get('request')
-        if request:
+        if request and not is_unavailable(obj.author):
             return request.build_absolute_uri(f'/api/v1/users/{obj.author.id}/')
         return None
     
@@ -109,10 +119,19 @@ class CommentReplySerializer(serializers.ModelSerializer):
 
 
 class ShareSerializer(serializers.ModelSerializer):
-    username = serializers.CharField(source='user.username', read_only=True)
+    username = serializers.SerializerMethodField()
     id = serializers.CharField()
     
     class Meta:
         model = Share
         fields = ['id', 'user', 'username', 'message', 'created_at']
         read_only_fields = ['user', 'created_at']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if is_unavailable(instance.user):
+            data["user"] = None
+        return data
+
+    def get_username(self, obj) -> str | None:
+        return None if is_unavailable(obj.user) else obj.user.username

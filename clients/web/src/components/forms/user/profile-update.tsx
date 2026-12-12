@@ -21,16 +21,23 @@ import {
 import { Textarea } from "design/components/ui/textarea";
 import { Button } from "design/components/ui/button";
 import { Spinner } from "design/components/ui/spinner";
+import { useDirtyGuard } from "@/shared/hooks/use-form-dialog";
+
+export type ProfileUpdateValues = z.infer<typeof updateProfileSchema>;
 
 type ProfileUpdateProps = {
-  onSubmit: (data: z.infer<typeof updateProfileSchema>, isDirty?: boolean) => void;
+  /**
+   * Called on Done with the values and whether any field changed. Resolve
+   * true when saved, so the form takes the values as its new baseline.
+   */
+  onSubmit: (data: ProfileUpdateValues, isDirty: boolean) => Promise<boolean> | boolean | void;
   isPending?: boolean;
 };
 
 const ProfileUpdateForm = (
   props: ProfileUpdateProps & { data: UserProfile },
 ) => {
-  const form = useForm<z.infer<typeof updateProfileSchema>>({
+  const form = useForm<ProfileUpdateValues>({
     resolver: zodResolver(updateProfileSchema),
     defaultValues: {
       name: props.data.name || "",
@@ -45,8 +52,12 @@ const ProfileUpdateForm = (
     { label: "Other", value: "other" },
   ] as const;
 
-  const submit = (values: z.infer<typeof updateProfileSchema>) => {
-    props.onSubmit(values, form.formState.isDirty)
+  // Unsaved fields make closing the surrounding dialog ask first.
+  useDirtyGuard(form.formState.isDirty, "profile-update-form");
+
+  const submit = async (values: ProfileUpdateValues) => {
+    const saved = await props.onSubmit(values, form.formState.isDirty);
+    if (saved) form.reset(values);
   }
 
   return (

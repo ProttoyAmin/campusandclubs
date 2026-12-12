@@ -12,6 +12,18 @@ export class UserService {
     return response.data;
   }
 
+  /** Upload a new profile photo; returns my updated profile. */
+  async upload_avatar(file: File) {
+    const response = await this.userClient.uploadAvatar(file);
+    return response.data.data;
+  }
+
+  /** Remove the profile photo; returns my updated profile. */
+  async remove_avatar() {
+    const response = await this.userClient.removeAvatar();
+    return response.data.data;
+  }
+
   async me() {
     const response = await this.userClient.fetchMe();
     return response.data;

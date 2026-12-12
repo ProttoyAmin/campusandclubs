@@ -11,6 +11,14 @@ from apps.posts.serializer import PostMediaSerializer
 from apps.media.serializers import MediaListSerializer
 
 
+from drf_spectacular.utils import extend_schema_field
+from apps.accounts.serializers.user.profile import UserMinimalSerializer
+
+def _username_or_none(user):
+    """None for a disabled or deleted author (shown as "Unavailable account")."""
+    from apps.accounts.serializers.user.unavailable import is_unavailable
+    return None if is_unavailable(user) else user.username
+
 class PostMinimalSerializer(serializers.ModelSerializer):
     id = serializers.CharField()
     content = serializers.CharField()
@@ -82,9 +90,10 @@ class PostSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'author', 'club', 'club_url',
                             'repost_count', 'created_at', 'updated_at']
 
+    @extend_schema_field(UserMinimalSerializer)
     def get_author(self, obj: Post):
-        from apps.accounts.serializers.user.profile import UserMinimalSerializer
-        return UserMinimalSerializer(obj.author, context=self.context).data
+        from apps.accounts.serializers.user.unavailable import serialize_user
+        return serialize_user(UserMinimalSerializer, obj.author, self.context)
 
     def get_club(self, obj: Post):
         from apps.clubs.serializer.club.club import ClubMinimalSerializer
@@ -93,7 +102,7 @@ class PostSerializer(serializers.ModelSerializer):
     def get_club_roles(self, obj: Post):
         from apps.clubs.models import Membership
 
-        if not obj.club:
+        if not obj.club or obj.author_id is None:
             return None
 
         membership: Membership | None = Membership.objects.filter(
@@ -106,15 +115,19 @@ class PostSerializer(serializers.ModelSerializer):
 
     def get_author_avatar(self, obj):
         """Get author's avatar (profile picture or avatar URL)"""
+        from apps.accounts.serializers.user.unavailable import is_unavailable
+        if is_unavailable(obj.author):
+            return None
         if obj.author.profile_picture:
             request = self.context.get('request')
             if request:
                 return request.build_absolute_uri(obj.author.profile_picture.url)
         return obj.author.avatar
 
-    def get_author_url(self, obj):
+    def get_author_url(self, obj) -> str | None:
+        from apps.accounts.serializers.user.unavailable import is_unavailable
         request = self.context.get('request')
-        if request:
+        if request and not is_unavailable(obj.author):
             return request.build_absolute_uri(f'/api/v1/accounts/auth/users/{obj.author.id}/')
         return None
 
@@ -246,7 +259,7 @@ class PostSerializer(serializers.ModelSerializer):
         if obj.original_post and not obj.original_post.is_deleted:
             return {
                 'id': str(obj.original_post.id),
-                'author_username': obj.original_post.author.username,
+                'author_username': _username_or_none(obj.original_post.author),
                 'author_avatar': self.get_author_avatar(obj.original_post),
                 'content': obj.original_post.content[:100] + '...' if obj.original_post.content and len(obj.original_post.content) > 100 else obj.original_post.content,
                 'post_type': obj.original_post.post_type,

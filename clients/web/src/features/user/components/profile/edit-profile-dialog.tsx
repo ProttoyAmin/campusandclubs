@@ -1,83 +1,68 @@
-import ProfileUpdateForm from "@/components/forms/user/profile-update";
-import type { UserProfile } from "@campus/api";
-import type { updateProfileSchema } from "validation/user";
-import type z from "zod";
 import React from "react";
-import { useProfile, useUpdateProfile } from "../../hooks/user.hooks";
-import { useParams } from "react-router-dom";
-import { AvatarUpload } from "./avatar-upload";
-import AppDialog, { type DialogProps } from "@/shared/components/app-dialog";
+import type { UserProfile } from "@campus/api";
+import ProfileUpdateForm, { type ProfileUpdateValues } from "@/components/forms/user/profile-update";
+import type { DialogProps } from "@/shared/components/app-dialog";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
-import { Button } from "design/components/ui/button";
-import { pingMedia, uploadProfilePicture } from "@/library/media";
+import { useDirtyGuard } from "@/shared/hooks/use-form-dialog";
+import { errorMessage } from "@/shared/lib/error-message";
+import { toast } from "design/components/ui/toast";
+import { useUpdateProfileMutation, useUploadAvatarMutation } from "../../mutations";
+import { AvatarUpload } from "./avatar-upload";
 
-type ProfileDialog = Omit<DialogProps, 'children'> & {
+type EditProfileDialogProps = Omit<DialogProps, "children"> & {
   data: UserProfile;
-  uploadAvatar: (avatar: File) => void;
 };
 
-export function EditProfileDialog({
-  trigger,
-  title,
-  description,
-  data,
-  uploadAvatar,
-}: ProfileDialog) {
-  const [avatar, setAvatar] = React.useState<File | null>(null);
-  const { username } = useParams();
-  const { updateProfile } = useProfile(username as string)
+/**
+ * Edit my photo, name, gender and bio. Picking a photo or typing only
+ * changes local state; Done uploads the photo and saves the fields, then
+ * closes. Closing with unsaved changes asks first.
+ */
+export function EditProfileDialog({ trigger, title, description, data }: EditProfileDialogProps) {
   const [open, setOpen] = React.useState(false);
 
-  const handleSubmit = async (formData: any, isDirty?: boolean) => {
-    console.log(formData, isDirty);
+  return (
+    <ResponsiveDialog trigger={trigger} title={title} description={description} open={open} onOpenChange={setOpen}>
+      <EditProfileBody data={data} onDone={() => setOpen(false)} />
+    </ResponsiveDialog>
+  );
+}
 
-    if (isDirty) {
-      await updateProfile.mutateAsync(formData)
-      setOpen(false)
+/** Lives inside the dialog, so its dirty guards belong to the dialog's scope. */
+function EditProfileBody({ data, onDone }: { data: UserProfile; onDone: () => void }) {
+  const [avatar, setAvatar] = React.useState<File | null>(null);
+  const uploadAvatar = useUploadAvatarMutation();
+  const updateProfile = useUpdateProfileMutation();
+  const isPending = uploadAvatar.isPending || updateProfile.isPending;
+
+  useDirtyGuard(avatar !== null, "edit-profile-avatar");
+
+  /** Resolves true when everything saved (the form then resets itself). */
+  const save = async (values: ProfileUpdateValues, fieldsChanged: boolean) => {
+    try {
+      if (avatar) {
+        await uploadAvatar.mutateAsync(avatar);
+        setAvatar(null); // uploaded: a retry after a failed save won't send it again
+      }
+      if (fieldsChanged) await updateProfile.mutateAsync(values);
+      onDone();
+      return true;
+    } catch (error) {
+      toast.add({ title: "Couldn't save your profile", description: errorMessage(error) });
+      return false;
     }
-
-    if (avatar) {
-      // const payload = {
-      //   target_type: "user",
-      //   media: avatar,
-      //   object_id: data.id,
-      //   role: "avatar"
-
-      // }
-      // const res = await uploadProfilePicture(payload);
-      // console.log(res);
-      uploadAvatar(avatar);
-    }
-    // if (avatar) {
-    //   const res = await pingMedia()
-    //   console.log(res)
-    // }
-    // await updateProfile.mutate(data)
   };
 
   return (
-    <ResponsiveDialog
-      trigger={trigger}
-      title={title}
-      description={description}
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <div className="flex flex-col gap-10">
-        <AvatarUpload
-          username={data?.username || ""}
-          currentAvatar={data.avatar}
-          avatar={avatar}
-          setAvatar={setAvatar}
-          onSubmit={handleSubmit}
-          isPending={updateProfile.isPending}
-        />
-        <ProfileUpdateForm
-          onSubmit={handleSubmit}
-          data={data}
-          isPending={updateProfile.isPending}
-        />
-      </div>
-    </ResponsiveDialog>
+    <div className="flex flex-col gap-10">
+      <AvatarUpload
+        username={data.username || ""}
+        currentAvatar={data.avatar}
+        avatar={avatar}
+        onChange={setAvatar}
+        disabled={isPending}
+      />
+      <ProfileUpdateForm data={data} onSubmit={save} isPending={isPending} />
+    </div>
   );
 }

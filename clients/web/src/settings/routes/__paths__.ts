@@ -83,7 +83,11 @@ export const paths = {
       read: routes.notification.read,
       requests: {
         base: routes.notification.requests.base,
-      }
+      },
+      clubs: routes.notification.clubs,
+      likes: routes.notification.likes,
+      comments: routes.notification.comments,
+      mentions: routes.notification.mentions,
     },
 
     club: {

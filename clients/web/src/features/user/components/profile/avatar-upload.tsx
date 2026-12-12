@@ -1,52 +1,46 @@
 import { Input } from "design/components/ui/input";
-import { useRef, useState } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { CameraIcon } from "lucide-react";
 
 type AvatarUploadProps = {
     username: string;
     currentAvatar?: string | null;
+    /** The picked file, not uploaded yet. */
     avatar: File | null;
-    setAvatar: React.Dispatch<React.SetStateAction<File | null>>;
-    onSubmit: (avatar: File | null, isDirty?: boolean) => void;
-    isPending?: boolean;
+    onChange: (file: File | null) => void;
+    disabled?: boolean;
 };
 
-export function AvatarUpload({
-    username,
-    currentAvatar,
-    avatar,
-    setAvatar,
-    onSubmit,
-    isPending,
-}: AvatarUploadProps) {
-    const inputRef = useRef<HTMLInputElement>(null);
+/** A local preview for a picked file, revoked when it changes or unmounts. */
+function useObjectUrl(file: File | null) {
+    const url = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+    useEffect(() => () => {
+        if (url) URL.revokeObjectURL(url);
+    }, [url]);
+    return url;
+}
 
-    const previewUrl = avatar
-        ? URL.createObjectURL(avatar)
-        : currentAvatar;
+/**
+ * Pick a profile photo. Only changes local state; the edit dialog uploads
+ * it when the user presses Done.
+ */
+export function AvatarUpload({ username, currentAvatar, avatar, onChange, disabled }: AvatarUploadProps) {
+    const inputId = useId();
+    const picked = useObjectUrl(avatar);
+    const previewUrl = picked ?? currentAvatar;
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
-
-        if (!file) return;
-
-        setAvatar(file);
-        onSubmit(file)
+        event.target.value = ""; // picking the same file again still fires onChange
+        if (file) onChange(file);
     };
 
     return (
-        <div className="flex flex-col items-center gap-4">
-            <label
-                htmlFor="avatar-upload"
-                className="cursor-pointer"
-            >
+        <div className="flex flex-col items-center gap-2">
+            <label htmlFor={inputId} className={disabled ? "pointer-events-none opacity-60" : "cursor-pointer"}>
                 <div className="size-24 overflow-hidden rounded-full relative">
                     {previewUrl ? (
-                        <img
-                            src={previewUrl}
-                            alt={`${username}'s avatar`}
-                            className="size-full object-cover"
-                        />
+                        <img src={previewUrl} alt={`${username}'s avatar`} className="size-full object-cover" />
                     ) : (
                         <div className="flex size-full items-center justify-center bg-muted text-2xl font-medium">
                             {username[0]?.toUpperCase()}
@@ -57,14 +51,24 @@ export function AvatarUpload({
                     </div>
                 </div>
             </label>
+            {avatar && (
+                <button
+                    type="button"
+                    className="text-xs text-muted-foreground hover:underline"
+                    onClick={() => onChange(null)}
+                    disabled={disabled}
+                >
+                    Keep current photo
+                </button>
+            )}
 
             <Input
-                ref={inputRef}
-                id="avatar-upload"
+                id={inputId}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/gif,image/webp"
                 className="hidden"
                 onChange={handleFileChange}
+                disabled={disabled}
             />
         </div>
     );

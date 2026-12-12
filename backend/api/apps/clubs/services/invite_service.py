@@ -7,14 +7,14 @@ from django.utils import timezone
 from apps.clubs.dtos.invite_dto import InviteUsageDTO
 from apps.clubs.repositories.invite.invite_usage_repo import InviteUsageRepository
 from apps.clubs.repositories import MembershipRepository
-from typing import Optional
+from typing import Iterable, Optional
 from apps.clubs.models.utils import default_invite_expires_at
 from apps.clubs.models.enums import InviteStatus
 from apps.clubs.models.enums import InviteType
 from apps.clubs.policies.club import ClubPolicy
 from core.mixins import PolicyMixin
 from django.db.models import QuerySet
-from apps.clubs.models import Club
+from apps.clubs.models import Club, Membership
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError, NotFound, PermissionDenied
 from apps.clubs.dtos.invite_dto import InviteDTO
@@ -50,6 +50,27 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
         return Invite.objects.filter(
             invite_type=InviteType.CLUB, club=club
         ).select_related('created_by', 'event', 'club')
+
+    def _creators(self, club: Club, invites: Iterable[Invite]) -> dict:
+        """created_by id -> their active membership in the club (one query)."""
+        user_ids = {i.created_by_id for i in invites if i.created_by_id}
+        if not user_ids:
+            return {}
+        return {m.user_id: m for m in Membership.objects.filter(
+            club=club, user_id__in=user_ids, left_at__isnull=True)}
+
+    def manageable_invite_ids(self, club: Club, invites: Iterable[Invite]) -> set:
+        """Ids of the invites the actor may pause or remove (see
+        ClubPolicy.can_manage_invite), for the list's `can_manage` flag."""
+        invites = list(invites)
+        creators = self._creators(club, invites)
+        policy = self.policy_for(club)
+        return {i.pk for i in invites
+                if policy.can_manage_invite(i, creators.get(i.created_by_id)).allowed}
+
+    def _authorize_invite_change(self, invite: Invite) -> None:
+        creator = self._creators(invite.club, [invite]).get(invite.created_by_id)
+        self.authorize(self.policy_for(invite.club).can_manage_invite(invite, creator))
 
     def invite_action(self, invite: Invite) -> str:
         """What the invite page should offer the viewer: login, already_joined or accept."""
@@ -217,8 +238,8 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
     def update_invite_status(self, code: str, status: InviteStatus) -> Invite:
         invite = self.get_by_code(code)
 
-        # invites.manage covers everyone's invites, not just your own
-        self.authorize(self.policy_for(invite.club).can_manage_invites())
+        # invites.manage, and the creator must rank below you
+        self._authorize_invite_change(invite)
 
         if invite.status == InviteStatus.EXPIRED or invite.is_expired:
             raise ValidationError(f'This invitation is expired')
@@ -231,6 +252,6 @@ class InviteService(BaseService[Invite, InviteRepository], PolicyMixin[ClubPolic
     def remove_invite(self, code: str) -> None:
         invite = self.get_by_code(code)
 
-        self.authorize(self.policy_for(invite.club).can_manage_invites())
+        self._authorize_invite_change(invite)
 
         return self.repository.delete(invite)

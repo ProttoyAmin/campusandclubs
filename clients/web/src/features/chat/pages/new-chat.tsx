@@ -1,6 +1,6 @@
 import { useState } from "react";
 import UsersSearchInput from "@/features/user/components/users-search-input";
-import type { UserMinimal } from "@campus/api";
+import { type LinkableUser } from "@/utils/unavailable-user";
 import NavigateButtons from "@/shared/components/navigate-buttons";
 import {
     Avatar, AvatarFallback, AvatarImage,
@@ -19,8 +19,8 @@ import { XIcon } from "lucide-react";
 
 const NewChat = () => {
     const location = useLocation();
-    const initialUser = (location.state as { initialUser?: UserMinimal } | null)?.initialUser;
-    const [selectedUsers, setSelectedUsers] = useState<UserMinimal[]>(initialUser ? [initialUser] : []);
+    const initialUser = (location.state as { initialUser?: LinkableUser } | null)?.initialUser;
+    const [selectedUsers, setSelectedUsers] = useState<LinkableUser[]>(initialUser ? [initialUser] : []);
     const [message, setMessage] = useState("");
     const startChat = useStartChatMutation();
     const navigate = useNavigate();

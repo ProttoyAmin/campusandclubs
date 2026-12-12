@@ -51,7 +51,7 @@ services:
   redis:
     # The Docker image to use. Docker pulls this from Docker Hub automatically.
     # Format: <image-name>:<tag>
-    image: redis:7-alpine
+    image: redis:8-alpine
 
     # "container_name" gives your container a fixed, human-readable name.
     # Without this, Docker Compose names it something like "api-redis-1".

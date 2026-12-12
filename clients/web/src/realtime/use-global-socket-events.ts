@@ -21,6 +21,13 @@ import {
     upsertMessage,
 } from "./handlers/chat-cache";
 import { showNotificationToast } from "./handlers/notification-toast";
+import {
+    applyNotificationDeleted,
+    applyNotificationItem,
+    applyNotificationRead,
+    applyNotificationSeen,
+} from "./handlers/notification-cache";
+import { routes } from "@/settings/routes";
 import { onIncomingMessage } from "./handlers/incoming-message";
 
 export function useGlobalSocketEvents() {
@@ -80,10 +87,18 @@ export function useGlobalSocketEvents() {
     });
 
     // ── Notifications ───────────────────────────────────────────────
+    // Every event carries the item (same shape as the list) and fresh counts.
     useSocketEvent(ServerEvent.NotificationCreated, (data) => {
-        qc.invalidateQueries({ queryKey: ["notifications"] });
-        showNotificationToast(data);
+        applyNotificationItem(qc, data);
+        // The list already shows it on the notifications pages.
+        if (data?.notification && !pathname.startsWith(routes.notification.base)) {
+            showNotificationToast(data.notification);
+        }
     });
+    useSocketEvent(ServerEvent.NotificationUpdated, (data) => applyNotificationItem(qc, data));
+    useSocketEvent(ServerEvent.NotificationRead, (data) => applyNotificationRead(qc, data));
+    useSocketEvent(ServerEvent.NotificationSeen, (data) => applyNotificationSeen(qc, data));
+    useSocketEvent(ServerEvent.NotificationDeleted, (data) => applyNotificationDeleted(qc, data));
 
     // ── Errors from the consumer ────────────────────────────────────
     useSocketEvent(ServerEvent.Error, (data) => {

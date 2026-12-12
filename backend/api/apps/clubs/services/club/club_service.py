@@ -831,7 +831,8 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         from django.db.models import Q
         self.authorize(self.policy_for(club).can_access_member_area())
         return (
-            self.membership_repository.filter(club=club, left_at__isnull=True)
+            self.membership_repository.filter(club=club, left_at__isnull=True,
+                                              user__deactivated_at__isnull=True)
             .filter(
                 Q(user__username__icontains=query)
                 | Q(user__name__icontains=query)

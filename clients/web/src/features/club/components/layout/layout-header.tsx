@@ -108,7 +108,7 @@ const ClubLayoutHeader = ({
       {club && (
         <>
           <NavigateButtons hideForward />
-          <div className="flex items-center w-full justify-between md:border md:rounded-full bg-background/5 backdrop-blur-xl hover:bg-background transition-colors duration-300">
+          <div className="flex items-center w-full justify-between bg-background/5 backdrop-blur-xl hover:bg-background transition-colors duration-300">
             {/* <pre>{JSON.stringify(club, null, 3)}</pre> */}
             <div className="flex gap-2 items-center p-2">
               <Avatar

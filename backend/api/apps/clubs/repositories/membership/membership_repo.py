@@ -202,7 +202,8 @@ class MembershipRepository(BaseRepository[Membership]):
         """List memberships for a club with filtering and sorting."""
         from django.db.models import F, Q
 
-        qs = self.get_queryset().filter(club=club).select_related(
+        # Disabled accounts are hidden from member lists until they come back.
+        qs = self.get_queryset().filter(club=club, user__deactivated_at__isnull=True).select_related(
             "user").prefetch_related("roles")
 
         if exclude_owner:

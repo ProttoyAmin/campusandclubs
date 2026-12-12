@@ -4,6 +4,12 @@ export type ClientOptions = {
   baseURL: `${string}://${string}` | (string & {});
 };
 
+export type AcceptAllFollowRequestsResponse = {
+  data: AcceptedCount;
+  success: boolean;
+  message: string;
+};
+
 export type AcceptInvite = {
   code: string;
 };
@@ -14,6 +20,10 @@ export type AcceptInviteInfo = {
   club: ClubMinimal;
   created_by: UserMinimal;
   role: InviteRole;
+};
+
+export type AcceptedCount = {
+  accepted: number;
 };
 
 /**
@@ -106,6 +116,22 @@ export type AuthenticatorSetupResponse = {
   data: AuthenticatorSetup;
   success: boolean;
   message: string;
+};
+
+export type AvatarResponse = {
+  data: UserProfile;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * multipart/form-data with one image under `file`.
+ */
+export type AvatarUploadRequest = {
+  /**
+   * JPEG, PNG, GIF or WebP, up to 10 MB.
+   */
+  file: Blob | File;
 };
 
 export type BlankEnum = "";
@@ -745,6 +771,29 @@ export type EmailVerifiedResponse = {
   message: string;
 };
 
+/**
+ * A request someone sent you.
+ */
+export type FollowRequest = {
+  readonly id: number;
+  user: UserMinimal;
+  requested_at: string;
+};
+
+/**
+ * * `none` - None
+ * * `requested` - Requested
+ * * `following` - Following
+ */
+export type FollowedByEnum = "none" | "requested" | "following";
+
+/**
+ * * `none` - None
+ * * `requested` - Requested
+ * * `following` - Following
+ */
+export type FollowingEnum = "none" | "requested" | "following";
+
 export type FormCreate = {
   questions: Array<QuestionCreate>;
   title?: string;
@@ -967,6 +1016,7 @@ export type InviteList = {
   readonly usages: string;
   readonly is_expired: boolean;
   role: InviteRole;
+  readonly can_manage: boolean;
   invite_type: InviteTypeF25Enum;
   code: string;
   /**
@@ -1257,27 +1307,108 @@ export type MembershipBulkApproveRequest = {
 export type MessageRequestChoiceEnum =
   "everyone" | "followers" | "mutual" | "none";
 
-/**
- * Lightweight serializer for listing notifications.
- * Optimized for feed/list views with less detailed information.
- */
-export type NotificationList = {
+export type Notification = {
   readonly id: string;
   verb: VerbEnum;
-  description?: string | null;
-  is_read?: boolean;
-  is_seen?: boolean;
-  readonly primary_actor: string;
-  readonly actor_count: string;
-  target_ct?: number | null;
-  readonly target_preview: string;
-  target_id?: string | null;
-  readonly target_type: string;
-  readonly notification_url: string;
-  readonly preview_url: string;
   readonly message: string;
+  readonly description: string | null;
+  readonly is_read: boolean;
+  readonly is_seen: boolean;
+  readonly read_at: string | null;
+  readonly seen_at: string | null;
+  readonly actors: Array<UserMinimal>;
+  readonly actor_count: number;
+  target: NotificationTarget | null;
   readonly created_at: string;
+  readonly updated_at: string;
 };
+
+/**
+ * Body of POST read/ (several at once).
+ */
+export type NotificationBulkReadRequest = {
+  ids: Array<string>;
+};
+
+/**
+ * Badge numbers. Sent by GET counts/ and inside every socket event.
+ */
+export type NotificationCounts = {
+  total: number;
+  unread: number;
+  unseen: number;
+  follow_requests: number;
+};
+
+export type NotificationCountsResponse = {
+  data: NotificationCounts;
+  success: boolean;
+  message: string;
+};
+
+export type NotificationItemResponse = {
+  data: Notification;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * One page of notifications (inside the response envelope).
+ */
+export type NotificationPage = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: Array<Notification>;
+};
+
+export type NotificationPageResponse = {
+  data: NotificationPage;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * What read-all / seen-all / bulk read return.
+ */
+export type NotificationReadResult = {
+  updated: number;
+  counts: {
+    [key: string]: number;
+  };
+};
+
+export type NotificationReadResultResponse = {
+  data: NotificationReadResult;
+  success: boolean;
+  message: string;
+};
+
+/**
+ * What the notification is about. The frontend builds the link from it.
+ */
+export type NotificationTarget = {
+  type: NotificationTargetTypeEnum;
+  id: string | null;
+  preview?: string | null;
+  post_id?: string | null;
+  slug?: string | null;
+  name?: string | null;
+  username?: string | null;
+  club?: {
+    [key: string]: unknown;
+  } | null;
+};
+
+/**
+ * * `post` - post
+ * * `comment` - comment
+ * * `club` - club
+ * * `user` - user
+ * * `other` - other
+ */
+export type NotificationTargetTypeEnum =
+  "post" | "comment" | "club" | "user" | "other";
 
 export type NullEnum = never;
 
@@ -1302,6 +1433,13 @@ export type PaginatedEmailList = {
   results: Array<Email>;
 };
 
+export type PaginatedFollowRequestList = {
+  results: Array<FollowRequest>;
+  count: number;
+  next: string | null;
+  previous: string | null;
+};
+
 export type PaginatedInstituteList = {
   count: number;
   next?: string | null;
@@ -1323,18 +1461,18 @@ export type PaginatedMembershipApplicationList = {
   results: Array<MembershipApplication>;
 };
 
-export type PaginatedNotificationListList = {
-  count: number;
-  next?: string | null;
-  previous?: string | null;
-  results: Array<NotificationList>;
-};
-
 export type PaginatedPostList = {
   count: number;
   next?: string | null;
   previous?: string | null;
   results: Array<Post>;
+};
+
+export type PaginatedSentFollowRequestList = {
+  results: Array<SentFollowRequest>;
+  count: number;
+  next: string | null;
+  previous: string | null;
 };
 
 export type PaginatedUserMinimalList = {
@@ -1582,8 +1720,8 @@ export type PendingProviderSignupResponse = {
 export type Post = {
   id: string;
   readonly url: string;
-  readonly author: string;
-  readonly author_url: string;
+  author: UserMinimal;
+  readonly author_url: string | null;
   readonly club: string;
   readonly club_url: string;
   readonly club_roles: string;
@@ -1818,6 +1956,30 @@ export type RegisterResponse = {
   message: string;
 };
 
+/**
+ * The signed-in user's relationship with one person.
+ *
+ * `following`: me → them, `followed_by`: them → me, each "none",
+ * "requested" (waiting for approval) or "following".
+ */
+export type Relationship = {
+  user_id: string;
+  following: FollowingEnum;
+  followed_by: FollowedByEnum;
+  is_mutual: boolean;
+  /**
+   * You blocked them.
+   */
+  is_blocked: boolean;
+  can_follow: boolean;
+};
+
+export type RelationshipResponse = {
+  data: Relationship;
+  success: boolean;
+  message: string;
+};
+
 export type RenderedEmail = {
   subject: string;
   html: string;
@@ -1983,6 +2145,15 @@ export type SanctionReasonRequest = {
  * * `intra` - Intra
  */
 export type ScopeEnum = "open" | "exclusive" | "intra";
+
+/**
+ * A request you sent that hasn't been answered.
+ */
+export type SentFollowRequest = {
+  readonly id: number;
+  user: UserMinimal;
+  requested_at: string;
+};
 
 export type SessionListResponse = {
   data: Array<UserSessions>;
@@ -2153,13 +2324,13 @@ export type UserEmail = {
 
 /**
  * A user in a list. `email` is only ever the viewer's own.
+ *
+ * A disabled or deleted user comes out as "Unavailable account" with
+ * `is_unavailable: true` and null id/username/avatar (see unavailable.py).
  */
 export type UserMinimal = {
-  readonly id: string;
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username: string;
+  readonly id: string | null;
+  readonly username: string | null;
   name?: string | null;
   readonly email: string | null;
   readonly avatar: string | null;
@@ -2174,16 +2345,16 @@ export type UserMinimal = {
    */
   readonly is_followed_by: boolean;
   readonly follow_status: unknown;
+  readonly is_unavailable: boolean;
 };
 
 /**
  * A user in a list. `email` is only ever the viewer's own.
+ *
+ * A disabled or deleted user comes out as "Unavailable account" with
+ * `is_unavailable: true` and null id/username/avatar (see unavailable.py).
  */
 export type UserMinimalRequest = {
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username: string;
   name?: string | null;
   is_private?: boolean;
 };
@@ -2409,6 +2580,12 @@ export type AuthStateWritable = {
 
 export type AuthStateResponseWritable = {
   data: AuthStateWritable;
+  success: boolean;
+  message: string;
+};
+
+export type AvatarResponseWritable = {
+  data: UserProfileWritable;
   success: boolean;
   message: string;
 };
@@ -2674,6 +2851,13 @@ export type EmailVerifiedResponseWritable = {
   message: string;
 };
 
+/**
+ * A request someone sent you.
+ */
+export type FollowRequestWritable = {
+  requested_at: string;
+};
+
 export type FormRetrieveWritable = {
   title?: string;
   is_active?: boolean;
@@ -2827,17 +3011,30 @@ export type MembershipApplicationWritable = {
   [key: string]: unknown;
 };
 
+export type NotificationWritable = {
+  [key: string]: unknown;
+};
+
+export type NotificationItemResponseWritable = {
+  data: NotificationWritable;
+  success: boolean;
+  message: string;
+};
+
 /**
- * Lightweight serializer for listing notifications.
- * Optimized for feed/list views with less detailed information.
+ * One page of notifications (inside the response envelope).
  */
-export type NotificationListWritable = {
-  verb: VerbEnum;
-  description?: string | null;
-  is_read?: boolean;
-  is_seen?: boolean;
-  target_ct?: number | null;
-  target_id?: string | null;
+export type NotificationPageWritable = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: Array<NotificationWritable>;
+};
+
+export type NotificationPageResponseWritable = {
+  data: NotificationPageWritable;
+  success: boolean;
+  message: string;
 };
 
 export type PaginatedClubEmailListListWritable = {
@@ -2861,6 +3058,13 @@ export type PaginatedEmailListWritable = {
   results: Array<EmailWritable>;
 };
 
+export type PaginatedFollowRequestListWritable = {
+  results: Array<FollowRequestWritable>;
+  count: number;
+  next: string | null;
+  previous: string | null;
+};
+
 export type PaginatedInstituteListWritable = {
   count: number;
   next?: string | null;
@@ -2882,18 +3086,18 @@ export type PaginatedMembershipApplicationListWritable = {
   results: Array<MembershipApplicationWritable>;
 };
 
-export type PaginatedNotificationListListWritable = {
-  count: number;
-  next?: string | null;
-  previous?: string | null;
-  results: Array<NotificationListWritable>;
-};
-
 export type PaginatedPostListWritable = {
   count: number;
   next?: string | null;
   previous?: string | null;
   results: Array<PostWritable>;
+};
+
+export type PaginatedSentFollowRequestListWritable = {
+  results: Array<SentFollowRequestWritable>;
+  count: number;
+  next: string | null;
+  previous: string | null;
 };
 
 export type PaginatedUserMinimalListWritable = {
@@ -2997,6 +3201,13 @@ export type RoleDetailWritable = {
   color?: string | null;
 };
 
+/**
+ * A request you sent that hasn't been answered.
+ */
+export type SentFollowRequestWritable = {
+  requested_at: string;
+};
+
 export type SessionListResponseWritable = {
   data: Array<unknown>;
   success: boolean;
@@ -3034,12 +3245,11 @@ export type UserEmailWritable = {
 
 /**
  * A user in a list. `email` is only ever the viewer's own.
+ *
+ * A disabled or deleted user comes out as "Unavailable account" with
+ * `is_unavailable: true` and null id/username/avatar (see unavailable.py).
  */
 export type UserMinimalWritable = {
-  /**
-   * Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.
-   */
-  username: string;
   name?: string | null;
   is_private?: boolean;
 };
@@ -3543,6 +3753,41 @@ export type GetMyAffiliationsResponses = {
 
 export type GetMyAffiliationsResponse =
   GetMyAffiliationsResponses[keyof GetMyAffiliationsResponses];
+
+export type RemoveAvatarData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/avatar/";
+};
+
+export type RemoveAvatarResponses = {
+  200: AvatarResponse;
+};
+
+export type RemoveAvatarResponse =
+  RemoveAvatarResponses[keyof RemoveAvatarResponses];
+
+export type UploadAvatarData = {
+  body: AvatarUploadRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/accounts/me/avatar/";
+};
+
+export type UploadAvatarErrors = {
+  /**
+   * Validation failed.
+   */
+  400: unknown;
+};
+
+export type UploadAvatarResponses = {
+  200: AvatarResponse;
+};
+
+export type UploadAvatarResponse =
+  UploadAvatarResponses[keyof UploadAvatarResponses];
 
 export type GetMyClubsData = {
   body?: never;
@@ -5960,238 +6205,24 @@ export type CommunicationsEmailsListResponses = {
 export type CommunicationsEmailsListResponse =
   CommunicationsEmailsListResponses[keyof CommunicationsEmailsListResponses];
 
-export type ConnectionsBlockCreateData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/block/";
-};
-
-export type ConnectionsBlockCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsFollowersRetrieveData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/followers/";
-};
-
-export type ConnectionsFollowersRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsFollowingRetrieveData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/following/";
-};
-
-export type ConnectionsFollowingRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsMutualRetrieveData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/mutual/";
-};
-
-export type ConnectionsMutualRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsRelationshipRetrieveData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/relationship/";
-};
-
-export type ConnectionsRelationshipRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsRemoveDestroyData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/remove/";
-};
-
-export type ConnectionsRemoveDestroyResponses = {
-  /**
-   * No response body
-   */
-  204: void;
-};
-
-export type ConnectionsRemoveDestroyResponse =
-  ConnectionsRemoveDestroyResponses[keyof ConnectionsRemoveDestroyResponses];
-
-export type ConnectionsStatusRetrieveData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/status/";
-};
-
-export type ConnectionsStatusRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsToggleCreateData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/toggle/";
-};
-
-export type ConnectionsToggleCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsUnblockCreateData = {
-  body?: never;
-  path: {
-    user_id: string;
-  };
-  query?: never;
-  url: "/api/v1/connections/{user_id}/unblock/";
-};
-
-export type ConnectionsUnblockCreateResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsBlockedRetrieveData = {
+export type ListFollowRequestsData = {
   body?: never;
   path?: never;
-  query?: never;
-  url: "/api/v1/connections/blocked/";
-};
-
-export type ConnectionsBlockedRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsRelationsRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/connections/relations/";
-};
-
-export type ConnectionsRelationsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsRelationsConnectedRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/connections/relations/connected/";
-};
-
-export type ConnectionsRelationsConnectedRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsRelationsPendingRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/connections/relations/pending/";
-};
-
-export type ConnectionsRelationsPendingRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsRelationsSentRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/v1/connections/relations/sent/";
-};
-
-export type ConnectionsRelationsSentRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
-};
-
-export type ConnectionsRequestsRetrieveData = {
-  body?: never;
-  path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    page_size?: number;
+  };
   url: "/api/v1/connections/requests/";
 };
 
-export type ConnectionsRequestsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+export type ListFollowRequestsResponses = {
+  200: PaginatedFollowRequestList;
 };
 
-export type ConnectionsRequestsAcceptCreateData = {
+export type ListFollowRequestsResponse =
+  ListFollowRequestsResponses[keyof ListFollowRequestsResponses];
+
+export type AcceptFollowRequestData = {
   body?: never;
   path: {
     user_id: string;
@@ -6200,14 +6231,21 @@ export type ConnectionsRequestsAcceptCreateData = {
   url: "/api/v1/connections/requests/{user_id}/accept/";
 };
 
-export type ConnectionsRequestsAcceptCreateResponses = {
+export type AcceptFollowRequestErrors = {
   /**
-   * No response body
+   * No such user, or nothing to undo.
    */
-  200: unknown;
+  404: unknown;
 };
 
-export type ConnectionsRequestsRejectCreateData = {
+export type AcceptFollowRequestResponses = {
+  200: RelationshipResponse;
+};
+
+export type AcceptFollowRequestResponse =
+  AcceptFollowRequestResponses[keyof AcceptFollowRequestResponses];
+
+export type RejectFollowRequestData = {
   body?: never;
   path: {
     user_id: string;
@@ -6216,26 +6254,309 @@ export type ConnectionsRequestsRejectCreateData = {
   url: "/api/v1/connections/requests/{user_id}/reject/";
 };
 
-export type ConnectionsRequestsRejectCreateResponses = {
+export type RejectFollowRequestErrors = {
   /**
-   * No response body
+   * No such user, or nothing to undo.
    */
-  200: unknown;
+  404: unknown;
 };
 
-export type ConnectionsSuggestionsRetrieveData = {
+export type RejectFollowRequestResponses = {
+  200: RelationshipResponse;
+};
+
+export type RejectFollowRequestResponse =
+  RejectFollowRequestResponses[keyof RejectFollowRequestResponses];
+
+export type AcceptAllFollowRequestsData = {
   body?: never;
   path?: never;
   query?: never;
+  url: "/api/v1/connections/requests/accept-all/";
+};
+
+export type AcceptAllFollowRequestsResponses = {
+  200: AcceptAllFollowRequestsResponse;
+};
+
+export type AcceptAllFollowRequestsResponse2 =
+  AcceptAllFollowRequestsResponses[keyof AcceptAllFollowRequestsResponses];
+
+export type ListSentFollowRequestsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    page_size?: number;
+  };
+  url: "/api/v1/connections/requests/sent/";
+};
+
+export type ListSentFollowRequestsResponses = {
+  200: PaginatedSentFollowRequestList;
+};
+
+export type ListSentFollowRequestsResponse =
+  ListSentFollowRequestsResponses[keyof ListSentFollowRequestsResponses];
+
+export type ListFollowSuggestionsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    page_size?: number;
+  };
   url: "/api/v1/connections/suggestions/";
 };
 
-export type ConnectionsSuggestionsRetrieveResponses = {
-  /**
-   * No response body
-   */
-  200: unknown;
+export type ListFollowSuggestionsResponses = {
+  200: PaginatedUserMinimalList;
 };
+
+export type ListFollowSuggestionsResponse =
+  ListFollowSuggestionsResponses[keyof ListFollowSuggestionsResponses];
+
+export type UnblockUserData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  url: "/api/v1/connections/users/{user_id}/block/";
+};
+
+export type UnblockUserErrors = {
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type UnblockUserResponses = {
+  200: RelationshipResponse;
+};
+
+export type UnblockUserResponse =
+  UnblockUserResponses[keyof UnblockUserResponses];
+
+export type BlockUserData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  url: "/api/v1/connections/users/{user_id}/block/";
+};
+
+export type BlockUserErrors = {
+  /**
+   * Not allowed (blocked, private, yourself...).
+   */
+  403: unknown;
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type BlockUserResponses = {
+  200: RelationshipResponse;
+};
+
+export type BlockUserResponse = BlockUserResponses[keyof BlockUserResponses];
+
+export type UnfollowUserData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  url: "/api/v1/connections/users/{user_id}/follow/";
+};
+
+export type UnfollowUserErrors = {
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type UnfollowUserResponses = {
+  200: RelationshipResponse;
+};
+
+export type UnfollowUserResponse =
+  UnfollowUserResponses[keyof UnfollowUserResponses];
+
+export type FollowUserData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  url: "/api/v1/connections/users/{user_id}/follow/";
+};
+
+export type FollowUserErrors = {
+  /**
+   * Not allowed (blocked, private, yourself...).
+   */
+  403: unknown;
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type FollowUserResponses = {
+  200: RelationshipResponse;
+};
+
+export type FollowUserResponse = FollowUserResponses[keyof FollowUserResponses];
+
+export type RemoveFollowerData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  url: "/api/v1/connections/users/{user_id}/follower/";
+};
+
+export type RemoveFollowerErrors = {
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type RemoveFollowerResponses = {
+  200: RelationshipResponse;
+};
+
+export type RemoveFollowerResponse =
+  RemoveFollowerResponses[keyof RemoveFollowerResponses];
+
+export type ListFollowersData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: {
+    page?: number;
+    page_size?: number;
+    /**
+     * Filter by username or name.
+     */
+    search?: string;
+  };
+  url: "/api/v1/connections/users/{user_id}/followers/";
+};
+
+export type ListFollowersErrors = {
+  /**
+   * Not allowed (blocked, private, yourself...).
+   */
+  403: unknown;
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type ListFollowersResponses = {
+  200: PaginatedUserMinimalList;
+};
+
+export type ListFollowersResponse =
+  ListFollowersResponses[keyof ListFollowersResponses];
+
+export type ListFollowingData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: {
+    page?: number;
+    page_size?: number;
+    /**
+     * Filter by username or name.
+     */
+    search?: string;
+  };
+  url: "/api/v1/connections/users/{user_id}/following/";
+};
+
+export type ListFollowingErrors = {
+  /**
+   * Not allowed (blocked, private, yourself...).
+   */
+  403: unknown;
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type ListFollowingResponses = {
+  200: PaginatedUserMinimalList;
+};
+
+export type ListFollowingResponse =
+  ListFollowingResponses[keyof ListFollowingResponses];
+
+export type ListMutualFollowersData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: {
+    page?: number;
+    page_size?: number;
+  };
+  url: "/api/v1/connections/users/{user_id}/mutual/";
+};
+
+export type ListMutualFollowersErrors = {
+  /**
+   * Not allowed (blocked, private, yourself...).
+   */
+  403: unknown;
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type ListMutualFollowersResponses = {
+  200: PaginatedUserMinimalList;
+};
+
+export type ListMutualFollowersResponse =
+  ListMutualFollowersResponses[keyof ListMutualFollowersResponses];
+
+export type GetRelationshipData = {
+  body?: never;
+  path: {
+    user_id: string;
+  };
+  query?: never;
+  url: "/api/v1/connections/users/{user_id}/relationship/";
+};
+
+export type GetRelationshipErrors = {
+  /**
+   * No such user, or nothing to undo.
+   */
+  404: unknown;
+};
+
+export type GetRelationshipResponses = {
+  200: RelationshipResponse;
+};
+
+export type GetRelationshipResponse =
+  GetRelationshipResponses[keyof GetRelationshipResponses];
 
 export type InstitutesListData = {
   body?: never;
@@ -6534,47 +6855,216 @@ export type NotificationsListData = {
   body?: never;
   path?: never;
   query?: {
-    /**
-     * A page number within the paginated result set.
-     */
     page?: number;
-    /**
-     * Number of results to return per page.
-     */
     page_size?: number;
+    unread?: boolean | null;
+    /**
+     * * `post` - Post
+     * * `like` - Like
+     * * `comment` - Comment
+     * * `follow_request` - Follow Request
+     * * `follow_accept` - Follow Accept
+     * * `new_follower` - New Follower
+     * * `mention` - Mention
+     * * `share` - Share
+     * * `reply` - Reply
+     * * `repost` - Repost
+     * * `post_like` - Post Like
+     * * `club_join_request` - Club Join Request
+     * * `club_join_accept` - Club Join Accept
+     * * `club_join_reject` - Club Join Reject
+     * * `club_invite` - Club Invite
+     * * `club_invite_accept` - Club Invite Accept
+     * * `club_invite_reject` - Club Invite Reject
+     * * `club_invite_remove` - Club Invite Remove
+     * * `club_invite_remove_accept` - Club Invite Remove Accept
+     * * `club_invite_remove_reject` - Club Invite Remove Reject
+     * * `club_interview_scheduled` - Club Interview Scheduled
+     * * `club_post_removed` - Club Post Removed
+     * * `club_kicked` - Removed From Club
+     * * `club_banned` - Banned From Club
+     * * `club_unbanned` - Unbanned From Club
+     * * `club_timed_out` - Timed Out In Club
+     * * `club_timeout_lifted` - Club Timeout Lifted
+     */
+    verb?:
+      | "post"
+      | "like"
+      | "comment"
+      | "follow_request"
+      | "follow_accept"
+      | "new_follower"
+      | "mention"
+      | "share"
+      | "reply"
+      | "repost"
+      | "post_like"
+      | "club_join_request"
+      | "club_join_accept"
+      | "club_join_reject"
+      | "club_invite"
+      | "club_invite_accept"
+      | "club_invite_reject"
+      | "club_invite_remove"
+      | "club_invite_remove_accept"
+      | "club_invite_remove_reject"
+      | "club_interview_scheduled"
+      | "club_post_removed"
+      | "club_kicked"
+      | "club_banned"
+      | "club_unbanned"
+      | "club_timed_out"
+      | "club_timeout_lifted";
   };
   url: "/api/v1/notifications/";
 };
 
 export type NotificationsListResponses = {
-  200: PaginatedNotificationListList;
+  200: NotificationPageResponse;
 };
 
 export type NotificationsListResponse =
   NotificationsListResponses[keyof NotificationsListResponses];
 
-export type NotificationsFollowRequestsListData = {
+export type NotificationsDeleteData = {
+  body?: never;
+  path: {
+    notification_id: string;
+  };
+  query?: never;
+  url: "/api/v1/notifications/{notification_id}/";
+};
+
+export type NotificationsDeleteResponses = {
+  /**
+   * No response body
+   */
+  204: void;
+};
+
+export type NotificationsDeleteResponse =
+  NotificationsDeleteResponses[keyof NotificationsDeleteResponses];
+
+export type NotificationsRetrieveData = {
+  body?: never;
+  path: {
+    notification_id: string;
+  };
+  query?: never;
+  url: "/api/v1/notifications/{notification_id}/";
+};
+
+export type NotificationsRetrieveResponses = {
+  200: NotificationItemResponse;
+};
+
+export type NotificationsRetrieveResponse =
+  NotificationsRetrieveResponses[keyof NotificationsRetrieveResponses];
+
+export type NotificationsMarkReadData = {
+  body?: never;
+  path: {
+    notification_id: string;
+  };
+  query?: never;
+  url: "/api/v1/notifications/{notification_id}/read/";
+};
+
+export type NotificationsMarkReadResponses = {
+  200: NotificationItemResponse;
+};
+
+export type NotificationsMarkReadResponse =
+  NotificationsMarkReadResponses[keyof NotificationsMarkReadResponses];
+
+export type NotificationsMarkUnreadData = {
+  body?: never;
+  path: {
+    notification_id: string;
+  };
+  query?: never;
+  url: "/api/v1/notifications/{notification_id}/unread/";
+};
+
+export type NotificationsMarkUnreadResponses = {
+  200: NotificationItemResponse;
+};
+
+export type NotificationsMarkUnreadResponse =
+  NotificationsMarkUnreadResponses[keyof NotificationsMarkUnreadResponses];
+
+export type NotificationsCountsData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/notifications/counts/";
+};
+
+export type NotificationsCountsResponses = {
+  200: NotificationCountsResponse;
+};
+
+export type NotificationsCountsResponse =
+  NotificationsCountsResponses[keyof NotificationsCountsResponses];
+
+export type NotificationsFollowRequestsData = {
   body?: never;
   path?: never;
   query?: {
-    /**
-     * A page number within the paginated result set.
-     */
     page?: number;
-    /**
-     * Number of results to return per page.
-     */
     page_size?: number;
   };
   url: "/api/v1/notifications/follow-requests/";
 };
 
-export type NotificationsFollowRequestsListResponses = {
-  200: PaginatedNotificationListList;
+export type NotificationsFollowRequestsResponses = {
+  200: NotificationPageResponse;
 };
 
-export type NotificationsFollowRequestsListResponse =
-  NotificationsFollowRequestsListResponses[keyof NotificationsFollowRequestsListResponses];
+export type NotificationsFollowRequestsResponse =
+  NotificationsFollowRequestsResponses[keyof NotificationsFollowRequestsResponses];
+
+export type NotificationsMarkManyReadData = {
+  body: NotificationBulkReadRequest;
+  path?: never;
+  query?: never;
+  url: "/api/v1/notifications/read/";
+};
+
+export type NotificationsMarkManyReadResponses = {
+  200: NotificationReadResultResponse;
+};
+
+export type NotificationsMarkManyReadResponse =
+  NotificationsMarkManyReadResponses[keyof NotificationsMarkManyReadResponses];
+
+export type NotificationsReadAllData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/notifications/read-all/";
+};
+
+export type NotificationsReadAllResponses = {
+  200: NotificationReadResultResponse;
+};
+
+export type NotificationsReadAllResponse =
+  NotificationsReadAllResponses[keyof NotificationsReadAllResponses];
+
+export type NotificationsSeenAllData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/v1/notifications/seen-all/";
+};
+
+export type NotificationsSeenAllResponses = {
+  200: NotificationReadResultResponse;
+};
+
+export type NotificationsSeenAllResponse =
+  NotificationsSeenAllResponses[keyof NotificationsSeenAllResponses];
 
 export type PostsListData = {
   body?: never;

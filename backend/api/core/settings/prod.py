@@ -89,7 +89,7 @@ DEFAULT_FROM_EMAIL = "onboarding@resend.dev"
 EMAIL_DELIVERY_STRATEGY = getenv("EMAIL_DELIVERY_STRATEGY", "resend")
 # Send inline after the request commits (False) or through Celery's
 # send_email_task / send_email_chunk_task (True). Turn on once a worker runs.
-EMAIL_SEND_ASYNC = False
+EMAIL_SEND_ASYNC = getenv("EMAIL_SEND_ASYNC", "False") == "True"
 
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [

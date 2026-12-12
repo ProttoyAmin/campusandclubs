@@ -5,7 +5,8 @@
 import { paths, routes } from "@/settings/routes";
 import { isRouteActive } from "@/utils/route";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { BellRingIcon, Home01Icon, UserRoundIcon } from "@hugeicons/core-free-icons";
+import { Home01Icon, UserRoundIcon } from "@hugeicons/core-free-icons";
+import { NotificationsNavIcon } from "@/features/notifications/components/notifications-nav-icon";
 import ChatsNavIcon from "@/features/chat/components/chats-nav-icon";
 import { House } from "lucide-react";
 import type { MenuItemType } from "../types";
@@ -40,8 +41,8 @@ export const mainMenu = (username: string): MenuItemType[] => [
   {
     id: 4,
     label: "Notifications",
-    icon: <HugeiconsIcon icon={BellRingIcon} size={20} />,
-    iconActive: <HugeiconsIcon icon={BellRingIcon} size={20} color="currentColor" stroke="currentColor" fill="currentColor" />,
+    icon: <NotificationsNavIcon />,
+    iconActive: <NotificationsNavIcon active />,
     link: () => paths.private.notification.base,
     isActive: (currentPath) => isRouteActive(routes.notification.base, currentPath),
   },

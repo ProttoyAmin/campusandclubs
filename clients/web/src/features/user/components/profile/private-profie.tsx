@@ -12,7 +12,7 @@ import {
   AvatarImage,
 } from "design/components/ui/avatar";
 import { Button } from "design/components/ui/button";
-import ToggleFollowButton from "../actions/follow-button";
+import { ConnectionCounts, FollowButton, ProfileConnectionMenu, toFollowState } from "@/features/connections";
 import type { UserMinimal } from "@campus/api";
 import { useNavigate } from "react-router-dom";
 import { paths } from "@/settings/routes";
@@ -53,20 +53,27 @@ export const PrivateProfileHeader: React.FC<{ data: PrivateUserResponse }> = ({ 
             <p className="text-muted-foreground">@{data.username}</p>
           </div>
           <div className="flex gap-2 items-center mt-2 justify-center">
-            <span className="text-sm">
-              {data.follower_count}{" "}
-              {data.follower_count === 1 ? "follower" : "followers"}
-            </span>
-            <span className="text-sm">
-              {data.following_count} following
-            </span>
+            <ConnectionCounts
+              userId={data.id}
+              username={data.username}
+              followerCount={data.follower_count}
+              followingCount={data.following_count}
+              canOpen={false}
+            />
           </div>
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="flex gap-2 mt-16">
-          <ToggleFollowButton userId={data.id} username={data.username} followStatus={data.follow_status as string} />
-          <Button variant={"outline"} className="w-1/2 rounded-full" size="lg" onClick={handleMessage}>Message</Button>
+          <FollowButton
+            userId={data.id}
+            username={data.username}
+            initialState={toFollowState(data.follow_status)}
+            className="flex-1 rounded-full"
+            size="lg"
+          />
+          <Button variant={"outline"} className="flex-1 rounded-full" size="lg" onClick={handleMessage}>Message</Button>
+          <ProfileConnectionMenu userId={data.id} username={data.username} />
         </div>
         <div className="text-center py-10">
           <h2 className="text-2xl font-bold">This Account is Private</h2>

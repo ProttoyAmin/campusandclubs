@@ -307,6 +307,25 @@ ACTIVITY_TIMEOUT = int(getenv("ACTIVITY_TIMEOUT", 300))  # 5 minutes
 HEARTBEAT_INTERVAL = int(getenv("HEARTBEAT_INTERVAL", 60))  # 1 minute
 
 # --------------------------------------------------------------------------
+# Celery
+# --------------------------------------------------------------------------
+# Broker = where tasks wait (a Redis list). Result backend = where return
+# values go so the sender can read them. Both default to the local Redis from
+# docker-compose.yml, on db 2 so they never mix with the cache (db 1).
+# In prod set CELERY_BROKER_URL to the server's Redis, e.g.
+#   redis://:<password>@127.0.0.1:6379/2
+_REDIS_HOST = getenv("REDIS_HOST", "127.0.0.1")
+_REDIS_PORT = getenv("REDIS_PORT", "6379")
+CELERY_BROKER_URL = getenv("CELERY_BROKER_URL", f"redis://{_REDIS_HOST}:{_REDIS_PORT}/2")
+CELERY_RESULT_BACKEND = getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
+CELERY_RESULT_EXPIRES = 60 * 60 * 24  # forget results after a day
+CELERY_TIMEZONE = TIME_ZONE
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+# --------------------------------------------------------------------------
 # Logging
 # --------------------------------------------------------------------------
 

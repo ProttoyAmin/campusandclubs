@@ -1,31 +1,12 @@
-import React from 'react';
-import { useNotifications } from '../hooks/notifications.hooks';
-import NotificationCard from '../components/notification-card';
-import { NotificationCardSkeleton } from '../components/liked-verb';
+import NotificationList from "../components/notification-list";
+import { useMarkSeenOnOpen } from "../hooks/use-mark-seen-on-open";
+import { useNotifications } from "../queries";
 
+/** All notifications. Opening it clears the bell badge. */
 const NotificationsPage = () => {
-    const { getNotifications } = useNotifications();
-    const notificationsData = getNotifications.data?.results
+    useMarkSeenOnOpen();
+    const query = useNotifications();
+    return <NotificationList query={query} />;
+};
 
-    return (
-        <>
-            {getNotifications.isLoading ? (
-                <>
-                    {Array.from({ length: 6 }).map((_, index) => (
-                        <NotificationCardSkeleton key={index} />
-                    ))}
-                </>
-            ) : getNotifications.isError ? (
-                <div className="flex items-center justify-center">Error</div>
-            ) : (
-                <div className="grid grid-rows-[auto] gap-2 p-4">
-                    {notificationsData?.map(notification => (
-                        <NotificationCard key={notification.id} notification={notification} />
-                    ))}
-                </div>
-            )}
-        </>
-    )
-}
-
-export default NotificationsPage
+export default NotificationsPage;

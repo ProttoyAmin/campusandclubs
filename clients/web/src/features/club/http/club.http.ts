@@ -64,6 +64,11 @@ export type InviteResponse = {
     slug: string
   }
   created_by: UserMinimal
+  /**
+   * Club invite lists only: whether you may pause or remove it (invites.manage
+   * and its creator ranks below you, or it's yours). Absent elsewhere.
+   */
+  can_manage?: boolean
 }
 
 export type InvitationResponse = {

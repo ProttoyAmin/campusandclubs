@@ -3,6 +3,7 @@ from django.urls import URLPattern, URLResolver, path
 
 from apps.accounts.views.account import (
     AccountLifecycleViewSet,
+    AvatarViewSet,
     BlockedProfilesViewSet,
     ChangePasswordView,
     ConfirmEmailView,
@@ -24,6 +25,7 @@ two_factor = TwoFactorViewSet.as_view
 urlpatterns: list[URLPattern | URLResolver] = [
     # Profile and preferences
     path("me/", MeView.as_view(), name="me"),
+    path("me/avatar/", AvatarViewSet.as_view({"post": "upload", "delete": "remove"}), name="me_avatar"),
     path("me/preference/", PreferenceViewSet.as_view({"get": "retrieve", "patch": "partial_update"}),
          name="me_preference"),
 

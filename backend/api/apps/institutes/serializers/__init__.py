@@ -1,5 +1,5 @@
 from .institute_serializers import InstituteSerializer, InstituteDetailSerializer
-from .affiliates import ClaimAffiliateSerializer, InstituteAffiliateSerializer, VerifyAffiliateSerializer
+from .affiliates import ClaimAffiliateSerializer, InstituteAffiliateSerializer, VerifyAffiliateSerializer, InstituteAffiliateForUserSerializer
 
 __all__ = [
     'InstituteSerializer',
@@ -7,5 +7,6 @@ __all__ = [
 
     'ClaimAffiliateSerializer',
     'InstituteAffiliateSerializer',
+    'InstituteAffiliateForUserSerializer',
     'VerifyAffiliateSerializer'
 ]

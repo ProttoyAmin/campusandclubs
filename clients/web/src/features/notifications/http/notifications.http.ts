@@ -1,57 +1,63 @@
 import type { AxiosInstance } from "axios";
-import { BaseClient, endpoints } from "@/settings/api";
-import {
+import { BaseClient, data, endpoints } from "@/settings/api";
+import type {
+    Notification,
+    NotificationCounts,
+    NotificationFilters,
+    NotificationPage,
+} from "../types";
 
-} from "@campus/api";
+export type { Notification, NotificationPage } from "../types";
 
+export type ReadResult = { updated: number; counts: NotificationCounts };
 
-export type Notification = {
-    id: string
-    verb: string
-    description: string
-    is_read: boolean
-    is_seen: boolean
-    primary_actor: {
-        id: string
-        username: string
-        first_name: string
-        last_name: string
-        avatar: string
-        is_following: boolean
-        is_followed_by: boolean
-        status: string
-        follow_status: string
-    }
-    actor_count: number
-    target_ct: string
-    target_preview: unknown;
-    target_type: string;
-    target_id: string
-    notification_url: string
-    preview_url: string
-    message: string
-    created_at: string
-}
-
-export type NotificationsPaginated = {
-    count: number
-    next: string
-    previous: any
-    results: Array<Notification>
-}
-
-export class NotificationHttp extends BaseClient<NotificationsPaginated, any, any> {
+/**
+ * /api/v1/notifications/. Every endpoint answers the {success, message, data}
+ * envelope; each method returns the payload (`data()` unwraps both layers).
+ */
+export class NotificationHttp extends BaseClient<Notification, never, never> {
     constructor(client?: AxiosInstance) {
-    super(endpoints.v1.notification.base, client);
-  }
-
-    async getNotifications() {
-        const response = await this.client.get<NotificationsPaginated>(this.endpoint);
-        return response;
+        super(endpoints.v1.notification.base, client);
     }
 
-    async getFollowNotifications() {
-        const response = await this.client.get<NotificationsPaginated>(`${this.endpoint}follow-requests/`)
-        return response;
+    list(filters: NotificationFilters = {}, page = 1) {
+        const params: Record<string, unknown> = { page };
+        if (filters.verb) params.verb = filters.verb;
+        if (filters.unread !== undefined) params.unread = filters.unread;
+        return data<NotificationPage>(this.client.get(this.endpoint, { params }));
+    }
+
+    followRequests(page = 1) {
+        return data<NotificationPage>(this.client.get(`${this.endpoint}follow-requests/`, { params: { page } }));
+    }
+
+    counts() {
+        return data<NotificationCounts>(this.client.get(`${this.endpoint}counts/`));
+    }
+
+    markRead(id: string) {
+        return data<Notification>(this.client.post(`${this.endpoint}${id}/read/`));
+    }
+
+    markUnread(id: string) {
+        return data<Notification>(this.client.post(`${this.endpoint}${id}/unread/`));
+    }
+
+    markManyRead(ids: string[]) {
+        return data<ReadResult>(this.client.post(`${this.endpoint}read/`, { ids }));
+    }
+
+    readAll() {
+        return data<ReadResult>(this.client.post(`${this.endpoint}read-all/`));
+    }
+
+    seenAll() {
+        return data<ReadResult>(this.client.post(`${this.endpoint}seen-all/`));
+    }
+
+    remove(id: string) {
+        return data<null>(this.client.delete(`${this.endpoint}${id}/`));
     }
 }
+
+export const notificationHttp = new NotificationHttp();

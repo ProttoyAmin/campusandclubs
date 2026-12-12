@@ -50,9 +50,13 @@ class UserRepository(BaseRepository[User]):
 
         queryset = queryset if queryset is not None else self.get_queryset()
         return queryset.annotate(
-            follower_count=_count(Follow, "following", status="accepted"),
-            following_count=_count(Follow, "follower", status="accepted"),
-            pending_requests_count=_count(Follow, "following", status="pending"),
+            # Disabled accounts are hidden from follow lists, so not counted either.
+            follower_count=_count(Follow, "following", status="accepted",
+                                  follower__deactivated_at__isnull=True),
+            following_count=_count(Follow, "follower", status="accepted",
+                                   following__deactivated_at__isnull=True),
+            pending_requests_count=_count(Follow, "following", status="pending",
+                                          follower__deactivated_at__isnull=True),
             user_post_count=_count(Post, "author", club__isnull=True, deleted_at__isnull=True),
             club_count=_count(Membership, "user", left_at__isnull=True),
         )
@@ -96,7 +100,16 @@ class UserRepository(BaseRepository[User]):
         )
 
     def delete_account(self, user: User) -> None:
-        """Remove the user row; related rows go with it (on_delete=CASCADE)."""
+        """Remove the user and their personal content.
+
+        Personal: their own (non-club) posts, plus everything that CASCADEs
+        from the user row (comments, likes, shares, follows, blocks,
+        memberships, chat participation, reactions).
+        Shared, kept with the user set to NULL and shown as "Unavailable
+        account": chat messages, club posts, club events.
+        """
+        from apps.posts.models import Post
+        Post.objects.filter(author=user, club__isnull=True).delete()
         user.delete()
 
     # ---- email addresses ----------------------------------------------

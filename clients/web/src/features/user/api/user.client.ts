@@ -3,6 +3,7 @@ import { endpoints } from "@/settings/api";
 import type { AppSession } from "@/features/auth/services/authentication";
 import { BaseClient } from "@/settings/api/";
 import type {
+  AvatarResponse,
   ChangePasswordRequest,
   EmailCodeSentResponse,
   EmailConfirmedResponse,
@@ -60,6 +61,20 @@ export class UserClient extends BaseClient<
   async updateProfile(data: PatchedUserUpdateRequest): Promise<AxiosResponse<GetMeResponse>> {
     const response = await this.client.patch<GetMeResponse>(this.endpoint + "me/", data);
     return response;
+  }
+
+  /** me/avatar/: a new profile photo (multipart `file`). Answers with my profile. */
+  async uploadAvatar(file: File): Promise<AxiosResponse<AvatarResponse>> {
+    const body = new FormData();
+    body.append("file", file);
+    return this.client.post<AvatarResponse>(this.endpoint + "me/avatar/", body, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  }
+
+  /** me/avatar/: back to the initial-letter placeholder. */
+  async removeAvatar(): Promise<AxiosResponse<AvatarResponse>> {
+    return this.client.delete<AvatarResponse>(this.endpoint + "me/avatar/");
   }
 
   async fetchMe(): Promise<AxiosResponse<GetMeResponse>> {

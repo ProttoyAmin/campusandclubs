@@ -20,10 +20,16 @@ class InviteListSerializer(serializers.ModelSerializer):
     usages = serializers.SerializerMethodField(read_only=True)
     is_expired = serializers.BooleanField(read_only=True)
     role = InviteRoleSerializer(read_only=True)
+    #: Whether the viewer may pause or remove it (InviteService.
+    #: manageable_invite_ids, passed in as context["manageable_invite_ids"]).
+    can_manage = serializers.SerializerMethodField()
 
     class Meta:
         model = Invite
         exclude = []
+
+    def get_can_manage(self, obj: Invite) -> bool:
+        return obj.pk in self.context.get("manageable_invite_ids", ())
 
     def get_link(self, obj: Invite):
         from django.conf import settings
@@ -188,4 +194,4 @@ class InviteSerializer(serializers.ModelSerializer):
                 "A pending invitation already exists for this user"
             )
 
-        return attrs
+        return attrs

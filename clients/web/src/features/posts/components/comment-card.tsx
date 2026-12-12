@@ -18,6 +18,7 @@ import { getTimeAgo } from "@/utils/format-date";
 import React from "react";
 import { useComment } from "@/features/interactions/hooks/interaction.hooks";
 import { Spinner } from "design/components/ui/spinner";
+import { userInitial, userLabel } from "@/utils/unavailable-user";
 
 
 const CommentCard = ({ comment, onReply, size = "lg" }: { comment: Comment, onReply: (username: string, parentId: string) => void, size?: "sm" | "lg" | "default" | "xl" | "2xl" | "3xl" }) => {
@@ -41,16 +42,14 @@ const CommentCard = ({ comment, onReply, size = "lg" }: { comment: Comment, onRe
                         <AvatarImage src={comment.author?.avatar ?? undefined} />
 
                         <AvatarFallback>
-                            {comment.author?.username
-                                .slice(0, 2)
-                                .toUpperCase()}
+                            {userInitial(comment.author)}
                         </AvatarFallback>
                     </Avatar>
 
                     <div className="flex flex-col gap-1">
                         <div className="flex flex-row gap-2">
                             <span className={`font-bold ${size === "sm" ? "text-xs" : ""}`}>
-                                {comment.author?.username}
+                                {userLabel(comment.author)}
                             </span>
 
                             <span className={`text-muted-foreground ${size === "sm" ? "text-xs" : ""}`}>

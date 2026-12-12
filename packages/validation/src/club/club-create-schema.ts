@@ -25,7 +25,8 @@ export const clubCreateSchema = z
     scope: scopeEnumType,
     join_mode: joinEnumType,
     origin: z.string().nullable().optional(),
-    department_templates: z.array(z.string()).optional(),
+    /** DepartmentTemplate ids (numbers, as GET /clubs/department-templates/ returns them). */
+    department_templates: z.array(z.number().int()).optional(),
     avatar: imageFile.optional().nullable(),
     banner: imageFile.optional().nullable(),
   })

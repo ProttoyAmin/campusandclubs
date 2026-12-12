@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
 from apps.accounts.serializers.user.profile import UserMinimalSerializer
+from apps.accounts.serializers.user.unavailable import UnavailableUserMixin, serialize_user
 from apps.realtime.models import Chat, ChatParticipant, Message, MessageStatus
 from apps.realtime.policies import read_receipts_enabled
 
@@ -29,14 +31,21 @@ def viewer_of(context: dict) -> Optional[User]:
 # ---------------------------------------------------------------------- #
 # Small building blocks
 # ---------------------------------------------------------------------- #
-class ChatUserSerializer(serializers.ModelSerializer):
-    """Lightweight user for chat payloads (no follow lookups)."""
+class ChatUserSerializer(UnavailableUserMixin, serializers.ModelSerializer):
+    """Lightweight user for chat payloads (no follow lookups). A disabled or
+    deleted user is "Unavailable account" with is_unavailable true."""
 
+    id = serializers.UUIDField(read_only=True, allow_null=True)
+    username = serializers.CharField(read_only=True, allow_null=True)
     avatar = serializers.SerializerMethodField()
+    is_unavailable = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "username", "avatar", "status"]
+        fields = ["id", "username", "name", "avatar", "status", "is_unavailable"]
+
+    def get_is_unavailable(self, obj: User) -> bool:
+        return False
 
     def get_avatar(self, obj: User):
         from apps.media.selectors import current_media_url
@@ -77,8 +86,16 @@ class MessageStatusSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ReplyPreviewSerializer(serializers.ModelSerializer):
-    sender = ChatUserSerializer()
+class _SenderMixin:
+    """`sender` is always an object; a deleted sender (NULL) is the placeholder."""
+
+    @extend_schema_field(ChatUserSerializer)
+    def get_sender(self, obj: Message) -> dict:
+        return serialize_user(ChatUserSerializer, obj.sender, self.context)  # type: ignore[attr-defined]
+
+
+class ReplyPreviewSerializer(_SenderMixin, serializers.ModelSerializer):
+    sender = serializers.SerializerMethodField()
     is_deleted = serializers.SerializerMethodField()
     content = serializers.SerializerMethodField()
 
@@ -96,8 +113,8 @@ class ReplyPreviewSerializer(serializers.ModelSerializer):
 # ---------------------------------------------------------------------- #
 # Message
 # ---------------------------------------------------------------------- #
-class MessageSerializer(serializers.ModelSerializer):
-    sender = ChatUserSerializer()
+class MessageSerializer(_SenderMixin, serializers.ModelSerializer):
+    sender = serializers.SerializerMethodField()
     reply_to = ReplyPreviewSerializer(allow_null=True)
     content = serializers.SerializerMethodField()
     encryption = serializers.SerializerMethodField()

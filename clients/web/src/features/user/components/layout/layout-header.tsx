@@ -18,7 +18,6 @@ import type { AppSession } from "@/features/auth/services/authentication";
 import ProfileDropdown from "../profile/profile-dropdown";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon, Settings01Icon, SquareLockIcon } from "@hugeicons/core-free-icons";
-import { uploadProfilePicture } from "@/library/media";
 import { Skeleton } from "design/components/ui/skeleton";
 
 export const ProfileLayoutHeaderSkeleton = () => {
@@ -51,17 +50,6 @@ const ProfileLayoutHeader = ({
   const navigate = useNavigate();
 
   if (isLoading) return <ProfileLayoutHeaderSkeleton />
-
-  const uploadAvatar = async (avatar: File) => {
-    const payload = {
-      file: avatar,
-      role: "avatar",
-      target_type: "user",
-      object_id: user.id
-    }
-    const res = await uploadProfilePicture(payload);
-    console.log(res);
-  }
 
   const getNameLabel = () => {
     return user.name || user.username
@@ -117,7 +105,6 @@ const ProfileLayoutHeader = ({
                   trigger={<Button variant={"outline"}>Edit</Button>}
                   title="Edit Profile"
                   data={user as UserProfile}
-                  uploadAvatar={uploadAvatar}
                 />
               ) : (
                 <>

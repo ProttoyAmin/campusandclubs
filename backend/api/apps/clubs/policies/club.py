@@ -215,6 +215,23 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         """See the invites page and all invites, pause, revoke or delete them."""
         return self.require(P.INVITES_MANAGE, "You don't have permission to manage this club's invites.")
 
+    def can_manage_invite(self, invite, creator: Membership | None) -> Decision:
+        """Pause, resume or remove one invite: invites.manage, and the invite
+        is your own or its creator ranks below you (same rule as kicking).
+        The owner manages every invite; nobody else touches the owner's.
+        `creator` is the creator's active membership in this club, or None
+        when they left (their invites are fair game then)."""
+        decision = self.can_manage_invites()
+        if not decision.allowed:
+            return decision
+        if self.is_owner or invite.created_by_id == getattr(self.actor, "pk", None):
+            return Decision(True, "")
+        if invite.created_by_id == self.club.owner_id:
+            return Decision(False, "Only the club owner can change invites the owner created.")
+        if creator is None or self.membership.outranks(creator):
+            return Decision(True, "")
+        return Decision(False, "You can only change invites made by members who rank below you.")
+
     # ---- Content -------------------------------------------------------
 
     def can_create_post(self) -> Decision:

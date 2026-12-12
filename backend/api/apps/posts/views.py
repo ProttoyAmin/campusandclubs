@@ -20,6 +20,7 @@ from apps.posts.models import (
     Post
 )
 from core.pagination import StandardResultsSetPagination
+from apps.accounts.serializers.user.unavailable import is_unavailable
 
 
 @api_view(['GET'])
@@ -333,9 +334,11 @@ def post_comments(request, post_id):
 
         comments_data.append({
             'id': str(comment.id),
-            'author_id': comment.author.id,
-            'author_username': comment.author.username,
-            'author_avatar': request.build_absolute_uri(comment.author.profile_picture.url),
+            'author_id': None if is_unavailable(comment.author) else comment.author.id,
+            'author_username': None if is_unavailable(comment.author) else comment.author.username,
+            'author_avatar': None if is_unavailable(comment.author) or not comment.author.profile_picture
+            else request.build_absolute_uri(comment.author.profile_picture.url),
+            'author_is_unavailable': is_unavailable(comment.author),
             'content': comment.content,
             'is_edited': comment.is_edited,
             'like_count': like_count,
@@ -521,10 +524,12 @@ def get_comment_replies(request, post_id, comment_id):
 
         replies_data.append({
             'id': str(reply.id),
-            'author_id': reply.author.id,
-            'author_username': reply.author.username,
-            'author_avatar': reply.author.avatar,
-            'profile_picture_url': request.build_absolute_uri(reply.author.profile_picture.url),
+            'author_id': None if is_unavailable(reply.author) else reply.author.id,
+            'author_username': None if is_unavailable(reply.author) else reply.author.username,
+            'author_avatar': None if is_unavailable(reply.author) else reply.author.avatar,
+            'profile_picture_url': None if is_unavailable(reply.author) or not reply.author.profile_picture
+            else request.build_absolute_uri(reply.author.profile_picture.url),
+            'author_is_unavailable': is_unavailable(reply.author),
             'content': reply.content,
             'is_edited': reply.is_edited,
             'like_count': like_count,

@@ -36,6 +36,7 @@ import { useLeaveApplications } from "@/features/club/hooks/admin.hooks";
 import { useApproveLeaveMutation, useRejectLeaveMutation } from "@/features/club/mutations";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
 import type { LeaveApplicationStatus } from "@/features/club/types/admin";
+import { userInitial, userLabel } from "@/utils/unavailable-user";
 
 type StatusFilter = "all" | LeaveApplicationStatus;
 
@@ -145,9 +146,9 @@ const LeaveApplications = () => {
                                 <div className="flex items-center gap-2 justify-start">
                                     <Avatar>
                                         <AvatarImage src={application.applicant.avatar ?? undefined} />
-                                        <AvatarFallback>{application.applicant.username[0].toUpperCase()}</AvatarFallback>
+                                        <AvatarFallback>{userInitial(application.applicant)}</AvatarFallback>
                                     </Avatar>
-                                    {application.applicant.username}
+                                    {userLabel(application.applicant)}
                                 </div>
                             </TableCell>
                             <TableCell className={STATUS_CLASS[application.status]}>{application.status}</TableCell>
@@ -172,7 +173,7 @@ const LeaveApplications = () => {
                                 </div>
                             </TableCell>
                             <TableCell className="text-right">
-                                {application.reviewed_by ? application.reviewed_by.username : <span className="text-muted-foreground">---</span>}
+                                {application.reviewed_by ? userLabel(application.reviewed_by) : <span className="text-muted-foreground">---</span>}
                             </TableCell>
                             <TableCell className="text-right">
                                 {application.status === "pending" && (
@@ -182,7 +183,7 @@ const LeaveApplications = () => {
                                             variant="outline"
                                             disabled={approve.isPending || reject.isPending}
                                             onClick={() =>
-                                                approve.mutate(application.id, notify(`${application.applicant.username} has left the club`))
+                                                approve.mutate(application.id, notify(`${userLabel(application.applicant)} has left the club`))
                                             }
                                         >
                                             Approve

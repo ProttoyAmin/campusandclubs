@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { UserMinimal } from "@campus/api";
 import { paths } from "@/settings/routes";
 import { type ChatResponse } from "../http/chat.http";
+import { isUnavailable, userInitial, userLabel } from "@/utils/unavailable-user";
 
 interface ChatIntroProps {
     participants: ChatResponse["participants"];
@@ -21,12 +22,14 @@ const ChatIntro = ({ participants, isGroup }: ChatIntroProps) => {
             <div className="flex flex-col items-center gap-3 py-8 px-4 text-center">
                 <Avatar size="2xl">
                     <AvatarImage src={user?.user?.avatar ?? undefined} />
-                    <AvatarFallback>{user?.user?.username[0]?.toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>{userInitial(user?.user)}</AvatarFallback>
                 </Avatar>
-                <p className="font-semibold">{user?.user?.username}</p>
-                <Button variant="glass" size="default" className={"rounded-full px-6"} render={<Link to={paths.private.user.profile(user?.user?.username)} />}>
+                <p className="font-semibold">{userLabel(user?.user)}</p>
+                {!isUnavailable(user?.user) && (
+                <Button variant="glass" size="default" className={"rounded-full px-6"} render={<Link to={paths.private.user.profile(user!.user.username!)} />}>
                     View Profile
                 </Button>
+                )}
             </div>
         );
     }
@@ -37,14 +40,14 @@ const ChatIntro = ({ participants, isGroup }: ChatIntroProps) => {
                 {participants.slice(0, MAX_VISIBLE).map((user) => (
                     <Avatar key={user.id} size="2xl">
                         <AvatarImage src={user?.user?.avatar ?? undefined} />
-                        <AvatarFallback>{user?.user?.username[0]?.toUpperCase()}</AvatarFallback>
+                        <AvatarFallback>{userInitial(user?.user)}</AvatarFallback>
                     </Avatar>
                 ))}
                 {participants.length > MAX_VISIBLE && (
                     <AvatarGroupCount>+{participants.length - MAX_VISIBLE}</AvatarGroupCount>
                 )}
             </AvatarGroup>
-            <p className="font-semibold">{participants.map((u) => u?.user?.username).join(", ")}</p>
+            <p className="font-semibold">{participants.map((u) => userLabel(u?.user)).join(", ")}</p>
             <Button variant="glass" size="default" className={"rounded-full px-6"}>
                 View Members
             </Button>

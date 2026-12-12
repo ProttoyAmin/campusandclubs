@@ -12,6 +12,7 @@ from core.schema.api_response import api_response
 
 from ..serializers.user import (
     AuthenticatorSetupSerializer,
+    AvatarUploadSerializer,
     BlockedProfileSerializer,
     ChangePasswordSerializer,
     ConfirmCodeSerializer,
@@ -55,6 +56,7 @@ RecoveryCodesResponse = api_response(RecoveryCodesSerializer(), name="RecoveryCo
 PrivacySettingsResponse = api_response(PrivacySettingsSerializer(), name="PrivacySettingsResponse")
 BlockedProfilesResponse = api_response(BlockedProfileSerializer(), name="BlockedProfilesResponse", many=True)
 PreferencesResponse = api_response(UserPreferencesSerializer(), name="PreferencesResponse")
+AvatarResponse = api_response(UserProfileSerializer(), name="AvatarResponse")
 
 
 def _op(operation_id: str, summary: str, tag: str, response, *, request=None, description: str = "",
@@ -69,6 +71,11 @@ me_schema = _op("get_me", "Get my profile", ME, UserProfileSerializer)
 update_me_schema = _op("update_me", "Update my profile", ME, UserProfileSerializer,
                        request=UserUpdateSerializer, errors={400: INVALID},
                        description="Any of name, bio, gender, location, website, date_of_birth.")
+upload_avatar_schema = _op("upload_avatar", "Change my profile photo", ME, AvatarResponse,
+                          request={"multipart/form-data": AvatarUploadSerializer}, errors={400: INVALID},
+                          description="Stores the image through the media service and returns my profile.")
+remove_avatar_schema = _op("remove_avatar", "Remove my profile photo", ME, AvatarResponse,
+                          description="Hides the current photo; earlier uploads are kept.")
 my_clubs_schema = _op("get_my_clubs", "List my clubs", ME, UserClubMembershipSerializer(many=True))
 my_affiliations_schema = _op("get_my_affiliations", "List my institute affiliations", ME,
                              InstituteAffiliateForUserSerializer(many=True))

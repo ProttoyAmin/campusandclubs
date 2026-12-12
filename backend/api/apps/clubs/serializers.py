@@ -12,6 +12,8 @@ import mimetypes
 MAX_SIZE = 5 * 1024 * 1024
 
 
+from apps.accounts.serializers.user.unavailable import is_unavailable
+
 class RoleSerializer(rest_serializers.ModelSerializer):
     id = rest_serializers.CharField(read_only=True)
     user_count = rest_serializers.SerializerMethodField()
@@ -37,11 +39,10 @@ class DemoSerializer(rest_serializers.ModelSerializer):
 
 class EventSerializer(rest_serializers.ModelSerializer):
     id = rest_serializers.IntegerField(read_only=True)
-    creator_username = rest_serializers.CharField(
-        source='creator.username', read_only=True)
-    creator_id = rest_serializers.UUIDField(
-        source='creator.id', read_only=True)
+    creator_username = rest_serializers.SerializerMethodField()
+    creator_id = rest_serializers.SerializerMethodField()
     creator_profile_picture = rest_serializers.SerializerMethodField()
+    creator_is_unavailable = rest_serializers.SerializerMethodField()
     club_id = rest_serializers.IntegerField(read_only=True)
     club_name = rest_serializers.CharField(source='club.name', read_only=True)
     club_origin = rest_serializers.CharField(
@@ -55,7 +56,7 @@ class EventSerializer(rest_serializers.ModelSerializer):
         model = models.Event
         fields = [
             'id', 'slug', 'club_id', 'club_name', 'club_origin',
-            'creator_id', 'creator_username', 'creator_profile_picture',
+            'creator_id', 'creator_username', 'creator_profile_picture', 'creator_is_unavailable',
             'title', 'description', 'location', 'start_time', 'end_time',
             'status', 'max_participants', 'participant_count', 'is_full',
             'is_participant', 'can_edit', 'image', 'created_at', 'updated_at'
@@ -63,8 +64,20 @@ class EventSerializer(rest_serializers.ModelSerializer):
         read_only_fields = ['id', 'slug', 'creator', 'participant_count',
                             'is_full', 'created_at', 'updated_at']
 
+    # A disabled or deleted creator is shown as "Unavailable account".
+    def get_creator_is_unavailable(self, obj) -> bool:
+        return is_unavailable(obj.creator)
+
+    def get_creator_id(self, obj):
+        return None if is_unavailable(obj.creator) else obj.creator.id
+
+    def get_creator_username(self, obj):
+        return None if is_unavailable(obj.creator) else obj.creator.username
+
     def get_creator_profile_picture(self, obj):
         request = self.context.get('request')
+        if is_unavailable(obj.creator):
+            return None
         if obj.creator.profile_picture:
             return request.build_absolute_uri(obj.creator.profile_picture.url)
         return None

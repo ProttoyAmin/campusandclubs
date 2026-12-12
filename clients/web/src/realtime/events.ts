@@ -10,8 +10,8 @@
 // They are still two different events with two different payloads, so each
 // direction gets its own entry here.
 
-import type { UserMinimal } from "@campus/api";
 import type { ChatMe, ChatResponse, Message, MessageSendDTO, ReactionSummary } from "@/features/chat/http/chat.http";
+import type { Notification, NotificationCounts } from "@/features/notifications/types";
 
 /* ------------------------------------------------------------------ */
 /* Client -> Server (SENT)                                             */
@@ -23,6 +23,10 @@ export const ClientEvent = {
     ChatTyping: "chat:typing",
     /** "I have seen this chat up to message_id". Sent once when a DM is opened. */
     ChatSeen: "chat:seen",
+    /** The notifications page was opened: clear the badge. */
+    NotificationSeen: "notification:seen",
+    /** Mark notices read: one id, several ids, or all. */
+    NotificationRead: "notification:read",
 } as const;
 
 export type ClientEventType = (typeof ClientEvent)[keyof typeof ClientEvent];
@@ -31,6 +35,8 @@ export type ClientEventPayloads = {
     [ClientEvent.ChatMessage]: { chat_id: string; data: MessageSendDTO };
     [ClientEvent.ChatTyping]: { chat_id: string; is_typing: boolean };
     [ClientEvent.ChatSeen]: { chat_id: string; message_id: string | null };
+    [ClientEvent.NotificationSeen]: Record<string, never>;
+    [ClientEvent.NotificationRead]: { id?: string; ids?: string[]; all?: true };
 };
 
 /* ------------------------------------------------------------------ */
@@ -61,6 +67,14 @@ export const ServerEvent = {
     ChatUpdate: "chat:update",
     /** A new notification (likes, follows, ...). */
     NotificationCreated: "notification:created",
+    /** A notification changed (a new actor joined, marked unread). */
+    NotificationUpdated: "notification:updated",
+    /** Notifications were marked read (ids, or all). */
+    NotificationRead: "notification:read",
+    /** Every notification was marked seen (badge cleared). */
+    NotificationSeen: "notification:seen",
+    /** A notification was deleted or withdrawn (unlike, cancelled request). */
+    NotificationDeleted: "notification:deleted",
     /** Protocol-level error from the consumer. */
     Error: "error",
 } as const;
@@ -103,11 +117,12 @@ export type ChatTypingEventData = {
     is_typing: boolean;
 };
 
-export type NotificationCreatedEventData = {
-    content?: string;
-    actor?: UserMinimal & { avatar?: string | null };
-    [key: string]: unknown;
-};
+/** Every notification event carries the recipient's fresh badge counts. */
+export type NotificationItemEventData = { notification: Notification; counts: NotificationCounts };
+export type NotificationCreatedEventData = NotificationItemEventData;
+export type NotificationReadEventData = { ids?: string[]; all?: true; counts: NotificationCounts };
+export type NotificationSeenEventData = { counts: NotificationCounts };
+export type NotificationDeletedEventData = { id: string; counts: NotificationCounts };
 
 export type ServerEventPayloads = {
     [ServerEvent.ChatStart]: ChatStartEventData;
@@ -121,6 +136,10 @@ export type ServerEventPayloads = {
     [ServerEvent.ChatMessagePin]: ChatMessagePinEventData;
     [ServerEvent.ChatReaction]: ChatReactionEventData;
     [ServerEvent.ChatUpdate]: ChatUpdateEventData;
-    [ServerEvent.NotificationCreated]: NotificationCreatedEventData;
+    [ServerEvent.NotificationCreated]: NotificationItemEventData;
+    [ServerEvent.NotificationUpdated]: NotificationItemEventData;
+    [ServerEvent.NotificationRead]: NotificationReadEventData;
+    [ServerEvent.NotificationSeen]: NotificationSeenEventData;
+    [ServerEvent.NotificationDeleted]: NotificationDeletedEventData;
     [ServerEvent.Error]: { detail?: string };
 };

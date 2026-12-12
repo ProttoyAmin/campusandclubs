@@ -77,7 +77,7 @@ DEFAULT_FROM_EMAIL = getenv("DEFAULT_FROM_EMAIL")
 # "console" prints emails here; set EMAIL_DELIVERY_STRATEGY=resend in
 # .env.local to try real sends through Resend.
 EMAIL_DELIVERY_STRATEGY = getenv("EMAIL_DELIVERY_STRATEGY", "console")
-EMAIL_SEND_ASYNC = False
+EMAIL_SEND_ASYNC = getenv("EMAIL_SEND_ASYNC", "False") == "True"
 ANYMAIL = {
     k: v for k, v in {
         "RESEND_API_KEY": getenv("RESEND_API_KEY"),
@@ -142,11 +142,7 @@ CHANNEL_LAYERS = {
 }
 
 
-# CELERY_BROKER_URL = getenv(
-#     "CELERY_BROKER_URL",
-#     f"redis://{getenv('REDIS_HOST', '127.0.0.1')}:{getenv('REDIS_PORT', 6379)}/1",
-# )  # db 1, so it stays separate from the Channels layer
-# CELERY_TIMEZONE = "UTC"
+# Celery settings live in base.py (CELERY_BROKER_URL defaults to local Redis db 2).
 
 
 # --------------------------------------------------------------------------

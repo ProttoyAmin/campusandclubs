@@ -78,6 +78,10 @@ class ChannelsHandler:
     CHAT_UPDATE = "chat.update"
 
     NOTIFICATION_CREATED = "notification.created"
+    NOTIFICATION_UPDATED = "notification.updated"
+    NOTIFICATION_READ = "notification.read"
+    NOTIFICATION_SEEN = "notification.seen"
+    NOTIFICATION_DELETED = "notification.deleted"
 
     POST_LIKED = "post.liked"
 
@@ -97,6 +101,10 @@ OUTBOUND: dict[str, str] = {
     ChannelsHandler.CHAT_REACTION: WSEvent.CHAT_REACTION,
     ChannelsHandler.CHAT_UPDATE: WSEvent.CHAT_UPDATE,
     ChannelsHandler.NOTIFICATION_CREATED: WSEvent.NOTIFICATION_CREATED,
+    ChannelsHandler.NOTIFICATION_UPDATED: WSEvent.NOTIFICATION_UPDATED,
+    ChannelsHandler.NOTIFICATION_READ: WSEvent.NOTIFICATION_READ,
+    ChannelsHandler.NOTIFICATION_SEEN: WSEvent.NOTIFICATION_SEEN,
+    ChannelsHandler.NOTIFICATION_DELETED: WSEvent.NOTIFICATION_DELETED,
 }
 
 

@@ -14,6 +14,7 @@ import ForgotPasswordForm from '@/features/auth/components/forms/forgot-password
 import { Button } from 'design/components/ui/button';
 import TwoFactorSection from '@/features/user/components/security/two-factor-section';
 import AccountActions from '@/features/user/components/security/account-actions';
+import { useSession } from '@/features/auth/hooks';
 
 const PasswordsPage = () => {
     const [attemptForgotPassword, setAttemptForgotPassword] = React.useState(false);
@@ -22,6 +23,7 @@ const PasswordsPage = () => {
     const passwordChange = useChangePasswordMutation();
     const requestReset = useRequestPasswordResetMutation();
     const navigate = useNavigate();
+    const { data: session } = useSession()
 
     React.useEffect(() => {
         const id = pageHeader.push(
@@ -85,7 +87,7 @@ const PasswordsPage = () => {
                 <div className="flex flex-col gap-4">
                     <div className='space-y-1 mb-4'>
                         <h2 className="text-lg font-semibold">Update your password</h2>
-                    <p className="text-sm text-muted-foreground">Enter your current password and a new password. You will be logged out and required to sign in again.</p>
+                        <p className="text-sm text-muted-foreground">Enter your current password and a new password. You will be logged out and required to sign in again.</p>
                     </div>
                     <ChangePassword
                         pending={passwordChange.isPending}
@@ -95,6 +97,7 @@ const PasswordsPage = () => {
                     <Button
                         className="w-fit mx-auto"
                         variant="link"
+                        disabled={!session.data?.user?.has_usable_password}
                         onClick={() => setAttemptForgotPassword(true)}
                     >
                         Forgot your password

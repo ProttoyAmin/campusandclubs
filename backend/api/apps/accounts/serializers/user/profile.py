@@ -23,6 +23,7 @@ from core.policies.public_access import HideFromVisitorsMixin, viewer_from
 
 from .club_membership import UserClubMembershipSerializer
 from .preferences_serializer import UserPreferencesSerializer
+from .unavailable import UnavailableUserMixin
 from .sessions import RevokeSessionSerializer, UserSessionsSerializer  # noqa: F401  (old import path)
 
 
@@ -35,6 +36,11 @@ class ProfileEmailSerializer(serializers.Serializer):
 def _media_list_field():
     from apps.media.serializers import MediaListSerializer
     return MediaListSerializer(many=True)
+
+
+# The component institutes' InstituteAffiliateForUserSerializer produces
+# (referenced by name: importing it here would be circular).
+_AFFILIATION_LIST = {"type": "array", "items": {"$ref": "#/components/schemas/InstituteAffiliateForUser"}}
 
 
 def _avatar(obj: models.User) -> str | None:
@@ -77,7 +83,8 @@ class UserSessionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.User
-        fields = ['id', 'username', 'name', 'email', 'avatar', 'has_usable_password', 'status']
+        fields = ['id', 'username', 'name', 'email',
+                  'avatar', 'has_usable_password', 'status']
 
     def get_has_usable_password(self, obj: models.User) -> bool:
         return obj.has_usable_password()
@@ -88,7 +95,8 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = models.User
-        fields = ['name', 'bio', 'gender', 'location', 'website', 'date_of_birth']
+        fields = ['name', 'bio', 'gender',
+                  'location', 'website', 'date_of_birth']
         extra_kwargs = {name: {'required': False} for name in fields}
 
     def validate_name(self, value: str | None) -> str | None:
@@ -96,9 +104,16 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         return value or None
 
 
-class UserMinimalSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
-    """A user in a list. `email` is only ever the viewer's own."""
+class UserMinimalSerializer(UnavailableUserMixin, HideFromVisitorsMixin, serializers.ModelSerializer):
+    """A user in a list. `email` is only ever the viewer's own.
+
+    A disabled or deleted user comes out as "Unavailable account" with
+    `is_unavailable: true` and null id/username/avatar (see unavailable.py).
+    """
     visitor_hidden_fields = ("email",)
+    id = serializers.UUIDField(read_only=True, allow_null=True)
+    username = serializers.CharField(read_only=True, allow_null=True)
+    is_unavailable = serializers.SerializerMethodField()
     avatar = serializers.SerializerMethodField()
     is_following = serializers.SerializerMethodField()
     is_followed_by = serializers.SerializerMethodField()
@@ -109,7 +124,10 @@ class UserMinimalSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
     class Meta:
         model = models.User
         fields = ['id', 'username', 'name', 'email', 'avatar', 'status', "is_private",
-                  'is_following', 'is_followed_by', 'follow_status']
+                  'is_following', 'is_followed_by', 'follow_status', 'is_unavailable']
+
+    def get_is_unavailable(self, obj: models.User) -> bool:
+        return False
 
     def get_email(self, obj: models.User) -> str | None:
         viewer = viewer_from(self.context)
@@ -147,17 +165,19 @@ class UserProfileSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
         "email", "emails", "preferences", "date_of_birth", "last_login",
         "is_status_manual", "pending_requests_count",
     )
-    from apps.institutes.serializers.affiliates import InstituteAffiliateForUserSerializer
 
     preferences = serializers.SerializerMethodField()
-    affiliations = InstituteAffiliateForUserSerializer(many=True, read_only=True)
+    # affiliations = InstituteAffiliateForUserSerializer(
+    #     many=True, read_only=True)
+    affiliations = serializers.SerializerMethodField()
 
     # Counts: annotations from UserRepository.with_profile_stats()
     club_count = serializers.IntegerField(read_only=True, default=0)
     user_post_count = serializers.IntegerField(read_only=True, default=0)
     follower_count = serializers.IntegerField(read_only=True, default=0)
     following_count = serializers.IntegerField(read_only=True, default=0)
-    pending_requests_count = serializers.IntegerField(read_only=True, default=0)
+    pending_requests_count = serializers.IntegerField(
+        read_only=True, default=0)
 
     clubs = serializers.SerializerMethodField()
     clubs_url = serializers.SerializerMethodField()
@@ -282,3 +302,9 @@ class UserProfileSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):
         from apps.accounts.policies import UserPolicy
         request = self.context.get('request')
         return bool(UserPolicy(getattr(request, 'user', None), obj).can_view_profile())
+
+    @extend_schema_field(_AFFILIATION_LIST)
+    def get_affiliations(self, obj: models.User) -> list:
+        # Imported here: institutes' serializers import this module (circular import).
+        from apps.institutes.serializers.affiliates.affiliates_serializer import InstituteAffiliateForUserSerializer
+        return InstituteAffiliateForUserSerializer(obj.affiliations.all(), many=True, context=self.context).data
