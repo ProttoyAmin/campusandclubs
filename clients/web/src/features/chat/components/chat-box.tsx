@@ -50,7 +50,7 @@ const ChatBox = ({
         <div
             className={`relative flex gap-4 py-6 md:px-4 rounded-2xl cursor-pointer hover:border-primary transition-all ease-linear hover:bg-card-foreground/5 ${isActive ? "bg-card-foreground/7" : ""}`}
         >
-            <div className="relative border rounded-full">
+            <div className="relative rounded-full">
                 {chat?.type === "GROUP" ? (
                     <AvatarGroup>
                         {participants.slice(0, MAX_VISIBLE).map((p) => (

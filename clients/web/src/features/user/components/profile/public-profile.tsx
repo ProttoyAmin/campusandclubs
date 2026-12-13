@@ -91,7 +91,7 @@ export const PublicProfileHeader: React.FC<{
             )}
             <p className="text-muted-foreground">@{data.username}</p>
           </div>
-          <div className="flex gap-2 items-center mt-2 justify-center">
+          <div className="flex gap-2 items-center mt-2 justify-center md:justify-start">
             <ConnectionCounts
               userId={data.id}
               username={data.username}
@@ -105,7 +105,7 @@ export const PublicProfileHeader: React.FC<{
             )}
           </div>
           {data.bio && (
-            <p className="whitespace-pre-wrap mt-2 text-center md:text-start">
+            <p className="whitespace-pre-wrap mt-2 text-center md:text-start max-w-11/12">
               {data.bio}
             </p>
           )}

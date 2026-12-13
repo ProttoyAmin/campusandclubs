@@ -22,6 +22,7 @@ import { cn } from "design/lib/utils";
 import FormDialogProvider, { DiscardConfirmOutlet } from "@/providers/form-dialog-provider";
 import { useFormDialog } from "@/shared/hooks/use-form-dialog";
 import type { DiscardConfirmCopy } from "@/shared/contexts/form-dialog-context";
+import { useBlocker, useLocation } from "react-router-dom";
 
 
 export type DialogProps = {
@@ -52,6 +53,11 @@ export type DialogProps = {
     drawerDirection?: "down" | "up" | "left" | "right";
     /** Render the drawer on every screen size. */
     forceDrawer?: boolean;
+    /**
+     * Close when the route changes (e.g. a link inside was followed). On by
+     * default; it skips the dirty guard, since the page is already leaving.
+     */
+    closeOnNavigate?: boolean;
 };
 
 const dialogSizeMap: Record<NonNullable<DialogProps["size"]>, string> = {
@@ -84,6 +90,32 @@ const ResponsiveDialog = (props: DialogProps) => (
     </FormDialogProvider>
 );
 
+/**
+ * While the dialog is open: a navigation (back button, a link) with unsaved
+ * changes asks "discard changes?" first. Mounted only while open, so pages
+ * with their own guard (useUnsavedChanges) don't get a second blocker.
+ */
+function DialogNavigationGuard() {
+    const guard = useFormDialog();
+    const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+        currentLocation.pathname !== nextLocation.pathname && guard.checkDirty());
+    const blockerRef = React.useRef(blocker);
+    blockerRef.current = blocker;
+
+    const blockedKey = blocker.state === "blocked" ? blocker.location.key : null;
+    React.useEffect(() => {
+        if (!blockedKey) return;
+        void guard.confirmDiscard().then((discard) => {
+            const current = blockerRef.current;
+            if (current.state !== "blocked") return;
+            if (discard) current.proceed();
+            else current.reset();
+        });
+    }, [blockedKey, guard]);
+
+    return null;
+}
+
 function ResponsiveDialogInner(props: DialogProps) {
     const isDesktop = useMediaQuery("(min-width: 768px)");
     const guard = useFormDialog();
@@ -108,6 +140,17 @@ function ResponsiveDialogInner(props: DialogProps) {
         [guard, guardDirty, setOpen],
     );
 
+    // Following a link inside (a profile in a followers list, say) changes the
+    // route but keeps this component mounted, so close it ourselves.
+    const { pathname } = useLocation();
+    const lastPath = React.useRef(pathname);
+    const closeOnNavigate = props.closeOnNavigate ?? true;
+    React.useEffect(() => {
+        if (lastPath.current === pathname) return;
+        lastPath.current = pathname;
+        if (open && closeOnNavigate) setOpen(false);
+    }, [pathname, open, closeOnNavigate, setOpen]);
+
     const size = props.size;
 
     if (isDesktop && !props.forceDrawer) {
@@ -128,6 +171,7 @@ function ResponsiveDialogInner(props: DialogProps) {
                         </DialogFooter>
                     )}
                     <DiscardConfirmOutlet />
+                    {open && guardDirty && <DialogNavigationGuard />}
                 </DialogContent>
             </Dialog>
         )
@@ -151,6 +195,7 @@ function ResponsiveDialogInner(props: DialogProps) {
                     </DrawerFooter>
                 )}
                 <DiscardConfirmOutlet />
+                {open && guardDirty && <DialogNavigationGuard />}
             </DrawerContent>
         </Drawer>
     );

@@ -1,4 +1,9 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "design/components/ui/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "design/components/ui/tabs";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import { ConnectionList, type ConnectionKind } from "./connection-list";
 
@@ -10,7 +15,12 @@ type Props = {
 };
 
 /** Followers / Following in tabs, opened from the counts on a profile. */
-export function ConnectionsDialog({ userId, username, open, onOpenChange }: Props) {
+export function ConnectionsDialog({
+  userId,
+  username,
+  open,
+  onOpenChange,
+}: Props) {
   return (
     <ResponsiveDialog
       open={open !== null}
@@ -18,16 +28,28 @@ export function ConnectionsDialog({ userId, username, open, onOpenChange }: Prop
       title={`@${username}`}
       guardDirty={false}
     >
-      <Tabs value={open ?? "followers"} onValueChange={(v) => onOpenChange(v as ConnectionKind)} className="w-full">
+      <Tabs
+        value={open ?? "followers"}
+        onValueChange={(v) => onOpenChange(v as ConnectionKind)}
+        className="w-full"
+      >
         <TabsList variant="line" className="w-full">
           <TabsTrigger value="followers">Followers</TabsTrigger>
           <TabsTrigger value="following">Following</TabsTrigger>
         </TabsList>
         <TabsContent value="followers" className="pt-3">
-          <ConnectionList userId={userId} kind="followers" enabled={open === "followers"} />
+          <ConnectionList
+            userId={userId}
+            kind="followers"
+            enabled={open === "followers"}
+          />
         </TabsContent>
         <TabsContent value="following" className="pt-3">
-          <ConnectionList userId={userId} kind="following" enabled={open === "following"} />
+          <ConnectionList
+            userId={userId}
+            kind="following"
+            enabled={open === "following"}
+          />
         </TabsContent>
       </Tabs>
     </ResponsiveDialog>

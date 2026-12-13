@@ -103,7 +103,7 @@ const ChatLayoutHeader = ({
             ) : (
                 <Link
                     to={paths.private.user.profile(
-                        chat.participants.filter((u) => u.id !== currentUserId)[0].user
+                        chat.participants.filter((u) => u.user.id !== currentUserId)[0].user
                             .username,
                     )}
                 >

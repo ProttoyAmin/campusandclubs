@@ -24,7 +24,7 @@ const NotificationLayout = () => {
                         </div>
                     )}
                 </div>
-                <Card className="w-full border-none rounded-none md:border md:rounded-xl bg-background overflow-x-hidden gap-0 overflow-y-auto min-h-[calc(100vh-5rem)] max-h-[calc(100vh-5rem)] scrollbar-none p-0 shadow-2xl shadow-muted">
+                <Card className="w-full border-none rounded-none md:border md:rounded-xl bg-background overflow-x-hidden gap-0 overflow-y-auto min-h-[calc(100vh-5rem)] scrollbar-none p-0 shadow-md shadow-muted">
                     <Outlet />
                 </Card>
                 <div className="md:hidden fixed bottom-0 w-full z-50 h-10 bg-background">

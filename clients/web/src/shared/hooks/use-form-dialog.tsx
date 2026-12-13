@@ -14,7 +14,11 @@ export function useFormDialog() {
 
 /**
  * Tell the surrounding dialog whether this form has unsaved changes, so
- * closing it asks first. Unregisters on unmount.
+ * closing it asks first (Escape, overlay, swipe, a close button, the back
+ * button or a link while the dialog is open), and closing or reloading the
+ * tab asks the browser to confirm. Unregisters on unmount.
+ *
+ * For forms that are a whole page (not in a dialog), use useUnsavedChanges.
  *
  *   const form = useForm(...);
  *   useDirtyGuard(form.formState.isDirty);
@@ -28,4 +32,16 @@ export function useDirtyGuard(isDirty: boolean, id?: string) {
     dirty.current = isDirty;
 
     React.useEffect(() => registerDirtyChecker(() => dirty.current, id), [registerDirtyChecker, id]);
+
+    // Closing or reloading the tab asks the browser to confirm, like
+    // useUnsavedChanges does for page forms.
+    React.useEffect(() => {
+        if (!isDirty) return;
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    }, [isDirty]);
 }

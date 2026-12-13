@@ -19,6 +19,8 @@ import React from "react";
 import { useComment } from "@/features/interactions/hooks/interaction.hooks";
 import { Spinner } from "design/components/ui/spinner";
 import { userInitial, userLabel } from "@/utils/unavailable-user";
+import { Link } from "react-router-dom";
+import { paths } from "@/settings/routes";
 
 
 const CommentCard = ({ comment, onReply, size = "lg" }: { comment: Comment, onReply: (username: string, parentId: string) => void, size?: "sm" | "lg" | "default" | "xl" | "2xl" | "3xl" }) => {
@@ -38,21 +40,25 @@ const CommentCard = ({ comment, onReply, size = "lg" }: { comment: Comment, onRe
         <div className="space-y-2">
             <div className="flex flex-row gap-2 justify-between">
                 <div className="flex flex-row gap-2">
-                    <Avatar className="w-10 h-10" size={size}>
-                        <AvatarImage src={comment.author?.avatar ?? undefined} />
+                    <Link to={paths.private.user.profile(comment.author.username)}>
+                        <Avatar className="w-10 h-10" size={size}>
+                            <AvatarImage src={comment.author?.avatar ?? undefined} />
 
-                        <AvatarFallback>
-                            {userInitial(comment.author)}
-                        </AvatarFallback>
-                    </Avatar>
+                            <AvatarFallback>
+                                {userInitial(comment.author)}
+                            </AvatarFallback>
+                        </Avatar>
+                    </Link>
 
                     <div className="flex flex-col gap-1">
-                        <div className="flex flex-row gap-2">
-                            <span className={`font-bold ${size === "sm" ? "text-xs" : ""}`}>
-                                {userLabel(comment.author)}
-                            </span>
+                        <div className="flex flex-row gap-2 items-center">
+                            <Link to={paths.private.user.profile(comment.author.username)}>
+                                <span className={`font-bold ${size === "sm" ? "text-xs" : ""}`}>
+                                    {userLabel(comment.author)}
+                                </span>
+                            </Link>
 
-                            <span className={`text-muted-foreground ${size === "sm" ? "text-xs" : ""}`}>
+                            <span className={`text-muted-foreground text-xs`}>
                                 {getTimeAgo(comment.created_at)}
                             </span>
                             <Button size="icon-xs" variant="ghost" className={`rounded-full text-muted-foreground ${size === "sm" ? "text-xs" : ""}`}>
@@ -60,7 +66,7 @@ const CommentCard = ({ comment, onReply, size = "lg" }: { comment: Comment, onRe
                             </Button>
                         </div>
 
-                        <div className={` ${size === "sm" ? "text-xs" : ""}`}>
+                        <div className={`text-sm`}>
                             {comment.content}
                         </div>
                     </div>
