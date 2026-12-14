@@ -123,7 +123,7 @@ export const PublicProfileHeader: React.FC<{
               size="lg"
             />
             <Button variant={"outline"} className="flex-1 rounded-full" size="lg" onClick={handleMessage}>Message</Button>
-            <ProfileConnectionMenu userId={data.id} username={data.username} />
+            {/* <ProfileConnectionMenu userId={data.id} username={data.username} /> */}
           </div>
         </div>}
         {/* <pre>

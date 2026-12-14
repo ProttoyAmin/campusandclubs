@@ -1,8 +1,5 @@
 import { paths } from "@/settings/routes";
 import { Button } from "design/components/ui/button";
-import {
-  CircleEllipsis
-} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import NavigateButtons from "@/shared/components/navigate-buttons";
 import type { UserResponse } from "../../api/user.client";
@@ -15,10 +12,10 @@ import {
 import { EditProfileDialog } from "../profile/edit-profile-dialog";
 import type { UserProfile } from "@campus/api";
 import type { AppSession } from "@/features/auth/services/authentication";
-import ProfileDropdown from "../profile/profile-dropdown";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon, Settings01Icon, SquareLockIcon } from "@hugeicons/core-free-icons";
 import { Skeleton } from "design/components/ui/skeleton";
+import { ProfileConnectionMenu } from "@/features/connections";
 
 export const ProfileLayoutHeaderSkeleton = () => {
   return (
@@ -59,7 +56,7 @@ const ProfileLayoutHeader = ({
     <>
       {user && (
         <div className="w-full flex items-center gap-2">
-          <header className="flex items-center justify-between w-full md:p-2 p-1 md:rounded-full bg-background/5 backdrop-blur-xl transition-colors duration-300">
+          <header className="flex items-center justify-between w-full md:p-2 p-1 bg-background duration-300">
             <div className="flex gap-2 items-center p-2">
               <div>
                 {currentUser?.data?.user?.id !== user?.id && (
@@ -127,18 +124,20 @@ const ProfileLayoutHeader = ({
                   <HugeiconsIcon icon={Settings01Icon} className="size-5 transition-transform duration-200 group-hover:rotate-45" />
                 </Button>
               ) : (
-                <ProfileDropdown
-                  trigger={
-                    <Button
-                      variant={"ghost"}
-                      className={"rounded-full"}
-                      size="icon"
-                    >
-                      <CircleEllipsis className="size-5 transition-transform duration-200" />
-                    </Button>
-                  }
-                  user={user as UserProfile}
-                />
+                // <ProfileDropdown
+                //   trigger={
+                //     <Button
+                //       variant={"ghost"}
+                //       className={"rounded-full"}
+                //       size="icon"
+                //     >
+                //       <CircleEllipsis className="size-5 transition-transform duration-200" />
+                //     </Button>
+                //   }
+                //   user={user as UserProfile}
+                // />
+
+                <ProfileConnectionMenu userId={user.id} username={user.username} name={user.name} joined_at={user.created_at} avatar={user.avatar} />
               )}
             </div>
           </header>

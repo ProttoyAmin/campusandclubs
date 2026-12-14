@@ -27,13 +27,16 @@ export function ConnectionsDialog({
       onOpenChange={(o) => !o && onOpenChange(null)}
       title={`@${username}`}
       guardDirty={false}
+      // bodyClassName="ma-h-20 overflow-hidden"
+      contentClassName="border flex flex-col"
+      size="md"
     >
       <Tabs
         value={open ?? "followers"}
         onValueChange={(v) => onOpenChange(v as ConnectionKind)}
-        className="w-full"
+        className="w-full overflow-y-auto"
       >
-        <TabsList variant="line" className="w-full">
+        <TabsList variant="line" className="w-full sticky inset-0 z-11 bg-background">
           <TabsTrigger value="followers">Followers</TabsTrigger>
           <TabsTrigger value="following">Following</TabsTrigger>
         </TabsList>

@@ -12,7 +12,7 @@ import {
   AvatarImage,
 } from "design/components/ui/avatar";
 import { Button } from "design/components/ui/button";
-import { ConnectionCounts, FollowButton, ProfileConnectionMenu, toFollowState } from "@/features/connections";
+import { ConnectionCounts, FollowButton, toFollowState } from "@/features/connections";
 import type { UserMinimal } from "@campus/api";
 import { useNavigate } from "react-router-dom";
 import { paths } from "@/settings/routes";
@@ -52,7 +52,7 @@ export const PrivateProfileHeader: React.FC<{ data: PrivateUserResponse }> = ({ 
             )}
             <p className="text-muted-foreground">@{data.username}</p>
           </div>
-          <div className="flex gap-2 items-center mt-2 justify-center">
+          <div className="flex gap-2 items-center mt-2 justify-center md:justify-start">
             <ConnectionCounts
               userId={data.id}
               username={data.username}
@@ -73,11 +73,10 @@ export const PrivateProfileHeader: React.FC<{ data: PrivateUserResponse }> = ({ 
             size="lg"
           />
           <Button variant={"outline"} className="flex-1 rounded-full" size="lg" onClick={handleMessage}>Message</Button>
-          <ProfileConnectionMenu userId={data.id} username={data.username} />
         </div>
         <div className="text-center py-10">
           <h2 className="text-2xl font-bold">This Account is Private</h2>
-          <p className="text-muted-foreground mt-2">
+          <p className="text-muted-foreground mt-2 text-sm">
             Follow to see their content.
           </p>
         </div>

@@ -1,3 +1,7 @@
+
+// TODO: Remove the component. profile connections dropdown is handling this.
+
+
 import { type MenuItemType } from "@/config/menu";
 import ResponsiveDropDownMenu from "@/shared/components/responsive-dropdown-menu";
 import { unLink } from "@/utils/link";
@@ -92,7 +96,7 @@ const ProfileDropdown = (props: DropDownProps) => {
         open={open}
         onOpenChange={setOpen}
       >
-        <AboutProfile user={props.user} />
+        <AboutProfile username={props.user.username} name={props.user.name} joined_at={props.user.created_at} avatar={props.user.avatar} />
       </ResponsiveDialog>
     </>
   );
