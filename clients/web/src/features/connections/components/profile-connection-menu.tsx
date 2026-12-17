@@ -16,7 +16,7 @@ import {
 import { errorMessage } from "../utils/errors";
 import { ConfirmDialog } from "./confirm-dialog";
 import { CircleEllipsis } from "lucide-react";
-import { AlertCircleIcon, BanIcon, InfoIcon, Link02Icon, UserRemove01Icon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, BanIcon, InfoIcon, Link02Icon, UserMinus01Icon, UserRemove01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import AboutProfile from "@/features/user/components/profile/about-profile";
@@ -102,11 +102,12 @@ export function ProfileConnectionMenu({ userId, username, joined_at, avatar, nam
               Remove follower
             </DropdownMenuItem>
           )}
-          {rel?.is_blocked ? (
+          {rel && rel.is_blocked ? (
             <DropdownMenuItem
               className="p-4 cursor-pointer"
               onClick={() => unblock.mutate(userId)}
             >
+              <HugeiconsIcon icon={UserMinus01Icon} />
               Unblock
             </DropdownMenuItem>
           ) : (
@@ -136,7 +137,7 @@ export function ProfileConnectionMenu({ userId, username, joined_at, avatar, nam
         open={openAboutProfile}
         onOpenChange={setOpenAboutProfile}
       >
-        <AboutProfile username={username} name={name} joined_at={joined_at} avatar={avatar} />
+        <AboutProfile username={username} name={name as string} joined_at={joined_at} avatar={avatar} />
       </ResponsiveDialog>
     </>
   );

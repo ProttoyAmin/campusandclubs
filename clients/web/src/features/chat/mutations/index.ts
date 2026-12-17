@@ -178,20 +178,51 @@ export function useUnmuteChatMutation() {
     );
 }
 
-/** Delete the conversation for me (it comes back if someone sends a new message). */
+/**
+ * Delete the conversation for me (it comes back if someone sends a new
+ * message). Pass {chatId, everyone: true} to delete a group for every member
+ * (group admins only).
+ */
 export function useDeleteChatMutation(
-    overrides?: MutationOverrides<Data<typeof chat.remove>, Err, string>,
+    overrides?: MutationOverrides<Data<typeof chat.remove>, Err, string | { chatId: string; everyone?: boolean }>,
 ) {
     return useFeatureMutation(
         {
-            mutationFn: (chatId: string) => chat.remove(chatId),
-            onSettledCache: (qc, _res, chatId) => {
+            mutationFn: (vars: string | { chatId: string; everyone?: boolean }) =>
+                typeof vars === "string" ? chat.remove(vars) : chat.remove(vars.chatId, !!vars.everyone),
+            onSettledCache: (qc, _res, vars) => {
+                const chatId = typeof vars === "string" ? vars : vars.chatId;
                 removeChatFromLists(qc, chatId);
                 qc.removeQueries({ queryKey: chatKeys.detail(chatId) });
             },
         },
         overrides,
     );
+}
+
+/** Rename a chat for everyone ("" goes back to the member names). */
+export function useRenameChatMutation() {
+    return useChatStateMutation(({ chatId, name }: { chatId: string; name: string }) => chat.rename(chatId, name));
+}
+
+/** Clear the history for me; the chat stays in the inbox. */
+export function useClearChatMutation() {
+    const qc = useQueryClient();
+    const m = useChatStateMutation(({ chatId }: { chatId: string }) => chat.clear(chatId));
+    return {
+        ...m,
+        mutate: (vars: { chatId: string }, options?: Parameters<typeof m.mutate>[1]) =>
+            m.mutate(vars, {
+                ...options,
+                onSuccess: (...args) => {
+                    qc.removeQueries({ queryKey: chatKeys.messages(vars.chatId) });
+                    qc.removeQueries({ queryKey: chatKeys.media(vars.chatId) });
+                    qc.removeQueries({ queryKey: chatKeys.pinned(vars.chatId) });
+                    patchChat(qc, vars.chatId, (c) => ({ ...c, last_message: null, unread_count: 0 }));
+                    options?.onSuccess?.(...args);
+                },
+            }),
+    };
 }
 
 /* ------------------------------------------------------------------ */

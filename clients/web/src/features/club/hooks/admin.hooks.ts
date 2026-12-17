@@ -21,6 +21,22 @@ export const useClubPreferences = (clubId?: string, enabled = true) =>
         enabled: enabled && Boolean(clubId),
     });
 
+/** GET /clubs/:id/settings/joining/ (club.settings) */
+export const useClubJoining = (clubId?: string, enabled = true) =>
+    useQuery({
+        queryKey: clubKeys.joining(clubId ?? ""),
+        queryFn: () => club.admin.joining(clubId!),
+        enabled: enabled && Boolean(clubId),
+    });
+
+/** GET /clubs/:id/settings/modules/ (any member) */
+export const useClubModules = (clubId?: string, enabled = true) =>
+    useQuery({
+        queryKey: clubKeys.modules(clubId ?? ""),
+        queryFn: () => club.admin.modules(clubId!),
+        enabled: enabled && Boolean(clubId),
+    });
+
 /** GET /clubs/:id/sanctions/ (members.kick) */
 export const useSanctions = (clubId?: string, filters: SanctionFilters = {}, enabled = true) =>
     useQuery({

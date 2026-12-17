@@ -10,10 +10,11 @@ import { isRouteActive } from "@/utils/route";
 import React from "react";
 import Menu from "@/shared/components/menu";
 import { RestrictedAccess, useClubAccess } from "@/features/club/access";
+import type { ClubConfigOutletContext } from "@/features/club/context/club-layout-context";
 
 const ClubConfigLayout = () => {
   const isMobile = useIsMobile();
-  const { slug } = useParams();
+  const { slug = "" } = useParams();
   const location = useLocation();
   const { data: club, isPending } = useClub(slug);
   const basePath = paths.private.club.config(slug);
@@ -35,8 +36,8 @@ const ClubConfigLayout = () => {
     return null;
   }
 
-  // Non-members don't learn the area exists.
-  if (!access.canOpenConfig) {
+  // Non-members (and a missing club) don't learn the area exists.
+  if (!club || !access.canOpenConfig) {
     return (
       <EmptyState
         title="Not found"
@@ -47,7 +48,7 @@ const ClubConfigLayout = () => {
 
   // Config access, but not to this section: keep the menu, block the page.
   const content = access.canAccessPath(location.pathname) ? (
-    <Outlet context={{ club }} />
+    <Outlet context={{ club } satisfies ClubConfigOutletContext} />
   ) : (
     <RestrictedAccess />
   );

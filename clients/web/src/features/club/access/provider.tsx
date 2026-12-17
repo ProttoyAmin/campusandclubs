@@ -6,6 +6,8 @@ import {
     canAccessSection,
     clubCan,
     clubCanAny,
+    clubCanIn,
+    hasUnitRole,
     canOpenConfig,
     isClubAdmin,
     type ClubAccessSubject,
@@ -19,6 +21,10 @@ export interface ClubAccess {
     canOpenConfig: boolean;
     can: (permission: ClubPermission) => boolean;
     canAny: (...permissions: ClubPermission[]) => boolean;
+    /** `can`, or granted inside this unit by a unit role (lead included). */
+    canIn: (permission: ClubPermission, unitId: number | string) => boolean;
+    /** Leads a unit or holds a unit role somewhere. */
+    hasUnitRole: boolean;
     canAccessSection: (section: ClubConfigSectionKey) => boolean;
     canAccessPath: (pathname: string) => boolean;
 }
@@ -44,6 +50,8 @@ export function ClubAccessProvider({
             canOpenConfig: canOpenConfig(subject),
             can: (permission) => clubCan(subject, permission),
             canAny: (...list) => clubCanAny(subject, list),
+            canIn: (permission, unitId) => clubCanIn(subject, permission, unitId),
+            hasUnitRole: hasUnitRole(subject),
             canAccessSection: (section) => canAccessSection(subject, section),
             canAccessPath: (pathname) => canAccessConfigPath(subject, pathname),
         };

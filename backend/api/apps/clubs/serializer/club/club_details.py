@@ -1,6 +1,6 @@
-from apps.clubs.models.club.club import _ALLOWED_JOIN_MODES
+from apps.clubs.models.club.club import _ALLOWED_ACCESS
 from django.core.exceptions import ValidationError
-from apps.clubs.models import JoinMode, ClubAccess
+from apps.clubs.models import ClubAccess
 from apps.clubs.models import MembershipScope
 from apps.clubs.models import Visibility
 from apps.clubs.dtos.club_create import ClubCreateDTO
@@ -12,6 +12,7 @@ from rest_framework.request import Request
 
 from apps.clubs.models import Club, Membership, Role, ClubPreference
 from apps.accounts.models import User
+from apps.accounts.serializers.user.profile import UserMinimalSerializer
 from apps.clubs.serializer.membership.m_serializers import MembershipApplicationSerializer
 from apps.clubs.models.permission import ClubPermission
 
@@ -47,18 +48,9 @@ class ClubUpdateSerializer(serializers.ModelSerializer):
         model = Club
         fields = [
             'privacy',
-            'join_mode', 'status', 'scope',
+            'access', 'status', 'scope',
         ]
         partial = True
-
-
-class ClubPrivacyJoinModeUpdateSerializer(serializers.Serializer):
-    privacy = serializers.ChoiceField(choices=Visibility.choices)
-    access = serializers.ChoiceField(choices=ClubAccess.choices)
-
-
-class ClubScopeUpdateSerializer(serializers.Serializer):
-    scope = serializers.ChoiceField(choices=MembershipScope.choices)
 
 
 class ClubDetailSerializer(serializers.ModelSerializer):
@@ -72,6 +64,10 @@ class ClubDetailSerializer(serializers.ModelSerializer):
     user_role = serializers.SerializerMethodField()
 
     me_permissions = serializers.SerializerMethodField()
+    # Modules that are on ("applications", "interviews", "leave_requests", "units")
+    modules = serializers.SerializerMethodField()
+    # unit id -> what the viewer may do there beyond me_permissions (units on only)
+    me_unit_permissions = serializers.SerializerMethodField()
     is_member = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
     avatar = serializers.SerializerMethodField()
@@ -81,6 +77,9 @@ class ClubDetailSerializer(serializers.ModelSerializer):
     is_public = serializers.SerializerMethodField()
     application = serializers.SerializerMethodField()
     preferences = ClubPreferenceSerializer()
+    has_applied = serializers.SerializerMethodField()
+    has_withdrawn = serializers.SerializerMethodField()
+    is_rejected = serializers.SerializerMethodField()
 
     url = serializers.SerializerMethodField()
     members_url = serializers.SerializerMethodField()
@@ -94,8 +93,8 @@ class ClubDetailSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'origin', 'slug', 'about', 'avatar', 'banner', 'media', 'privacy',
             'is_public', 'allow_public_posts', 'rules', 'owner', 'owner_details',
-            'total_members', 'total_posts', 'total_events', 'join_mode', 'access', 'status', 'scope', 'category', 'application',
-            'user_role', 'me_permissions', 'is_member', 'is_owner', 'preferences',
+            'total_members', 'total_posts', 'total_events', 'access', 'status', 'scope', 'category', 'application', 'has_applied', 'has_withdrawn', 'is_rejected',
+            'user_role', 'me_permissions', 'me_unit_permissions', 'modules', 'is_member', 'is_owner', 'preferences',
             'url', 'members_url', 'posts_url', 'events_url', 'leave_url', 'join_url',
             'created_at', 'updated_at', 'active_since', 'archived_at', 'suspended_at',
         ]
@@ -105,14 +104,9 @@ class ClubDetailSerializer(serializers.ModelSerializer):
             return self.context.get('request')
         return None
 
-    def get_owner_details(self, obj: Club) -> OwnerDetails:
+    def get_owner_details(self, obj: Club) -> UserMinimalSerializer:
         owner: User = obj.owner
-        profile_picture_url: str | None = owner.avatar if owner.avatar else None
-        return {
-            'id': owner.id,
-            'username': owner.username,
-            'profile_picture': profile_picture_url,
-        }
+        return UserMinimalSerializer(owner, context=self.context).data
 
     def get_origin(self, obj: Club):
         if obj.origin:
@@ -131,6 +125,26 @@ class ClubDetailSerializer(serializers.ModelSerializer):
         member = obj.memberships.filter(
             user=request.user).select_related('club').first()
         return member.user_permissions() if member else []
+
+    def get_me_unit_permissions(self, obj: Club) -> dict[str, list[str]]:
+        from apps.clubs import units as unit_rules
+        from apps.clubs.modules import is_enabled
+        from apps.clubs.permission_registry import Module
+
+        request = self._get_request()
+        if not (request and request.user.is_authenticated) or not is_enabled(obj, Module.UNITS):
+            return {}
+        member = obj.memberships.filter(
+            user=request.user, left_at__isnull=True).select_related('club').first()
+        if member is None:
+            return {}
+        units = obj.units.filter(
+            archived_at__isnull=True).select_related('parent')
+        return {str(k): v for k, v in unit_rules.permissions_by_unit(member, units).items()}
+
+    def get_modules(self, obj: Club) -> list[str]:
+        from apps.clubs.modules import enabled_modules
+        return sorted(enabled_modules(obj))
 
     def get_is_owner(self, obj: Club) -> bool:
         request = self._get_request()
@@ -255,3 +269,43 @@ class ClubDetailSerializer(serializers.ModelSerializer):
                 'status': None
             }
         return MembershipApplicationSerializer(application).data
+
+    def get_has_applied(self, obj: Club) -> bool:
+        from core.policies.utils import current_user
+        from apps.clubs.repositories import MembershipApplicationRepository
+        from apps.clubs.serializer.membership import MembershipApplicationSerializer
+        request = self._get_request()
+        if not (request and request.user.is_authenticated):
+            return False
+
+        application = MembershipApplicationRepository().get_membership_application_for_user(
+            club=obj, applicant=current_user(request)
+        )
+
+        return application is not None and application.status == 'pending'
+
+    def get_has_withdrawn(self, obj: Club) -> bool:
+        from core.policies.utils import current_user
+        from apps.clubs.repositories import MembershipApplicationRepository
+        request = self._get_request()
+        if not (request and request.user.is_authenticated):
+            return False
+
+        has_withdrawn = MembershipApplicationRepository().has_application_withdrawn_by_user(
+            club=obj, applicant=current_user(request)
+        )
+
+        return has_withdrawn
+
+    def get_is_rejected(self, obj: Club) -> bool:
+        from core.policies.utils import current_user
+        from apps.clubs.repositories import MembershipApplicationRepository
+        request = self._get_request()
+        if not (request and request.user.is_authenticated):
+            return False
+
+        is_rejected = MembershipApplicationRepository().is_application_rejected_for_user(
+            club=obj, applicant=current_user(request)
+        )
+
+        return is_rejected

@@ -1,5 +1,5 @@
 
-import { applicationClient } from "../../http/applications.http";
+import { applicationClient, type ApplicationReviewPayload } from "../../http/applications.http";
 
 
 export class ClubApplicationsService {
@@ -21,6 +21,12 @@ export class ClubApplicationsService {
 
     async approve(clubId: string, applicationID: string) {
         const response = await this.applicationClient.approveApplication(clubId, applicationID);
+        return response.data;
+    }
+
+    /** Approve, interview or reject many applications at once. */
+    async review(clubId: string, data: ApplicationReviewPayload) {
+        const response = await this.applicationClient.review(clubId, data);
         return response.data;
     }
 

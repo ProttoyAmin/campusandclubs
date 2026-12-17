@@ -47,9 +47,15 @@ class AppUser(HttpUser):
 
     # ---- shared actions ------------------------------------------------
 
-    def read_feed(self, page: int = 1):
+    def read_feed(self, page: int = 1, source: str = "feed"):
         body = self.api.get("/posts/feed/", name="posts: feed", params={"page": page})
         self.remember_posts(body)
+        self.saw(ids_in(body)[:8], source)
+
+    def saw(self, post_ids: list[str], source: str = "feed"):
+        """What the browser sends for posts that stayed on screen (post:view)."""
+        if post_ids:
+            self.socket.send("post:view", {"items": [{"id": pid, "source": source} for pid in post_ids]})
 
     def remember_posts(self, body):
         found = ids_in(body)

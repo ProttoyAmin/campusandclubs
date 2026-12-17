@@ -49,12 +49,18 @@ export type SendEmailDialogState = {
     submit: () => void;
 };
 
+/** What the dialog needs of a member. */
+export type EmailableMember = Pick<Member, "username"> & { id: string | number; email?: string | null };
+
 type SendMemberEmailDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     clubSlug: string;
     /** The members the email goes to (they become the To list). */
-    members: Member[];
+    members: EmailableMember[];
+    /** Send as a unit email: the server checks the members are in these
+     * units, so a unit lead can email their unit. */
+    unitIds?: number[];
     sender?: { name: string; email?: string };
     /** Called after the email is queued; the dialog closes itself. */
     onSent?: (email: ClubEmail) => void;
@@ -67,6 +73,7 @@ export function SendMemberEmailDialog({
     onOpenChange,
     clubSlug,
     members,
+    unitIds,
     sender,
     onSent,
     renderHeader,
@@ -104,6 +111,7 @@ export function SendMemberEmailDialog({
                 subject: values.subject,
                 body: values.body,
                 member_ids: values.to,
+                ...(unitIds?.length ? { unit_ids: unitIds } : {}),
                 cc: values.cc,
                 bcc: values.bcc,
             });

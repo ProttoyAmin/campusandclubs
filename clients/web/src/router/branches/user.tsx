@@ -69,6 +69,12 @@ export const userBranch: RouteNode[] = [
         ],
     },
     {
+        id: "user-profile-post-activity",
+        path: routes.user.private.profile.posts.activity,
+        page: () => import("@/features/posts/pages/post-activity"),
+        meta: { title: pageTitle("Post activity") },
+    },
+    {
         id: "user-profile-post",
         path: routes.user.private.profile.posts.detail,
         page: () => import("@/features/user/pages/private/posts/post-detail"),

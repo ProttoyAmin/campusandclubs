@@ -7,7 +7,7 @@ from django.core.files.uploadedfile import UploadedFile
 
 from apps.institutes.models import Institute
 from apps.clubs.models.club.department_templates import DepartmentTemplate
-from apps.clubs.models import JoinMode, Visibility, MembershipScope, ClubAccess
+from apps.clubs.models import ClubAccess, Visibility, MembershipScope
 
 
 @dataclass(frozen=True)
@@ -23,7 +23,7 @@ class ClubCreateAttrs(TypedDict):
     about: str
     privacy: Visibility
     scope: MembershipScope
-    join_mode: JoinMode
+    access: ClubAccess
     origin: Optional[Institute]
     departments: list[DepartmentTemplate]
     avatar: Optional[UploadedFile]
@@ -36,11 +36,12 @@ class ClubCreateDTO:
     about: str
     privacy: Visibility
     scope: MembershipScope
-    join_mode: JoinMode
+    access: ClubAccess
     origin: Optional[Institute]
     departments: list[DepartmentTemplate]
     avatar: Optional[UploadedFile]
     banner: Optional[UploadedFile]
+    preset: str = "simple"
 
     @classmethod
     def from_validated_data(cls, data: dict) -> "ClubCreateDTO":
@@ -49,18 +50,19 @@ class ClubCreateDTO:
             about=data.get("about", ""),
             privacy=data["privacy"],
             scope=data["scope"],
-            join_mode=data["join_mode"],
+            access=data["access"],
             origin=data.get("origin"),
             departments=data.get("department_templates", []),
             avatar=data.get("avatar"),
             banner=data.get("banner"),
+            preset=data.get("preset") or "simple",
         )
 
 
 @dataclass(frozen=True)
 class ClubUpdateSettingsDTO:
     privacy: Visibility
-    join_mode: JoinMode
+    access: ClubAccess
     scope: MembershipScope
     status: ClubStatus
 
@@ -68,7 +70,7 @@ class ClubUpdateSettingsDTO:
     def from_validated_data(cls, data: dict) -> "ClubUpdateSettingsDTO":
         return cls(
             privacy=data["privacy"],
-            join_mode=data["join_mode"],
+            access=data["access"],
             scope=data["scope"],
             status=data["status"],
         )
@@ -76,11 +78,5 @@ class ClubUpdateSettingsDTO:
     @classmethod
     def for_club(cls, club, data: dict) -> "ClubUpdateSettingsDTO":
         """The club's current settings with `data` (a partial update) applied."""
-        current = {f: getattr(club, f) for f in ("privacy", "join_mode", "scope", "status")}
+        current = {f: getattr(club, f) for f in ("privacy", "access", "scope", "status")}
         return cls.from_validated_data({**current, **data})
-
-
-@dataclass(frozen=True)
-class ClubPrivacyJoinModeDTO:
-    privacy: Visibility
-    access: ClubAccess

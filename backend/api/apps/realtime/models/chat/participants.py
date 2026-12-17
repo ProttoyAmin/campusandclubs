@@ -32,9 +32,12 @@ class ChatParticipant(models.Model):
     archived_at = models.DateTimeField(null=True, blank=True)
     # Manually marked as unread from the chat list.
     marked_unread = models.BooleanField(default=False)
-    # "Delete chat" for me: hide everything before this moment. The chat comes
-    # back to the inbox when a newer message arrives.
+    # History before this moment is hidden for me ("Clear conversation" and
+    # "Delete conversation" both set it).
     cleared_at = models.DateTimeField(null=True, blank=True)
+    # "Delete conversation" for me: the chat leaves my inbox until a newer
+    # message arrives. Clearing keeps it in the inbox (empty).
+    hidden_at = models.DateTimeField(null=True, blank=True)
 
     # Read watermark: created_at of the newest message this user has seen.
     last_read_at = models.DateTimeField(null=True, blank=True)

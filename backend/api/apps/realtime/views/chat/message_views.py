@@ -57,6 +57,8 @@ class MessageListView(MessageAPIView):
             cursor=parse_uuid(params.get("cursor")),
             before=str(params.get("before", "true")).lower() not in ("0", "false", "no"),
             limit=limit,
+            # ?kind=media: only messages with attachments (the chat's media page)
+            kind=params.get("kind") or None,
         )
         messages = service(MessageService, request).list_messages(dto)
         return ApiResponse(data=MessageSerializer(messages, many=True, context=self.ctx(request)).data,

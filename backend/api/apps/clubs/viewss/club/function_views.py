@@ -15,6 +15,7 @@ from rest_framework.request import Request
 
 from core import pagination
 from apps.clubs.models import ClubPermission
+from apps.clubs.modules import enabled_modules
 from apps.clubs.permission_registry import grouped as permission_groups
 from apps.clubs.serializer.club.club import ClubSerializer
 from apps.clubs.services.club.club_service import ClubService
@@ -72,8 +73,9 @@ def get_club_permissions(request: Request, pk: str) -> response.Response:
             {"id": p.id, "codename": p.codename, "name": p.name, "weight": p.weight}
             for p in club_permissions
         ],
-        # Tier -> permissions, with descriptions and what each implies (for the role editor)
-        "groups": permission_groups(),
+        # Tier -> permissions, with descriptions, what each implies, where it
+        # can be granted (scopes) and its module. Modules that are off are left out.
+        "groups": permission_groups(modules=enabled_modules(club)),
     })
 
 
@@ -84,12 +86,14 @@ def get_club_permissions(request: Request, pk: str) -> response.Response:
 @api_view(["GET"])
 @permission_classes([PublicRead])
 def list_posts(request: Request, pk: str) -> response.Response:
-    """GET /clubs/<pk>/posts/?media=True -> posts for anyone who can view the club."""
+    """GET /clubs/<pk>/posts/?media=True&unit=<id> -> posts for anyone who can view the club."""
     from apps.posts.serializer.post_serializers import PostSerializer
 
     service = ClubService.from_request(request)
     club = service.get_club(pk)
-    posts = service.list_posts(club, media_only=request.query_params.get("media", "False") == "True")
+    unit = request.query_params.get("unit")
+    posts = service.list_posts(club, media_only=request.query_params.get("media", "False") == "True",
+                               unit_id=int(unit) if unit and unit.isdigit() else None)
 
     paginator = pagination.StandardResultsSetPagination()
     page = paginator.paginate_queryset(posts, request)

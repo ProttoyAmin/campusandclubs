@@ -55,13 +55,28 @@ class MembershipAwarePolicy(Policy[ActorT, RecordT]):
     def is_member(self) -> bool:
         return self.membership is not None
 
+    def module_off(self, permission: PermissionCodename | str) -> str | None:
+        """The label of the permission's module when that module is off for
+        the club, else None. Applies to the owner too."""
+        definition = REGISTRY.get(str(permission))
+        if definition is None or definition.module is None or self.club is None:
+            return None
+        from apps.clubs.modules import is_enabled
+        return None if is_enabled(self.club, definition.module) else definition.module.label
+
     def has_permission(self, permission: str) -> bool:
+        if self.module_off(permission):
+            return False
         if self.is_owner:
             return True
         return bool(self.membership and self.membership.has_permission(permission))
 
     def require(self, permission: PermissionCodename | str, reason: str | None = None) -> Decision:
-        """Allowed for the owner, or a member holding `permission` (directly or implied)."""
+        """Allowed for the owner, or a member holding `permission` (directly or
+        implied). Refused for everyone while the permission's module is off."""
+        module = self.module_off(permission)
+        if module:
+            return Decision(False, f"{module} is turned off for this club.")
         if self.is_owner:
             return Decision(True, "")
         if not self.is_member:

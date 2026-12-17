@@ -4,6 +4,8 @@ export {
     isClubAdmin,
     clubCan,
     clubCanAny,
+    clubCanIn,
+    hasUnitRole,
     canOpenConfig,
     canAccessSection,
     configSectionFor,

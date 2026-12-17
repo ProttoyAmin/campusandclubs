@@ -416,3 +416,57 @@ class WebhookTests(TestCase):
         self.assertEqual(inbound.text, "Hi there")
         self.assertEqual(inbound.in_reply_to, "<abc@x.test>")
         self.assertEqual(inbound._raw["data"]["email_id"], "in-1")
+
+
+@override_settings(EMAIL_DELIVERY_STRATEGY="console")
+class UnitEmailTests(TestCase):
+    """Phase 4: email a unit; a unit lead can email only their units."""
+
+    def setUp(self):
+        from apps.clubs import units as unit_rules
+        from apps.clubs.models import ClubUnit, ClubPreference, UnitMembership, RoleAssignment
+        self.owner = User.objects.create_user("uowner", "uowner@example.com", "pw")
+        self.club = Club.objects.create(name="Unit Mail Club", owner=self.owner)
+        ClubPreference.objects.create(club=self.club, units_enabled=True)
+        Membership.objects.create(user=self.owner, club=self.club)
+        self.m = {}
+        for name in ("lead", "a", "b", "c"):
+            u = User.objects.create_user(name, f"{name}@example.com", "pw")
+            self.m[name] = Membership.objects.create(user=u, club=self.club)
+        self.hr = ClubUnit.objects.create(club=self.club, name="HR")
+        self.sub = ClubUnit.objects.create(club=self.club, name="Recruiting", parent=self.hr)
+        self.media = ClubUnit.objects.create(club=self.club, name="Media")
+        for name, unit in (("lead", self.hr), ("a", self.hr), ("b", self.sub), ("c", self.media)):
+            UnitMembership.objects.create(membership=self.m[name], unit=unit)
+        RoleAssignment.objects.create(membership=self.m["lead"], role=unit_rules.lead_role_for(self.club),
+                                      unit=self.hr)
+        self.url = f"/api/v1/communications/clubs/{self.club.slug}/emails/"
+
+    def send(self, user, **payload):
+        client = APIClient()
+        client.force_authenticate(user)
+        with mock.patch("apps.communications.services.email.email_service.get_email_strategy",
+                        return_value=LocmemStrategy()), self.captureOnCommitCallbacks(execute=True):
+            return client.post(self.url, {"subject": "Hi", "body": "Unit news", **payload}, format="json")
+
+    def test_owner_emails_a_unit_and_its_subunits(self):
+        r = self.send(self.owner, unit_ids=[self.hr.pk])
+        self.assertEqual(r.status_code, 201, r.content)
+        email = Email.objects.get(id=r.json()["data"]["id"])
+        self.assertEqual(sorted(email.recipients.values_list("address", flat=True)),
+                         ["a@example.com", "b@example.com", "lead@example.com"])
+        self.assertEqual(email.audience["kind"], "units")
+
+    def test_lead_emails_only_their_units(self):
+        lead = self.m["lead"].user
+        self.assertEqual(self.send(lead).status_code, 403)
+        self.assertEqual(self.send(lead, unit_ids=[self.media.pk]).status_code, 403)
+        r = self.send(lead, unit_ids=[self.sub.pk])
+        self.assertEqual(r.status_code, 201, r.content)
+        # chosen members must be inside the units
+        r = self.send(lead, unit_ids=[self.hr.pk], member_ids=[str(self.m["c"].pk)])
+        self.assertEqual(r.status_code, 400)
+        # the lead sees their own emails
+        client = APIClient()
+        client.force_authenticate(lead)
+        self.assertEqual(client.get(self.url).status_code, 200)

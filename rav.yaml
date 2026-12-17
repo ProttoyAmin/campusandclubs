@@ -9,8 +9,11 @@ scripts:
 
   superuser: cd backend/api && uv run python manage.py createsuperuser
 
+  createsuperuser: cd backend/api && uv run python manage.py createsuperuser --noinput || echo "Admin user already exists, skipping..."
+
   backend:check: cd backend/api && uv run python manage.py check
   backend:shell: cd backend/api && uv run python manage.py shell
+  backend:celery: cd backend/api && uv run celery -A core worker -l info --pool=solo
 
   backend:migrations: cd backend/api && uv run python manage.py makemigrations
   backend:build:migrations: cd backend/api && $env:DEBUG="False"; uv run python manage.py makemigrations
@@ -29,3 +32,5 @@ scripts:
   angular: cd clients/v1/web && pnpm exec ng
   angular:serve: cd clients/v1/web && pnpm exec ng serve
   angular:build: cd clients/v1/web && pnpm exec ng build
+
+  locust: cd tools/loadtest/ && uv run locust

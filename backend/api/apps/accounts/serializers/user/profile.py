@@ -40,10 +40,16 @@ def _media_list_field():
 
 # The component institutes' InstituteAffiliateForUserSerializer produces
 # (referenced by name: importing it here would be circular).
-_AFFILIATION_LIST = {"type": "array", "items": {"$ref": "#/components/schemas/InstituteAffiliateForUser"}}
+_AFFILIATION_LIST = {"type": "array", "items": {
+    "$ref": "#/components/schemas/InstituteAffiliateForUser"}}
 
 
-def _avatar(obj: models.User) -> str | None:
+def _avatar(obj: models.User, context: dict[str, Any] | None = None) -> str | None:
+    # A list serializer may have loaded every avatar on the page at once
+    # (see prime_users below); otherwise one query for this user.
+    primed = (context or {}).get("_avatars")
+    if primed is not None and obj.pk in primed:
+        return primed[obj.pk] or obj.avatar
     from apps.media.selectors import current_media_url
     return current_media_url(obj, "avatar") or obj.avatar
 
@@ -67,14 +73,69 @@ def _visible_status(context: dict[str, Any] | None, obj: models.User) -> str | N
     return obj.status if allowed else None
 
 
-def _is_following(follower: models.User, following: models.User) -> bool:
+def _primed_follow(context: dict[str, Any] | None, follower: models.User, following: models.User):
+    """(True, status) when prime_users loaded this pair, else (False, None)."""
+    ctx = context or {}
+    covered = ctx.get("_follow_primed")
+    if covered and (follower.pk in covered or following.pk in covered):
+        return True, ctx.get("_follows", {}).get((follower.pk, following.pk))
+    return False, None
+
+
+def _is_following(follower: models.User, following: models.User, context: dict[str, Any] | None = None) -> bool:
+    known, status = _primed_follow(context, follower, following)
+    if known:
+        return status == "accepted"
     from apps.connections.models import Follow
     return Follow.is_following(follower, following)
 
 
-def _follow_status(follower: models.User, following: models.User) -> Any | None:
+def _follow_status(follower: models.User, following: models.User, context: dict[str, Any] | None = None) -> Any | None:
+    known, status = _primed_follow(context, follower, following)
+    if known:
+        return status
     from apps.connections.models import Follow
     return Follow.get_follow_status(follower, following)
+
+
+def prime_users(context: dict[str, Any], users: Any) -> None:
+    """Load, for a page of users, what UserMinimalSerializer would otherwise
+    query one user at a time: the viewer's follows both ways and avatars."""
+    from django.contrib.contenttypes.models import ContentType
+    from django.db.models import Q
+
+    from apps.connections.models import Follow
+    from apps.media.models import Media
+    from apps.media.models.enums import MediaStatus
+
+    users = {u.pk: u for u in users if u is not None}
+    if not users:
+        return
+    viewer = viewer_from(context)
+    if viewer is not None:
+        follows = context.setdefault("_follows", {})
+        rows = Follow.objects.filter(
+            Q(follower=viewer, following_id__in=users) | Q(
+                following=viewer, follower_id__in=users)
+        ).values_list("follower_id", "following_id", "status")
+        for follower_id, following_id, status in rows:
+            follows[(follower_id, following_id)] = status
+        context.setdefault("_follow_primed", set()).update(users)
+
+    avatars = context.setdefault("_avatars", {})
+    todo = [pk for pk in users if pk not in avatars]
+    if todo:
+        ct = ContentType.objects.get_for_model(models.User)
+        rows = (Media.objects.filter(content_type=ct, object_id__in=[str(pk) for pk in todo], role="avatar",
+                                     removed_at__isnull=True, status=MediaStatus.READY)
+                .order_by("object_id", "-uploaded_at", "-id"))
+        by_id = {str(pk): pk for pk in todo}
+        for pk in todo:
+            avatars[pk] = None
+        for media in rows:
+            pk = by_id.get(media.object_id)
+            if pk is not None and avatars.get(pk) is None:
+                avatars[pk] = media.delivery_url
 
 
 class UserSessionSerializer(serializers.ModelSerializer):
@@ -137,21 +198,21 @@ class UserMinimalSerializer(UnavailableUserMixin, HideFromVisitorsMixin, seriali
         return _visible_status(self.context, obj)
 
     def get_avatar(self, obj: models.User) -> str | None:
-        return _avatar(obj)
+        return _avatar(obj, self.context)
 
     def get_is_following(self, obj: models.User) -> bool:
         """Does the viewer follow this user?"""
         viewer = _other_viewer(self.context, obj)
-        return _is_following(viewer, obj) if viewer else False
+        return _is_following(viewer, obj, self.context) if viewer else False
 
     def get_is_followed_by(self, obj: models.User) -> bool:
         """Does this user follow the viewer?"""
         viewer = _other_viewer(self.context, obj)
-        return _is_following(obj, viewer) if viewer else False
+        return _is_following(obj, viewer, self.context) if viewer else False
 
     def get_follow_status(self, obj: models.User) -> Any | None:
         viewer = _other_viewer(self.context, obj)
-        return _follow_status(viewer, obj) if viewer else None
+        return _follow_status(viewer, obj, self.context) if viewer else None
 
 
 class UserProfileSerializer(HideFromVisitorsMixin, serializers.ModelSerializer):

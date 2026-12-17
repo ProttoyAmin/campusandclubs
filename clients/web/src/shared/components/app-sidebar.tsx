@@ -14,7 +14,8 @@ import {
 } from "design/components/ui/sidebar";
 import ResponsiveDialog from "./responsive-dialog";
 import ClubCreateForm from "@/features/club/forms/create-club-form";
-import type { ClubCreateRequestWritable, ClubDetail } from "@campus/api";
+import type { ClubCreatePayload } from "@/features/club/types";
+import type { ClubDetail } from "@campus/api";
 import {
   useClubs,
   useDepartmentTemplates,
@@ -54,7 +55,7 @@ export function AppSidebarLoadingSkeleton() {
 
 
 
-export type ClubCreateRequestWritableExtended = ClubCreateRequestWritable & {
+export type ClubCreateRequestWritableExtended = ClubCreatePayload & {
   scope: Scope;
 };
 

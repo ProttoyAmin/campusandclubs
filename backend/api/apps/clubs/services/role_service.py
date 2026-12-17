@@ -131,11 +131,42 @@ class RoleService(PolicyMixin[ClubPolicy, Club], BaseService[Role, RoleRepositor
                 f'"{role.name}" ranks the same as or higher than your highest role.'
             )
 
+    @staticmethod
+    def grantable_codenames(actor: Membership) -> frozenset[str]:
+        """What the actor may put on a role: everything their club-wide roles
+        grant or imply (unit-only ones such as unit.lead included, so an
+        Administrator can edit a Lead role), limited to modules that are on."""
+        from apps.clubs.modules import enabled_modules
+        from apps.clubs.permission_registry import REGISTRY, expand, is_available
+        modules = enabled_modules(actor.club)
+        if actor.is_owner:
+            return frozenset(c for c in REGISTRY if is_available(c, modules))
+        granted = expand(actor.permission_queryset().values_list("codename", flat=True))
+        return frozenset(c for c in granted if is_available(c, modules))
+
+    @staticmethod
+    def ensure_fits_scope(scope: str, permissions: Iterable[ClubPermission]) -> None:
+        """A club-wide role can't hold unit-only permissions, and a unit role
+        can't hold club-only ones (kick, ban, settings...)."""
+        from apps.clubs.models.role_assignment import RoleScope
+        from apps.clubs.permission_registry import REGISTRY, Scope
+        if scope == RoleScope.ANY:
+            return
+        needed = Scope.UNIT if scope == RoleScope.UNIT else Scope.CLUB
+        wrong = sorted(
+            p.codename for p in permissions
+            if p.codename in REGISTRY and needed not in REGISTRY[p.codename].scopes
+        )
+        if wrong:
+            where = "inside a unit" if needed is Scope.UNIT else "club-wide"
+            raise ValidationError(
+                f"These permissions can't be given {where}: {', '.join(wrong)}.")
+
     def ensure_can_grant(self, actor: Membership, permissions: Iterable[ClubPermission]) -> None:
         """Actor may only hand out permissions they have."""
         missing = sorted(
             {p.codename for p in permissions} -
-            set(actor.get_permission_codenames())
+            set(self.grantable_codenames(actor))
         )
         if missing:
             raise PermissionDenied(
@@ -160,14 +191,28 @@ class RoleService(PolicyMixin[ClubPolicy, Club], BaseService[Role, RoleRepositor
         actor = self.actor_membership(club)
         self.ensure_can_manage_roles(actor)
 
+        from apps.clubs.models.role_assignment import RoleScope
+        from apps.clubs.modules import is_enabled
+        from apps.clubs.permission_registry import Module
+
+        scope = data.get('scope') or RoleScope.CLUB
+        if scope not in RoleScope.values:
+            raise ValidationError({'scope': f'Pick one of: {", ".join(RoleScope.values)}.'})
+        if scope != RoleScope.CLUB and not is_enabled(club, Module.UNITS):
+            raise ValidationError({'scope': 'Unit roles need the Units module. Turn it on in Settings > Modules.'})
+        if scope == RoleScope.UNIT and data.get('is_default'):
+            raise ValidationError({'is_default': 'A unit role can\'t be given to everyone who joins.'})
+
         permissions = list(data.get('permissions', []))
         self.ensure_can_grant(actor, permissions)
+        self.ensure_fits_scope(scope, permissions)
 
         role = self.repository.create(
             club=club,
             name=data['name'].strip(),
             color=data.get('color'),
             is_default=data.get('is_default', False),
+            scope=scope,
         )
         role.permissions.set(permissions)
         self.ensure_below_actor(actor, role)  # raising rolls the create back
@@ -178,6 +223,8 @@ class RoleService(PolicyMixin[ClubPolicy, Club], BaseService[Role, RoleRepositor
         actor = self.actor_membership(role.club)
         self.ensure_can_manage_role(actor, role)
 
+        if data.get('is_default') and role.scope == 'unit':
+            raise ValidationError({'is_default': 'A unit role can\'t be given to everyone who joins.'})
         for field in ('name', 'color', 'is_default'):
             if field in data:
                 setattr(role, field, data[field].strip()
@@ -195,6 +242,7 @@ class RoleService(PolicyMixin[ClubPolicy, Club], BaseService[Role, RoleRepositor
             # Granting needs the permission; removing one you lack is also blocked
             self.ensure_can_grant(
                 actor, changed + list(ClubPermission.objects.filter(pk__in=removed)))
+            self.ensure_fits_scope(role.scope, changed)
             role.permissions.set(new_permissions)
 
         self.ensure_below_actor(actor, role)
@@ -209,6 +257,10 @@ class RoleService(PolicyMixin[ClubPolicy, Club], BaseService[Role, RoleRepositor
         if role.is_everyone:
             raise ValidationError(
                 "@everyone is given to every member automatically.")
+        from apps.clubs.models.role_assignment import RoleScope
+        if role.scope == RoleScope.UNIT:
+            raise ValidationError(
+                f'"{role.name}" is a unit role. It can only be given inside a unit.')
 
         actor = self.actor_membership(club)
         self.ensure_can_manage_role(actor, role, assigning=True)
@@ -237,6 +289,44 @@ class RoleService(PolicyMixin[ClubPolicy, Club], BaseService[Role, RoleRepositor
             assigned.append(str(member.user.id))
 
         return {'assigned': assigned, 'already_had': already_had}
+
+    @transaction.atomic
+    def unassign_role(self, club_pk: str, role_id: str, member_ids: list) -> dict[str, list[str]]:
+        """Take a role away from members (user ids). Same rules as giving it:
+        roles.assign, the role below your highest one, and each member below
+        you (you may drop your own roles)."""
+        club = get_object_or_404(Club, pk=club_pk, deleted_at__isnull=True)
+        role = get_object_or_404(Role, pk=role_id, club=club)
+
+        if role.is_everyone:
+            raise ValidationError("@everyone can't be taken away from members.")
+
+        actor = self.actor_membership(club)
+        self.ensure_can_manage_role(actor, role, assigning=True)
+
+        unique_ids = {str(i) for i in member_ids}
+        members = list(
+            self.membership_repo.filter(
+                club=club, user__id__in=unique_ids, left_at__isnull=True
+            ).select_related('club', 'user')
+        )
+        if len(members) != len(unique_ids):
+            raise ValidationError("Some selected users aren't members of this club.")
+
+        removed: list[str] = []
+        did_not_have: list[str] = []
+        for member in members:
+            if member.pk != actor.pk and not actor.is_owner and not actor.outranks(member):
+                raise PermissionDenied(
+                    f"You can't change roles of {member.user.username}: they rank the same as or higher than you."
+                )
+            if not member.roles.filter(pk=role.pk).exists():
+                did_not_have.append(str(member.user.id))
+                continue
+            member.roles.remove(role)  # the club-wide RoleAssignment follows (signals.py)
+            removed.append(str(member.user.id))
+
+        return {'removed': removed, 'did_not_have': did_not_have}
 
     def delete_role(self, club_pk: str, role_id: str):
         club = get_object_or_404(Club, pk=club_pk, deleted_at__isnull=True)

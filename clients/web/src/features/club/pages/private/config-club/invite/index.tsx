@@ -1,4 +1,4 @@
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubInvites } from "@/features/club/hooks/club.hooks";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -77,7 +77,7 @@ const EMPTY_DRAFT: InviteDraft = {
 
 const Invites = () => {
     const isMobile = useIsMobile();
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const { can } = useClubAccess();
     // invites.manage: see every invite, pause and revoke them.
     const canManage = can("invites.manage");
@@ -345,7 +345,7 @@ const Invites = () => {
 
     return (
         <div>
-            {canManage && invites?.data?.results.length > 0 ? (
+            {canManage && (invites?.data?.results.length ?? 0) > 0 ? (
                 <>
                     <div className="flex justify-end p-2 gap-2">
                         <Button

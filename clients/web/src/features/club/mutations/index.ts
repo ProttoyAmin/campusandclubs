@@ -13,9 +13,7 @@
  *      components/header.tsx, components/sidebar.tsx, shared/components/app-sidebar.tsx
  *  useUpdateClub(slug).update(id)            -> useUpdateClubMutation(id, slug)
  *      features/club/pages/private/config-club/settings-page.tsx
- *  useUpdateClub(slug).updatePrivacyJoinMode -> useUpdateClubPrivacyMutation(id, slug)
  *      DONE (c-settings/privacy.tsx); old hook removed
- *  useUpdateClub(slug).updateScope           -> useUpdateClubScopeMutation(id, slug)
  *      (no caller found)
  *  useUpdateClub(slug).leave(id)             -> useLeaveClubMutation(id, slug)
  *      features/club/components/layout/layout-header.tsx
@@ -51,3 +49,4 @@ export * from "./role.mutations";
 export * from "./application.mutations";
 export * from "./admin.mutations";
 export * from "./email.mutations";
+export * from "./units.mutations";

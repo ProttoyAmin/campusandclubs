@@ -6,6 +6,8 @@ export const userRoutes = {
       posts: {
         list: "/@/:username/posts/",
         detail: "/@/:username/posts/:postId/",
+        /** Who liked / reposted / quoted it; :tab is likes | reposts | quotes. */
+        activity: "/@/:username/posts/:postId/activity/:tab/",
       },
       reels: "/@/:username/reels/",
       reposts: "/@/:username/reposts/",

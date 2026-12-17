@@ -7,7 +7,6 @@ from client.api import ids_in
 
 from .base import AppUser
 
-POST_CT = "posts.post"
 
 
 class Browser(AppUser):
@@ -26,7 +25,7 @@ class Browser(AppUser):
         post = self.a_post()
         if post:
             self.api.get(f"/posts/{post}/", name="posts: detail")
-            self.api.get(f"/posts/{post}/comments/", name="posts: comments")
+            self.saw([post], "thread")
 
     @task(6)
     def open_profile(self):
@@ -54,5 +53,4 @@ class Browser(AppUser):
     def like(self):
         post = self.a_post()
         if post:
-            self.api.post("/activities/likes/toggle/", name="activities: like",
-                          json={"content_type": POST_CT, "object_id": post})
+            self.api.post(f"/posts/{post}/like/", name="posts: like")

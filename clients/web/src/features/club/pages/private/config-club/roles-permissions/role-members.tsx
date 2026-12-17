@@ -2,6 +2,8 @@ import { useRoleLayoutOutlet } from "@/features/club/context/club-layout-context
 import { Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import { paths } from "@/settings/routes";
 import {
     Avatar,
     AvatarImage,
@@ -13,7 +15,7 @@ import EmptyState from "@/shared/components/empty-state";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import AddMembersToRole from "../../../../components/club/add-members-to-role";
 import type { Member } from "@/features/club/http/membership.http";
-import { useAssignRoleMutation } from "@/features/club/mutations/role.mutations";
+import { useAssignRoleMutation, useUnassignRoleMutation } from "@/features/club/mutations/role.mutations";
 import { toast } from "design/components/ui/toast";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
 import { userLabel } from "@/utils/unavailable-user";
@@ -24,6 +26,8 @@ type MemberRow = {
     avatar: string | null | undefined;
     /** Draft only: membership id to drop from the selection. */
     draftId?: string;
+    /** Saved roles: the member's user id, to take the role away. */
+    userId?: string;
 };
 
 const RoleMembers = () => {
@@ -46,6 +50,7 @@ const RoleMembers = () => {
             key: String(m.id),
             username: userLabel(m.member),
             avatar: m.member.avatar,
+            userId: String(m.member.id),
         }));
     const color = (isDraft ? editedRole?.color : role?.color) ?? "transparent";
 
@@ -72,6 +77,17 @@ const RoleMembers = () => {
         },
     });
 
+    const unassignRole = useUnassignRoleMutation(club?.id ?? "", role?.id ?? "", club?.slug ?? "", {
+        onError: (error) => {
+            toast.add({ title: "Couldn't remove the role", description: apiErrorMessage(error), type: "error" });
+        },
+    });
+
+    const removeMember = (row: MemberRow) => {
+        if (row.draftId) removeDraftMember(row.draftId);
+        else if (row.userId && role) unassignRole.mutate([row.userId]);
+    };
+
     const closeDialog = () => {
         setPending([]);
         setOpen(false);
@@ -94,6 +110,22 @@ const RoleMembers = () => {
 
     const removeDraftMember = (id: string) =>
         setDraftMembers((current) => current.filter((m) => m.id !== id));
+
+    // A unit-only role is held inside a unit, so it's given from that unit.
+    if ((editedRole?.scope ?? role?.scope) === "unit") {
+        return (
+            <EmptyState
+                title="Given inside a unit"
+                description="This role only applies inside a unit. Open a unit on the Units page to give it to its members."
+            >
+                {club?.slug && (
+                    <Button variant="outline" render={<Link to={paths.private.club.units(club.slug)} />}>
+                        Go to Units
+                    </Button>
+                )}
+            </EmptyState>
+        );
+    }
 
     return (
         <div className="space-y-4">
@@ -183,9 +215,8 @@ const RoleMembers = () => {
                                 type="button"
                                 variant="ghost"
                                 size="icon"
-                                onClick={() =>
-                                    membership.draftId && removeDraftMember(membership.draftId)
-                                }
+                                onClick={() => removeMember(membership)}
+                                aria-label={`Remove ${membership.username} from this role`}
                             >
                                 <HugeiconsIcon icon={Cancel01Icon} className="size-5" />
                             </Button>

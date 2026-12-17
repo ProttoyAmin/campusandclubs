@@ -1,10 +1,8 @@
-import type { ClubCreateRequestWritable, PatchedClubDetailRequest } from "@campus/api";
-import type { Scope } from "validation/club";
 import type { AppError } from "@/settings/app/error";
 import type { APIError } from "@/shared/types/response";
 import { useFeatureMutation, type MutationOverrides } from "@/shared/query/define-mutation";
 import { club } from "../services/clubs";
-import type { ApplicationCreateRequest, ClubPrivacyUpdate } from "../http/club.http";
+import type { ApplicationCreateRequest, ClubCreatePayload, ClubSettingsUpdate } from "@/features/club/types";
 import type { ClubJoinErrorResponse } from "../types/club-join";
 import { clubKeys, externalKeys } from "../queries/keys";
 
@@ -16,11 +14,11 @@ type Data<F extends (...args: never[]) => unknown> = Awaited<ReturnType<F>>;
 
 /** Create a club. Replaces `useClubs().create`. */
 export function useCreateClubMutation(
-    overrides?: Overrides<Data<typeof club.create>, ClubCreateRequestWritable>,
+    overrides?: Overrides<Data<typeof club.create>, ClubCreatePayload>,
 ) {
     return useFeatureMutation(
         {
-            mutationFn: (data: ClubCreateRequestWritable) => club.create(data),
+            mutationFn: (data: ClubCreatePayload) => club.create(data),
             invalidates: () => [clubKeys.list(), externalKeys.me()],
         },
         overrides,
@@ -33,45 +31,11 @@ export function useCreateClubMutation(
 export function useUpdateClubMutation(
     clubId: string,
     slug: string,
-    overrides?: Overrides<Data<typeof club.update>, PatchedClubDetailRequest>,
+    overrides?: Overrides<Data<typeof club.update>, ClubSettingsUpdate>,
 ) {
     return useFeatureMutation(
         {
-            mutationFn: (data: PatchedClubDetailRequest) => club.update(clubId, data),
-            invalidates: () => [clubKeys.detail(slug)],
-        },
-        overrides,
-    );
-}
-
-type PrivacyVars = ClubPrivacyUpdate;
-
-/** Replaces `useUpdateClub(slug).updatePrivacyJoinMode(id)`. */
-export function useUpdateClubPrivacyMutation(
-    clubId: string,
-    slug: string,
-    overrides?: Overrides<Data<typeof club.updatePrivacy>, PrivacyVars>,
-) {
-    return useFeatureMutation(
-        {
-            mutationFn: (data: PrivacyVars) => club.updatePrivacy(clubId, data),
-            invalidates: () => [clubKeys.detail(slug)],
-        },
-        overrides,
-    );
-}
-
-type ScopeVars = { scope: Scope };
-
-/** Replaces `useUpdateClub(slug).updateScope(id)`. */
-export function useUpdateClubScopeMutation(
-    clubId: string,
-    slug: string,
-    overrides?: Overrides<Data<typeof club.updateScope>, ScopeVars>,
-) {
-    return useFeatureMutation(
-        {
-            mutationFn: (data: ScopeVars) => club.updateScope(clubId, data),
+            mutationFn: (data: ClubSettingsUpdate) => club.update(clubId, data),
             invalidates: () => [clubKeys.detail(slug)],
         },
         overrides,

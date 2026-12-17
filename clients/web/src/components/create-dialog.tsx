@@ -152,7 +152,7 @@ export function CreateDialog({ user, options }: CreateDialogProps) {
               </ComboboxContent>
             </Combobox>
           </div>
-          <PostCreateForm user={{ username: user?.username, avatar: user?.avatar ?? "" }} onSubmit={handleSubmit} />
+          <PostCreateForm onSubmit={handleSubmit} />
         </div>
         <DialogFooter>
           <Button type="submit" form="post-create-form" variant={"outline"} size={"lg"} className="shadow-2xl w-full">Post</Button>

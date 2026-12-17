@@ -1,8 +1,9 @@
 import { useOutletContext } from "react-router-dom";
-import type { ApiClubsApplicationsList2Response } from "@campus/api";
+import type { Applications } from "../http/applications.http";
 
 type ClubRequestsOutletContext = {
-    applications: ApiClubsApplicationsList2Response
+    /** undefined while loading. */
+    applications: Applications[] | undefined
 };
 
 export function useClubRequestsOutlet() {

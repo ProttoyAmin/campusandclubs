@@ -84,6 +84,20 @@ export const chatBranch: RouteNode[] = [
                 page: () => import("@/features/chat/pages/chat-info"),
                 meta: { title: pageTitle("Chat info") },
             },
+            {
+                id: "chat-media",
+                path: routes.chat.media,
+                page: () => import("@/features/chat/pages/chat-media"),
+                meta: { title: pageTitle("Chat media") },
+                handle: { parent: routes.chat.info },
+            },
+            {
+                id: "chat-members",
+                path: routes.chat.members,
+                page: () => import("@/features/chat/pages/chat-members"),
+                meta: { title: pageTitle("Chat members") },
+                handle: { parent: routes.chat.info },
+            },
         ],
     },
 ];

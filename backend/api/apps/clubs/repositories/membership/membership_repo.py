@@ -122,10 +122,10 @@ class MembershipRepository(BaseRepository[Membership]):
             for role in roles
         ]
 
-    def snapshot_departments(self, membership: Membership) -> list[dict]:
+    def snapshot_units(self, membership: Membership) -> list[dict]:
         return [
-            {"id": str(link.department_id), "name": link.department.name}
-            for link in membership.department_memberships.select_related("department")
+            {"id": str(link.unit_id), "name": link.unit.name}
+            for link in membership.unit_memberships.select_related("unit")
         ]
 
     def periods_for(self, membership: Membership):
@@ -138,7 +138,7 @@ class MembershipRepository(BaseRepository[Membership]):
         user, roles, departments, and verified institute affiliations with
         their academic profiles.
         """
-        from apps.clubs.models import MembershipDepartment
+        from apps.clubs.models import UnitMembership
         from apps.clubs.ranking import get_role_ranker
         from apps.institutes.repositories.affiliate_repo import AffiliateRepository
 
@@ -152,8 +152,8 @@ class MembershipRepository(BaseRepository[Membership]):
                     queryset=get_role_ranker().ranked(Role.objects.all()).prefetch_related("permissions"),
                 ),
                 Prefetch(
-                    "department_memberships",
-                    queryset=MembershipDepartment.objects.select_related("department", "department__head"),
+                    "unit_memberships",
+                    queryset=UnitMembership.objects.select_related("unit", "unit__head"),
                 ),
                 Prefetch(
                     "user__affiliations",
@@ -170,7 +170,7 @@ class MembershipRepository(BaseRepository[Membership]):
     def leave(self, membership: Membership, *, reason=None, leave_application=None) -> None:
         """
         Soft leave: snapshot roles and departments into the open period, close
-        it, then clear roles and department links and set `left_at`. The
+        it, then clear roles and unit links and set `left_at`. The
         membership row itself is kept for history.
         """
         from apps.clubs.models.enums import LeaveReason
@@ -178,15 +178,17 @@ class MembershipRepository(BaseRepository[Membership]):
         now = timezone.now()
         period = self.open_period(membership)
         period.roles_snapshot = self.snapshot_roles(membership)
-        period.departments_snapshot = self.snapshot_departments(membership)
+        period.units_snapshot = self.snapshot_units(membership)
         period.left_at = now
         period.left_reason = reason or LeaveReason.LEFT
         period.leave_application = leave_application
         period.save(update_fields=[
-            "roles_snapshot", "departments_snapshot", "left_at", "left_reason", "leave_application"])
+            "roles_snapshot", "units_snapshot", "left_at", "left_reason", "leave_application"])
 
         membership.roles.clear()
-        membership.department_memberships.all().delete()
+        # unit roles too (club-wide ones went with roles.clear() via the mirror)
+        membership.role_assignments.all().delete()
+        membership.unit_memberships.all().delete()
         self.update(membership, primary_role=None, left_at=now)
 
     def list_for_club(

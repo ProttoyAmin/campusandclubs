@@ -24,7 +24,7 @@ from core.mixins import PrivateResponseMixin, ServiceMixin
 from core.pagination import StandardResultsSetPagination
 from core.response.api_response import ApiResponse
 from apps.clubs.dtos import ClubListFilters
-from apps.clubs.dtos.club_create import ClubCreateDTO, ClubPrivacyJoinModeDTO, ClubUpdateSettingsDTO
+from apps.clubs.dtos.club_create import ClubCreateDTO, ClubUpdateSettingsDTO
 from apps.clubs.models import Club, Role
 from apps.clubs.models.club.department_templates import DepartmentTemplate
 from apps.clubs.schema import club_list_schema
@@ -33,13 +33,14 @@ from apps.clubs.serializer import (
     ClubBannerUploadSerializer,
     ClubCreateSerializer,
     ClubDetailSerializer,
-    ClubPrivacyJoinModeUpdateSerializer,
     ClubSerializer,
     ClubUpdateSerializer,
 )
 from apps.clubs.serializer.club.club import ClubPrivateSerializer, DepartmentTemplateSerializer
-from apps.clubs.serializer.club.club_details import ClubPreferenceSerializer, ClubScopeUpdateSerializer
+from apps.clubs.serializer.club.club_details import ClubPreferenceSerializer
 from apps.clubs.serializer.club.settings import (
+    ClubJoiningSerializer,
+    ClubModulesUpdateSerializer,
     ClubPreferenceUpdateSerializer,
     ClubProfileUpdateSerializer,
     ClubSettingsSerializer,
@@ -179,12 +180,14 @@ class ClubRetrieveUpdateDestroyAPIView(
 class ClubSettingsViewset(ServiceMixin[ClubService], GenericViewSet[Club]):
     """
     GET   /clubs/<pk>/settings/                   -> the whole settings page (club.settings)
-    GET   /clubs/<pk>/settings/preferences/       -> preferences (club.settings)
-    PATCH /clubs/<pk>/settings/preferences/       -> any preference flags (club.settings)
-    PATCH /clubs/<pk>/settings/profile/           -> name, about, rules, category (club.settings)
+    GET   /clubs/<pk>/settings/joining/           -> privacy, scope, access, application
+    PATCH /clubs/<pk>/settings/joining/              options and leaving (club.settings)
+    GET   /clubs/<pk>/settings/preferences/       -> notifications (club.settings)
+    PATCH /clubs/<pk>/settings/preferences/       -> notifications (club.settings)
+    PATCH /clubs/<pk>/settings/profile/           -> name, about, rules, category, public posts (club.settings)
     PATCH /clubs/<pk>/settings/status/            -> active / paused (owner only)
-    PATCH /clubs/<pk>/settings/privacy-join-mode/ -> club.settings
-    PATCH /clubs/<pk>/settings/scope/             -> club.settings
+    GET   /clubs/<pk>/settings/modules/           -> modules and unit word (any member)
+    PATCH /clubs/<pk>/settings/modules/           -> switch Units, rename units (club.settings)
     Media lives at /clubs/<pk>/settings/media/ (ClubMediaUploadView).
     """
     service_class = ClubService
@@ -215,6 +218,37 @@ class ClubSettingsViewset(ServiceMixin[ClubService], GenericViewSet[Club]):
             club, dict(serializer.validated_data))
         return Response(ClubPreferenceSerializer(prefs).data, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=["get", "patch"], url_path="joining",
+            serializer_class=ClubJoiningSerializer)
+    def joining(self, request: Request, pk=None) -> Response:
+        service = self.get_service()
+        club = self._club()
+        if request.method == "GET":
+            return Response(ClubJoiningSerializer(service.joining(club)).data)
+
+        serializer = self.get_serializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        club = service.update_joining(club, dict(serializer.validated_data))
+        return Response(ClubJoiningSerializer(club).data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get", "patch"], url_path="modules",
+            serializer_class=ClubModulesUpdateSerializer)
+    def modules(self, request: Request, pk=None) -> Response:
+        from apps.clubs.modules import module_state
+        service = self.get_service()
+        club = self._club()
+        if request.method == "GET":
+            return Response(module_state(service.modules(club)))
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        club = service.update_modules(
+            club,
+            modules=serializer.validated_data.get("modules"),
+            unit_label=serializer.validated_data.get("unit_label"),
+        )
+        return Response(module_state(club), status=status.HTTP_200_OK)
+
     @action(detail=False, methods=["patch"], url_path="profile", serializer_class=ClubProfileUpdateSerializer)
     def profile(self, request: Request, pk=None) -> Response:
         serializer = self.get_serializer(data=request.data, partial=True)
@@ -230,30 +264,6 @@ class ClubSettingsViewset(ServiceMixin[ClubService], GenericViewSet[Club]):
         club = self.get_service().update_status(
             self._club(), serializer.validated_data["status"])
         return Response({"status": club.status, "paused_at": club.paused_at}, status=status.HTTP_200_OK)
-
-    @action(detail=False, methods=["patch"], url_path="privacy-join-mode",
-            serializer_class=ClubPrivacyJoinModeUpdateSerializer)
-    def update_privacy_join_mode(self, request: Request, pk=None) -> Response:
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        club = self.get_service().update_privacy_join_mode(
-            self._club(),
-            dto=ClubPrivacyJoinModeDTO(
-                privacy=serializer.validated_data["privacy"],
-                access=serializer.validated_data["access"],
-            ),
-        )
-        return Response({"privacy": club.privacy, "access": club.access}, status=status.HTTP_200_OK)
-
-    @action(detail=False, methods=["patch"], url_path="scope", serializer_class=ClubScopeUpdateSerializer)
-    def update_scope(self, request: Request, pk=None) -> Response:
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        self.get_service().update_scope(
-            self._club(), scope=serializer.validated_data["scope"])
-        return Response(status=status.HTTP_200_OK)
 
 
 class ClubMediaUploadView(ServiceMixin[ClubService], APIView):
@@ -405,7 +415,9 @@ class ListCreateRoleAPIView(_RoleViewMixin, generics.GenericAPIView):
             data=request.data, context={"request": request, "club": club})
         serializer.is_valid(raise_exception=True)
 
-        role = service.create_role(club, serializer.validated_data)
+        # scope ("club", "unit" or "any") is set once, on create
+        role = service.create_role(
+            club, {**serializer.validated_data, "scope": request.data.get("scope") or "club"})
         return Response({
             "club_id": club.id,
             "club_name": club.name,
@@ -451,7 +463,10 @@ class RoleMembersAPIView(_RoleViewMixin, APIView):
 
 
 class AssignRoleAPIView(_RoleViewMixin, generics.GenericAPIView):
-    """POST /clubs/<pk>/roles/<role_id>/assign/ {member_ids} -> roles.assign + hierarchy"""
+    """POST   /clubs/<pk>/roles/<role_id>/assign/ {member_ids, unit_id?} -> give the role
+    DELETE /clubs/<pk>/roles/<role_id>/assign/ {member_ids, unit_id?} -> take it away
+    Both: roles.assign, the role below yours, each member below you.
+    With unit_id the role is given inside that unit (UnitService rules)."""
     serializer_class = RoleAssignSerializer
 
     def get_queryset(self) -> QuerySet[Role]:
@@ -461,12 +476,38 @@ class AssignRoleAPIView(_RoleViewMixin, generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        unit_id = serializer.validated_data.get("unit_id")
+        if unit_id:
+            from apps.clubs.services.unit_service import UnitService
+            result = UnitService.from_request(request).assign_role(
+                pk, role_id, unit_id, serializer.validated_data["member_ids"])
+            return ApiResponse(result, message="Role assigned.")
+
         result = self.get_service().assign_role(
             club_pk=str(self.club().pk),
             role_id=str(role_id),
             member_ids=serializer.validated_data["member_ids"],
         )
         return ApiResponse(result, message="Role assigned.")
+
+    def delete(self, request: Request, pk: str, role_id: str) -> Response:
+        """DELETE /clubs/<pk>/roles/<role_id>/assign/ {member_ids} -> take the role away."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        unit_id = serializer.validated_data.get("unit_id")
+        if unit_id:
+            from apps.clubs.services.unit_service import UnitService
+            result = UnitService.from_request(request).unassign_role(
+                pk, role_id, unit_id, serializer.validated_data["member_ids"])
+            return ApiResponse(result, message="Role removed.")
+
+        result = self.get_service().unassign_role(
+            club_pk=str(self.club().pk),
+            role_id=str(role_id),
+            member_ids=serializer.validated_data["member_ids"],
+        )
+        return ApiResponse(result, message="Role removed.")
 
 
 # ===========================================================================

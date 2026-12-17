@@ -9,6 +9,7 @@ from django.db.models.query import QuerySet
 from apps.accounts.models import User
 from apps.clubs.models.club import Club
 from apps.clubs.models.permission import ClubPermission
+from apps.clubs.models.role_assignment import RoleScope
 
 if TYPE_CHECKING:
     from apps.clubs.ranking import Rank
@@ -56,6 +57,13 @@ class Role(models.Model):
         help_text="Hex color code for role display (e.g., #FF5733)"
     )
 
+    #: Where this role may be granted (RoleScope): club-wide, inside a unit,
+    #: or either. Every role is club-wide until units are switched on.
+    scope = models.CharField(
+        max_length=8,
+        choices=RoleScope.choices,
+        default=RoleScope.CLUB,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

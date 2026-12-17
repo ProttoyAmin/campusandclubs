@@ -13,6 +13,10 @@ import { useTypingIndicator } from "../hooks/use-typing-indicator";
 import TypingBubble from "./type-indicator";
 import { isChatUnread } from "./chat-context-menu";
 import { userInitial, userLabel } from "@/utils/unavailable-user";
+import AppAvatarGroup from "@/features/user/components/profile/avatar-bubble";
+import React from "react";
+import { getUsersFromParticipants } from "../utils";
+import type { UserMinimal } from "@campus/api";
 
 /** One-line preview of the last message. */
 const previewOf = (m: Message | null | undefined) => {
@@ -40,6 +44,10 @@ const ChatBox = ({
         (p) => p.user.id !== currentUserId,
     );
     const { isAnyoneTyping } = useTypingIndicator(chat.id, currentUserId);
+    const members: UserMinimal[] = React.useMemo(
+        () => getUsersFromParticipants(participants),
+        [chat]
+    )
 
     const getChatLabel = () => {
         if (chat.type === "GROUP") return chat.name as string;
@@ -51,7 +59,7 @@ const ChatBox = ({
             className={`relative flex gap-4 py-6 md:px-4 rounded-2xl cursor-pointer hover:border-primary transition-all ease-linear hover:bg-card-foreground/5 ${isActive ? "bg-card-foreground/7" : ""}`}
         >
             <div className="relative rounded-full">
-                {chat?.type === "GROUP" ? (
+                {/* {chat?.type === "GROUP" ? (
                     <AvatarGroup>
                         {participants.slice(0, MAX_VISIBLE).map((p) => (
                             <Avatar key={p.id} size="xl">
@@ -74,7 +82,8 @@ const ChatBox = ({
                             {userInitial(participants[0]?.user)}
                         </AvatarFallback>
                     </Avatar>
-                )}
+                )} */}
+                <AppAvatarGroup users={members} max={2} size="lg" />
                 {isAnyoneTyping && (
                     <TypingBubble
                         className="absolute -right-1 -bottom-1"

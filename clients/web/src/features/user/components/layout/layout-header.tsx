@@ -3,12 +3,6 @@ import { Button } from "design/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import NavigateButtons from "@/shared/components/navigate-buttons";
 import type { UserResponse } from "../../api/user.client";
-import {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-  AvatarImage,
-} from "design/components/ui/avatar";
 import { EditProfileDialog } from "../profile/edit-profile-dialog";
 import type { UserProfile } from "@campus/api";
 import type { AppSession } from "@/features/auth/services/authentication";
@@ -20,13 +14,13 @@ import { ProfileConnectionMenu } from "@/features/connections";
 export const ProfileLayoutHeaderSkeleton = () => {
   return (
     <div className="flex items-center justify-between w-full md:p-2 p-1">
-      <div className="flex gap-2.5 items-center">
-        <Skeleton className="h-12 w-12 rounded-full" />
+      {/* <div className="flex gap-2.5 items-center"> */}
+        {/* <Skeleton className="h-12 w-12 rounded-full" /> */}
         <div className="space-y-2">
           <Skeleton className="h-4 w-25" />
           <Skeleton className="h-4 w-12.5" />
         </div>
-      </div>
+      {/* </div> */}
       <div className="flex gap-2 items-center">
         <Skeleton className="h-8 w-8 rounded-full" />
         <Skeleton className="h-8 w-8 rounded-full" />
@@ -56,10 +50,10 @@ const ProfileLayoutHeader = ({
     <>
       {user && (
         <div className="w-full flex items-center gap-2">
-          <header className="flex items-center justify-between w-full md:p-2 p-1 bg-background duration-300">
+          <header className="flex items-center justify-between w-full md:p-2 p-1 duration-300">
             <div className="flex gap-2 items-center p-2">
               <div>
-                {currentUser?.data?.user?.id !== user?.id && (
+                {currentUser && (currentUser.data?.user?.id !== user?.id) && (
                   <NavigateButtons hideForward />
                 )}
               </div>
@@ -69,7 +63,7 @@ const ProfileLayoutHeader = ({
                   navigate(paths.private.user.profile(user.username));
                 }}
                 className="flex gap-2.5 items-center cursor-pointer">
-                <Avatar
+                {/* <Avatar
                   size="lg"
                 >
                   <AvatarImage
@@ -78,10 +72,10 @@ const ProfileLayoutHeader = ({
                   />
                   <AvatarFallback>{user.username[0].toUpperCase()}</AvatarFallback>
                   {user.status === "online" && <AvatarBadge className="bg-green-600 ring-0" />}
-                </Avatar>
+                </Avatar> */}
                 <div className="flex flex-col">
                   <p className="text-lg flex items-center gap-2">
-                    <span className="mix-blend-color-dodge">
+                    <span className="text-foreground">
                       {getNameLabel()}
                     </span>
 
@@ -104,10 +98,7 @@ const ProfileLayoutHeader = ({
                   data={user as UserProfile}
                 />
               ) : (
-                <>
-                  {/* <Button variant={"outline"}>Follow</Button>
-                  <Button variant={"outline"}>Message</Button> */}
-                </>
+                null
               )}
               <Button variant={"ghost"} className={"rounded-full"} size="icon">
                 <HugeiconsIcon icon={Search01Icon} className="size-5" />
@@ -137,7 +128,7 @@ const ProfileLayoutHeader = ({
                 //   user={user as UserProfile}
                 // />
 
-                <ProfileConnectionMenu userId={user.id} username={user.username} name={user.name} joined_at={user.created_at} avatar={user.avatar} />
+                <ProfileConnectionMenu userId={user.id} username={user.username} name={user.name as string} joined_at={user.created_at} avatar={user.avatar as string} />
               )}
             </div>
           </header>

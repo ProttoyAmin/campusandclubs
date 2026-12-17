@@ -27,6 +27,8 @@ export const ClientEvent = {
     NotificationSeen: "notification:seen",
     /** Mark notices read: one id, several ids, or all. */
     NotificationRead: "notification:read",
+    /** Posts the user has seen (batched by features/posts/views/view-tracker). */
+    PostView: "post:view",
 } as const;
 
 export type ClientEventType = (typeof ClientEvent)[keyof typeof ClientEvent];
@@ -37,7 +39,12 @@ export type ClientEventPayloads = {
     [ClientEvent.ChatSeen]: { chat_id: string; message_id: string | null };
     [ClientEvent.NotificationSeen]: Record<string, never>;
     [ClientEvent.NotificationRead]: { id?: string; ids?: string[]; all?: true };
+    [ClientEvent.PostView]: { items: PostViewItem[] };
 };
+
+/** Where a post was seen (backend posts.ViewSource). */
+export type PostViewSource = "feed" | "profile" | "club" | "thread" | "search" | "chat" | "link" | "other";
+export type PostViewItem = { id: string; source: PostViewSource };
 
 /* ------------------------------------------------------------------ */
 /* Server -> Client (RECEIVED)                                         */
@@ -65,6 +72,10 @@ export const ServerEvent = {
     ChatReaction: "chat:reaction",
     /** My own state for a chat changed (pin / mute / archive / unread / deleted), from another tab. */
     ChatUpdate: "chat:update",
+    /** A member renamed the chat (null = back to member names). */
+    ChatRename: "chat:rename",
+    /** A group admin deleted the chat for everyone. */
+    ChatDelete: "chat:delete",
     /** A new notification (likes, follows, ...). */
     NotificationCreated: "notification:created",
     /** A notification changed (a new actor joined, marked unread). */
@@ -110,6 +121,10 @@ export type ChatReactionEventData = ChatMessageRefEventData & { reactions: React
 
 export type ChatUpdateEventData = { chat_id: string; me: Partial<ChatMe> };
 
+export type ChatRenameEventData = { chat_id: string; name: string | null };
+
+export type ChatDeleteEventData = { chat_id: string };
+
 export type ChatTypingEventData = {
     chat_id: string;
     user_id: string;
@@ -136,6 +151,8 @@ export type ServerEventPayloads = {
     [ServerEvent.ChatMessagePin]: ChatMessagePinEventData;
     [ServerEvent.ChatReaction]: ChatReactionEventData;
     [ServerEvent.ChatUpdate]: ChatUpdateEventData;
+    [ServerEvent.ChatRename]: ChatRenameEventData;
+    [ServerEvent.ChatDelete]: ChatDeleteEventData;
     [ServerEvent.NotificationCreated]: NotificationItemEventData;
     [ServerEvent.NotificationUpdated]: NotificationItemEventData;
     [ServerEvent.NotificationRead]: NotificationReadEventData;

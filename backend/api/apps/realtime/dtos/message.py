@@ -40,6 +40,9 @@ class MessageSendDTO:
     media_ids: Sequence[uuid.UUID] = field(default_factory=list)
     is_encrypted: bool = False
     encryption: Optional[dict] = None
+    # A post shared into the chat (shown as a post card). Set by
+    # posts.ShareService, which checks the sender may see the post.
+    shared_post: Optional[uuid.UUID] = None
 
 
 @dataclass
@@ -73,6 +76,8 @@ class MessageListQueryDTO:
     cursor: Optional[uuid.UUID] = None
     before: bool = True
     limit: int = 30
+    #: Only messages of this kind (e.g. "media" for the chat's media page).
+    kind: Optional[str] = None
 
 
 @dataclass

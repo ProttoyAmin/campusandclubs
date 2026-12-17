@@ -1,6 +1,7 @@
 import React from 'react';
 import EmptyState from '@/shared/components/empty-state';
-import PostCard, { type PostExtended } from '@/features/posts/components/post-card';
+import PostCard from '@/features/posts/components/post-card';
+import type { Post as PostCardPost } from '@/features/posts/types';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Image03Icon } from '@hugeicons/core-free-icons';
 import type { Post } from '@campus/api';
@@ -23,8 +24,8 @@ const UserMedia = () => {
                 />
             ) : (
                 <>
-                    {posts?.results.map((post: PostExtended) => (
-                        <PostCard key={post.id} post={post} />
+                    {posts?.results.map((post: PostCardPost) => (
+                        <PostCard key={post.id} post={post} viewSource="profile" />
                     ))}
                 </>
             )}

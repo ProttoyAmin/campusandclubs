@@ -1,5 +1,7 @@
 import { clubAdminClient } from "../../http/admin.http";
 import type {
+    ClubJoiningUpdate,
+    ClubModulesUpdate,
     ClubPreferencesUpdate,
     ClubProfileUpdate,
     InviteCreatePayload,
@@ -55,6 +57,18 @@ export class ClubAdminService {
     }
     async updatePreferences(clubId: string, data: ClubPreferencesUpdate) {
         return (await this.client.updatePreferences(clubId, data)).data;
+    }
+    async joining(clubId: string) {
+        return (await this.client.joining(clubId)).data;
+    }
+    async updateJoining(clubId: string, data: ClubJoiningUpdate) {
+        return (await this.client.updateJoining(clubId, data)).data;
+    }
+    async modules(clubId: string) {
+        return (await this.client.modules(clubId)).data;
+    }
+    async updateModules(clubId: string, data: ClubModulesUpdate) {
+        return (await this.client.updateModules(clubId, data)).data;
     }
     async updateProfile(clubId: string, data: ClubProfileUpdate) {
         return (await this.client.updateProfile(clubId, data)).data;

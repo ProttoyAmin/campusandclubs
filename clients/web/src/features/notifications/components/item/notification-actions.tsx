@@ -29,7 +29,7 @@ export function NotificationActions({ notification }: { notification: Notificati
                     </button>
                 }
             />
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className={"w-40"}>
                 <DropdownMenuGroup>
                     {notification.is_read ? (
                         <DropdownMenuItem onClick={() => unread.mutate(notification.id)}>

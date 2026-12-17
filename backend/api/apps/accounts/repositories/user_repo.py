@@ -57,7 +57,7 @@ class UserRepository(BaseRepository[User]):
                                    following__deactivated_at__isnull=True),
             pending_requests_count=_count(Follow, "following", status="pending",
                                           follower__deactivated_at__isnull=True),
-            user_post_count=_count(Post, "author", club__isnull=True, deleted_at__isnull=True),
+            user_post_count=_count(Post, "author", club__isnull=True, deleted_at__isnull=True, kind__in=["post", "quote"]),
             club_count=_count(Membership, "user", left_at__isnull=True),
         )
 

@@ -2,15 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { club } from "../services/clubs";
 import type { ClubJoinErrorResponse } from "@/features/club/types/club-join";
 import type {
-  ClubCreateRequestWritable,
   DepartmentTemplate,
   PaginatedClubList,
-  PatchedClubDetailRequest,
 } from "@campus/api";
 import type { AppError } from "@/settings/app/error";
 import type { APIError } from "@/shared/types/response";
-import { type ApplicationCreateRequest, type ClubDetailExtended, type PaginaatedClubPostsResponse, type InvitationResponse } from "../http/club.http";
-import type { Scope } from "validation/club";
+import { type ApplicationCreateRequest, type ClubCreatePayload, type ClubDetailExtended, type ClubSettingsUpdate, type PaginatedClubPostsResponse, type InvitationResponse } from "@/features/club/types";
+import type { ServerError } from "@/settings/api";
 
 export const useInvite = (code: string) => {
   const queryClient = useQueryClient();
@@ -82,31 +80,32 @@ export const useDepartmentTemplates = () => {
   });
 };
 
-export const useClub = (slug: string) => {
+export const useClub = (slug: string | undefined) => {
   return useQuery<ClubDetailExtended, AppError>({
     queryKey: ["club", slug],
-    queryFn: () => {
-      return club.club(slug);
-    },
+    queryFn: () => club.club(slug!),
+    enabled: Boolean(slug),
+    // A missing or hidden club won't appear on a retry.
+    retry: (count, error) => ![403, 404].includes(error.status ?? 0) && count < 2,
   });
 };
 
 export const useClubInfo = (slug: string) => {
-  const posts = useQuery<PaginaatedClubPostsResponse, AppError>({
+  const posts = useQuery<PaginatedClubPostsResponse, AppError>({
     queryKey: ["club", slug, "posts"],
     queryFn: () => {
       return club.posts(slug);
     },
   });
 
-  const postsWithMedia = useQuery<PaginaatedClubPostsResponse, AppError>({
+  const postsWithMedia = useQuery<PaginatedClubPostsResponse, AppError>({
     queryKey: ["club", slug, "posts", "media"],
     queryFn: () => {
       return club.posts(slug, "True");
     },
   });
 
-  const postsWithoutMedia = useQuery<PaginaatedClubPostsResponse, AppError>({
+  const postsWithoutMedia = useQuery<PaginatedClubPostsResponse, AppError>({
     queryKey: ["club", slug, "posts", "no-media"],
     queryFn: () => {
       return club.posts(slug, "False");
@@ -131,18 +130,25 @@ export const useRole = (clubId: string, roleId: string, enabled = true) => useQu
 })
 
 
-/** GET /clubs/:id/permissions/ — every permission, grouped by tier, for the role editor. */
+/**
+ * GET /clubs/:id/permissions/ — the permissions this club can grant, grouped
+ * by tier, for the role editor. Only the modules that are on are listed, and
+ * they follow the club's settings (Units, and Joining for applications,
+ * interviews and leave requests), so the list is refetched whenever the
+ * editor opens instead of being cached for good.
+ */
 export const useClubPermissions = (clubId: string) => useQuery({
   queryKey: ["club", clubId, "permissions"],
   queryFn: () => club.permissions(clubId),
   enabled: Boolean(clubId),
-  staleTime: Infinity, // the permission registry only changes with a deploy
+  staleTime: 0,
+  refetchOnMount: "always",
 });
 
 export const useUpdateClub = (slug: string) => {
   const queryClient = useQueryClient();
   const update = (id: string) => useMutation({
-    mutationFn: (data: PatchedClubDetailRequest) => {
+    mutationFn: (data: ClubSettingsUpdate) => {
       const response = club.update(id, data);
       return response;
     },
@@ -150,21 +156,9 @@ export const useUpdateClub = (slug: string) => {
       queryClient.invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: AppError<APIError>) => {
-      console.log("Error updating club:", error.response.data);
+      console.log("Error updating club:", error.response?.data);
     },
   });
-
-  const updateScope = (id: string) => useMutation({
-    mutationFn: (data: { scope: Scope }) => {
-      return club.updateScope(id, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["club", slug] });
-    },
-    onError: (error: AppError<APIError>) => {
-      console.log("Error updating club scope:", error.response.data);
-    },
-  })
 
   const leave = (id: string) => useMutation({
     mutationFn: () => {
@@ -174,26 +168,23 @@ export const useUpdateClub = (slug: string) => {
       queryClient.invalidateQueries({ queryKey: ["club", slug] });
     },
     onError: (error: AppError<APIError>) => {
-      console.log("Error leaving club:", error.response.data?.errors?.[0].message);
+      console.log("Error leaving club:", error.response?.data?.errors?.[0]?.message);
     },
   });
 
-  return { update, updateScope, leave };
+  return { update, leave };
 };
 
 export const useJoin = (id: string, slug: string) => {
   const queryClient = useQueryClient();
-  return useMutation<any, AppError<ClubJoinErrorResponse>, any>({
+  return useMutation<any, AppError<ServerError>, any>({
     mutationFn: () => {
       const response = club.join(id);
       return response;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["club", slug] });
-    },
-    onError: (error) => {
-      console.log("Error joining club:", error.response.data.detail);
-    },
+    }
   });
 };
 
@@ -207,8 +198,8 @@ export const useApplyToClub = (id: string, slug: string) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["club", slug] });
     },
-    onError: (error: ClubJoinErrorResponse) => {
-      console.log("Error applying to club:", error.detail);
+    onError: (error: AppError<ServerError>) => {
+      console.log("Error applying to club:", error.response?.data?.errors?.[0]?.message);
     },
   });
 };
@@ -238,7 +229,7 @@ export const useClubs = () => {
   const clubs = useGetClubs();
 
   const create = useMutation({
-    mutationFn: (data: ClubCreateRequestWritable) => {
+    mutationFn: (data: ClubCreatePayload) => {
       return club.create(data);
     },
     onSuccess: () => {

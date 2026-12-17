@@ -1,16 +1,14 @@
 import type {
-  ClubCreateRequestWritable,
-  ClubDetail,
   DepartmentTemplate,
   PaginatedClubList,
-  PatchedClubDetailRequest,
 } from "@campus/api";
-import { clubClient, type ApplicationCreateRequest, type ClubDetailExtended, type ClubRoleUpdatePayload, type ClubPrivacyUpdate, type Role } from "../../http/club.http";
+import { clubClient } from "../../http/club.http";
+import type { ApplicationCreateRequest, ClubCreatePayload, ClubDetailExtended, ClubRoleUpdatePayload, ClubSettingsUpdate, ClubSettingsUpdated, Role } from "../../types";
 import { clubApplicationsService } from "./applications.service";
 import { membershipService } from "./membership.service";
 import { clubAdminService } from "./admin.service";
 import { clubEmailService } from "./email.service";
-import type { Scope } from "validation/club";
+import { clubUnitsService } from "./units.service";
 
 class ClubService {
   private clubClient = clubClient;
@@ -18,9 +16,10 @@ class ClubService {
   public members = membershipService;
   public admin = clubAdminService;
   public emails = clubEmailService;
+  public units = clubUnitsService;
   constructor() { }
 
-  async create(data: ClubCreateRequestWritable) {
+  async create(data: ClubCreatePayload) {
     const res = await this.clubClient.createClub(data);
     return res.data;
   }
@@ -45,30 +44,9 @@ class ClubService {
     return res.data;
   }
 
-  async update(
-    clubId: string,
-    data: PatchedClubDetailRequest,
-  ): Promise<ClubDetail> {
-
-    // The general settings endpoint still takes `join_mode`.
-    const settingsPayload = {
-      privacy: data.privacy,
-      join_mode: data.join_mode,
-      scope: data.scope,
-      status: data.status,
-    };
-
-    const res = await this.clubClient.updateClub(clubId, settingsPayload);
-    return res.data;
-  }
-
-  async updatePrivacy(clubId: string, data: ClubPrivacyUpdate) {
-    const res = await this.clubClient.updateClubPrivacy(clubId, data);
-    return res.data;
-  }
-
-  async updateScope(clubId: string, data: { scope: Scope }) {
-    const res = await this.clubClient.updateClubScope(clubId, data);
+  /** The club's general settings. Joining has its own page: admin.joining. */
+  async update(clubId: string, data: ClubSettingsUpdate): Promise<ClubSettingsUpdated> {
+    const res = await this.clubClient.updateClub(clubId, data);
     return res.data;
   }
 
@@ -153,6 +131,11 @@ class ClubService {
 
   async assign_role(clubId: string, roleId: string, userIds: string[]) {
     const res = await this.clubClient.assignRoleMembers(clubId, roleId, userIds);
+    return res.data.data;
+  }
+
+  async unassign_role(clubId: string, roleId: string, userIds: string[]) {
+    const res = await this.clubClient.unassignRoleMembers(clubId, roleId, userIds);
     return res.data.data;
   }
 

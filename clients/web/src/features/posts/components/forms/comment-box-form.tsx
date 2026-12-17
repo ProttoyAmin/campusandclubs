@@ -11,7 +11,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 
 import type { UserProfile } from "@campus/api";
-import type { PostExtended } from "../post-card";
+import type { Post } from "../../types";
 import { forwardRef, useImperativeHandle, useRef } from "react";
 
 export type CommentBoxFormHandle = {
@@ -22,7 +22,7 @@ export type CommentBoxFormHandle = {
 
 type CommentBoxFormProps = {
     user: Pick<UserProfile, "id" | "avatar" | "username">;
-    post: PostExtended;
+    post: Pick<Post, "author">;
     autoFocusReply?: boolean;
     onComment: (data: { content: string, parent: string | null }) => void;
 };

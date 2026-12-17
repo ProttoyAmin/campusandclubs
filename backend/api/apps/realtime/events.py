@@ -29,6 +29,8 @@ class WSEvent:
     CHAT_MESSAGE_SEEN = "chat:message:seen"      # {chat_id, user_id, message_id, seen_at}
     CHAT_REACTION = "chat:reaction"              # {chat_id, message_id, reactions}
     CHAT_UPDATE = "chat:update"                  # my per-user chat state changed (pin/mute/archive/...)
+    CHAT_RENAME = "chat:rename"                  # {chat_id, name} to every member
+    CHAT_DELETE = "chat:delete"                  # {chat_id} group deleted for everyone
     CHAT_JOIN = "chat:join"
     CHAT_LEAVE = "chat:leave"
 
@@ -53,6 +55,7 @@ class WSEvent:
 
     # ---- Posts / presence -----------------------------------------------
     POST_LIKED = "post:liked"
+    POST_VIEW = "post:view"                      # client -> server {items: [{id, source}]}
     PRESENCE_UPDATE = "presence:update"
 
     # ---- Protocol-level --------------------------------------------------
@@ -76,6 +79,8 @@ class ChannelsHandler:
     CHAT_MESSAGE_SEEN = "chat.message.seen"
     CHAT_REACTION = "chat.reaction"
     CHAT_UPDATE = "chat.update"
+    CHAT_RENAME = "chat.rename"
+    CHAT_DELETE = "chat.delete"
 
     NOTIFICATION_CREATED = "notification.created"
     NOTIFICATION_UPDATED = "notification.updated"
@@ -100,6 +105,8 @@ OUTBOUND: dict[str, str] = {
     ChannelsHandler.CHAT_MESSAGE_SEEN: WSEvent.CHAT_MESSAGE_SEEN,
     ChannelsHandler.CHAT_REACTION: WSEvent.CHAT_REACTION,
     ChannelsHandler.CHAT_UPDATE: WSEvent.CHAT_UPDATE,
+    ChannelsHandler.CHAT_RENAME: WSEvent.CHAT_RENAME,
+    ChannelsHandler.CHAT_DELETE: WSEvent.CHAT_DELETE,
     ChannelsHandler.NOTIFICATION_CREATED: WSEvent.NOTIFICATION_CREATED,
     ChannelsHandler.NOTIFICATION_UPDATED: WSEvent.NOTIFICATION_UPDATED,
     ChannelsHandler.NOTIFICATION_READ: WSEvent.NOTIFICATION_READ,

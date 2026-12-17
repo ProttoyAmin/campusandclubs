@@ -1,3 +1,4 @@
+import type { ClubAccess, ClubModule, ClubPrivacy } from "./club";
 /**
  * Types for the club admin flow: moderation (kick / ban / timeout), leave
  * requests, the settings pages and invite creation. They mirror the backend
@@ -76,7 +77,7 @@ export type MembershipPeriod = {
     left_at: string | null;
     left_reason: "left" | "leave_approved" | "removed" | "kicked" | "banned" | null;
     roles_snapshot: { id: string; name: string; color: string | null; is_primary: boolean; permissions: string[] }[];
-    departments_snapshot: { id: string; name: string }[];
+    units_snapshot: { id: string; name: string }[];
     leave_application: string | null;
 };
 
@@ -89,7 +90,6 @@ export type ClubPreferences = {
     id: number;
     club: string;
     application_decision: ApplicationDecision;
-    allow_public_posts: boolean;
     allow_reapplication: boolean;
     leave_application: boolean;
     requires_interview: boolean;
@@ -98,21 +98,52 @@ export type ClubPreferences = {
     notify_on_event_reminder: boolean;
     /** Auto-accept + requires_interview: auto-accepted applicants skip the interview. */
     skips_interview: boolean;
+    /** The Units switch (see ClubModules). */
+    units_enabled: boolean;
+    unit_label: string;
     created_at: string;
     updated_at: string;
 };
 
+/** PATCH /clubs/:id/settings/preferences/: the notification settings. */
 export type ClubPreferencesUpdate = Partial<
     Pick<
         ClubPreferences,
-        | "application_decision"
-        | "allow_public_posts"
-        | "allow_reapplication"
-        | "leave_application"
-        | "requires_interview"
         | "notify_on_new_member"
         | "notify_on_new_application"
         | "notify_on_event_reminder"
+    >
+>;
+
+/** GET/PATCH /clubs/:id/settings/joining/: who sees the club, who can join and how. */
+export type ClubJoining = {
+    privacy: ClubPrivacy;
+    scope: "open" | "intra" | "exclusive";
+    access: ClubAccess;
+    /** These apply while access is "application". */
+    application_decision: ApplicationDecision;
+    allow_reapplication: boolean;
+    requires_interview: boolean;
+    /** Members ask to leave and reviewers decide. */
+    leave_application: boolean;
+    /** Only clubs with an institute can be exclusive or intra. */
+    can_limit_scope: boolean;
+    /** Applications still to decide; they stay reviewable after switching access. */
+    waiting_applications: number;
+    /** Auto-accept with interviews on: auto-accepted people skip the interview. */
+    skips_interview: boolean;
+};
+
+export type ClubJoiningUpdate = Partial<
+    Pick<
+        ClubJoining,
+        | "privacy"
+        | "scope"
+        | "access"
+        | "application_decision"
+        | "allow_reapplication"
+        | "requires_interview"
+        | "leave_application"
     >
 >;
 
@@ -133,6 +164,7 @@ export type ClubSettings = {
     status: ClubStatus;
     paused_at: string | null;
     origin: string | null;
+    allow_public_posts: boolean;
     avatar: string | null;
     banner: string | null;
     preferences: ClubPreferences;
@@ -144,6 +176,8 @@ export type ClubProfileUpdate = {
     about?: string;
     rules?: string;
     category?: number | null;
+    /** Club posts can be shown outside the club. */
+    allow_public_posts?: boolean;
 };
 
 /* --------------------------------- invites -------------------------------- */
@@ -160,3 +194,19 @@ export type InviteCreatePayload = {
 };
 
 export const DEFAULT_INVITE_DAYS = 30;
+
+/** GET/PATCH /clubs/:id/settings/modules/ */
+export type ClubModules = {
+    /** What the club calls its units, e.g. "Departments" or "Teams". */
+    unit_label: string;
+    /** Every module and whether it's on. Applications, interviews and leave
+     * requests follow the joining settings; only `switchable` ones are toggled here. */
+    modules: Record<ClubModule, boolean>;
+    switchable: ClubModule[];
+};
+
+export type ClubModulesUpdate = {
+    /** Only switchable modules (Units). */
+    modules?: Partial<Record<ClubModule, boolean>>;
+    unit_label?: string;
+};

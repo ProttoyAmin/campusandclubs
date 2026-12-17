@@ -17,8 +17,10 @@ import {
 } from "@hugeicons/core-free-icons";
 import {
   BanIcon,
+  BlocksIcon,
   FilesIcon,
   MailIcon,
+  NetworkIcon,
   IdCardIcon,
   ImageIcon,
   InfoIcon,
@@ -79,14 +81,24 @@ export const clubConfigMenu = (slug: string): MenuItemType[] => [
     link: () => paths.private.club.members(slug),
     isActive: (currentPath) => isRouteActive(config.members, currentPath),
   },
+  // {
+  //   id: 7,
+  //   label: "Emails",
+  //   icon: <MailIcon size={18} />,
+  //   iconActive: <MailIcon size={18} fill="currentColor" stroke="currentColor" />,
+  //   description: "Emails sent to members",
+  //   link: () => paths.private.club.emails(slug),
+  //   isActive: (currentPath) => isRouteActive(config.emails, currentPath),
+  // },
   {
-    id: 7,
-    label: "Emails",
-    icon: <MailIcon size={18} />,
-    iconActive: <MailIcon size={18} fill="currentColor" stroke="currentColor" />,
-    description: "Emails sent to members",
-    link: () => paths.private.club.emails(slug),
-    isActive: (currentPath) => isRouteActive(config.emails, currentPath),
+    id: 8,
+    // Only listed while the Units module is on (see access/sections.ts).
+    label: "Units",
+    icon: <NetworkIcon size={18} />,
+    iconActive: <NetworkIcon size={18} />,
+    description: "Departments, teams and their members",
+    link: () => paths.private.club.units(slug),
+    isActive: (currentPath) => isRouteActive(config.units, currentPath),
   },
   {
     id: 6,
@@ -103,22 +115,30 @@ export const clubConfigMenu = (slug: string): MenuItemType[] => [
 export const clubConfigSettingsMenu = (slug: string): MenuItemType[] => [
   {
     id: 1,
-    label: "Privacy & Access",
+    label: "Joining",
     icon: <HugeiconsIcon icon={LockKeyholeIcon} />,
-    description: "Visibility & member access",
+    description: "Privacy, who can join, access, applications and leaving",
     iconActive: <HugeiconsIcon icon={LockKeyholeIcon} />,
-    link: () => paths.private.club.settings.privacy(slug),
-    isActive: (currentPath) => isRouteActive(config.settings.privacy, currentPath),
+    link: () => paths.private.club.settings.joining(slug),
+    isActive: (currentPath) => isRouteActive(config.settings.joining, currentPath),
   },
-  // Scope page exists (config.settings.scope) but is hidden for now.
   {
     id: 2,
-    label: "Preference",
-    description: "Preferences & interface options",
+    label: "Notifications",
+    description: "What the club tells you about",
     icon: <SlidersHorizontalIcon size={18} />,
     iconActive: <SlidersHorizontalIcon size={18} />,
     link: () => paths.private.club.settings.preferences(slug),
     isActive: (currentPath) => isRouteActive(config.settings.preferences, currentPath),
+  },
+  {
+    id: 7,
+    label: "Modules",
+    description: "Features you add to the club, such as units",
+    icon: <BlocksIcon size={18} />,
+    iconActive: <BlocksIcon size={18} />,
+    link: () => paths.private.club.settings.modules(slug),
+    isActive: (currentPath) => isRouteActive(config.settings.modules, currentPath),
   },
   {
     id: 3,
@@ -186,7 +206,7 @@ export const clubConfigRequestsMenu = (slug: string): MenuItemType[] => [
   },
 ];
 
-/** Tabs of one role: /config/roles/details/:roleId/... */
+/** Tabs of one role: /config/roles/:roleId/... */
 export const clubConfigRoleMenu = (slug: string, roleId: string): MenuItemType[] => [
   {
     id: 1,

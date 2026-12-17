@@ -4,11 +4,13 @@ import { clubCreateSchema } from "validation/club";
 import {
   type ClubCreateSchemaType,
   Privacy,
-  JoinMode,
+  Access,
   Scope,
   PrivacyOptions,
   ScopeOptions,
-  JoinModeOptions,
+  AccessOptions,
+  Preset,
+  PresetOptions,
 } from "validation/club";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,20 +43,39 @@ type ClubCreateFormProps = {
   isPending?: boolean;
 };
 
-type Step = 1 | 2 | 3 | 4;
+type StepKey = "preset" | "origin" | "access" | "units" | "details";
+
+/** What each preset starts with. Everything can be changed later in Settings > Modules. */
+const PRESET_INFO: Record<Preset, { label: string; help: string; unitLabel?: string }> = {
+  [Preset.Simple]: {
+    label: "Simple",
+    help: "A few roles and nothing else. Good for small and local clubs.",
+  },
+  [Preset.University]: {
+    label: "University",
+    help: "Applications, interviews, leave requests and departments with leads and executives.",
+    unitLabel: "Departments",
+  },
+  [Preset.Organization]: {
+    label: "Organization",
+    help: "Teams with leads and a manager role. Good for company and office clubs.",
+    unitLabel: "Teams",
+  },
+};
 
 const ClubCreateForm = (props: ClubCreateFormProps) => {
-  const [step, setStep] = React.useState<Step>(1);
+  const [stepIndex, setStepIndex] = React.useState(0);
 
   const form = useForm<ClubCreateSchemaType>({
     resolver: zodResolver(clubCreateSchema),
     mode: "onChange",
     defaultValues: {
+      preset: Preset.Simple,
       name: "",
       privacy: Privacy.Public,
       about: "",
       scope: Scope.OPEN,
-      join_mode: JoinMode.Instant,
+      access: Access.Instant,
       avatar: null,
       banner: null,
       department_templates: [],
@@ -71,17 +92,29 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
     })) || [];
   }, [props.templates]);
 
-  const handleNext = React.useCallback(() => {
-    if (step < 4) {
-      setStep((prev) => (prev + 1) as Step);
+  // Only University and Organization clubs start with units.
+  const preset = form.watch("preset");
+  const unitLabel = PRESET_INFO[preset]?.unitLabel;
+  const steps = React.useMemo<StepKey[]>(
+    () => ["preset", "origin", "access", ...(unitLabel ? (["units"] as const) : []), "details"],
+    [unitLabel],
+  );
+  const step = steps[Math.min(stepIndex, steps.length - 1)];
+
+  // Units picked earlier don't apply once the preset has none.
+  React.useEffect(() => {
+    if (!unitLabel && (form.getValues("department_templates")?.length ?? 0) > 0) {
+      form.setValue("department_templates", []);
     }
-  }, [step]);
+  }, [unitLabel, form]);
+
+  const handleNext = React.useCallback(() => {
+    setStepIndex((prev) => Math.min(prev + 1, steps.length - 1));
+  }, [steps.length]);
 
   const handleBack = React.useCallback(() => {
-    if (step > 1) {
-      setStep((prev) => (prev - 1) as Step);
-    }
-  }, [step]);
+    setStepIndex((prev) => Math.max(prev - 1, 0));
+  }, []);
 
   const handleSubmit = React.useCallback((data: ClubCreateSchemaType) => {
     props.onSubmit(data);
@@ -101,7 +134,47 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
 
   const renderStepContent = React.useCallback(() => {
     switch (step) {
-      case 1:
+      case "preset":
+        return (
+          <Controller
+            name="preset"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel>Club type</FieldLabel>
+                <Select
+                  name={field.name}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                >
+                  <SelectTrigger
+                    id="preset"
+                    aria-invalid={fieldState.invalid}
+                    className="w-full min-w-0"
+                  >
+                    <SelectValue placeholder="Select">
+                      {PRESET_INFO[field.value as Preset]?.label}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectSeparator />
+                    {PresetOptions.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {PRESET_INFO[option].label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldLabel className="text-xs text-muted-foreground">
+                  {PRESET_INFO[field.value as Preset]?.help} You can change this later in Settings.
+                </FieldLabel>
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+        );
+
+      case "origin":
         return (
           <>
             <Controller
@@ -120,7 +193,7 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
                     <SelectTrigger
                       id="origin"
                       aria-invalid={fieldState.invalid}
-                      className="min-w-30"
+                      className="w-full min-w-0"
                     >
                       <SelectValue placeholder="Select">
                         {
@@ -163,7 +236,7 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
                     <SelectTrigger
                       id="scope"
                       aria-invalid={fieldState.invalid}
-                      className="min-w-30"
+                      className="w-full min-w-0"
                     >
                       <SelectValue placeholder="Select" />
                     </SelectTrigger>
@@ -183,7 +256,7 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
           </>
         );
 
-      case 2:
+      case "access":
         return (
           <>
             <Controller
@@ -200,7 +273,7 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
                     <SelectTrigger
                       id="privacy"
                       aria-invalid={fieldState.invalid}
-                      className="min-w-30"
+                      className="w-full min-w-0"
                     >
                       <SelectValue placeholder="Select" />
                     </SelectTrigger>
@@ -218,26 +291,26 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
               )}
             />
             <Controller
-              name="join_mode"
+              name="access"
               control={form.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel>Join Mode</FieldLabel>
+                  <FieldLabel>Access</FieldLabel>
                   <Select
                     name={field.name}
                     value={field.value}
                     onValueChange={field.onChange}
                   >
                     <SelectTrigger
-                      id="join_mode"
+                      id="access"
                       aria-invalid={fieldState.invalid}
-                      className="min-w-30"
+                      className="w-full min-w-0"
                     >
                       <SelectValue placeholder="Select" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectSeparator />
-                      {JoinModeOptions.map((mode) => (
+                      {AccessOptions.map((mode) => (
                         <SelectItem key={mode} value={mode}>
                           {formatLabel(mode)}
                         </SelectItem>
@@ -251,7 +324,7 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
           </>
         );
 
-      case 3:
+      case "units":
         return (
           <Controller
             name="department_templates"
@@ -262,12 +335,13 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
                 field={field}
                 fieldState={fieldState}
                 clubTemplatesWithLabel={clubTemplatesWithLabel}
+                label={unitLabel}
               />
             )}
           />
         );
 
-      case 4:
+      case "details":
         return (
           <>
             <Controller
@@ -311,11 +385,11 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
       default:
         return null;
     }
-  }, [step, form.control, props.affiliations, clubTemplatesWithLabel]);
+  }, [step, form.control, props.affiliations, clubTemplatesWithLabel, unitLabel]);
 
   const renderStepButtons = React.useCallback(() => {
-    const isFirstStep = step === 1;
-    const isLastStep = step === 4;
+    const isFirstStep = stepIndex === 0;
+    const isLastStep = step === "details";
 
     return (
       <Field orientation="horizontal" className="mt-4">
@@ -325,7 +399,7 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
           </Button>
         )}
         {isFirstStep && (
-          <Button type="button" variant="outline" onClick={() => form.reset()}>
+          <Button type="button" variant="outline" onClick={() => { form.reset(); setStepIndex(0); }}>
             Reset
           </Button>
         )}
@@ -347,17 +421,17 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
         )}
       </Field>
     );
-  }, [step, handleBack, handleNext, form, formId, props.isPending]);
+  }, [step, stepIndex, handleBack, handleNext, form, formId, props.isPending]);
 
   return (
     <form id={formId} onSubmit={form.handleSubmit(handleSubmit)}>
       <FieldGroup>
         {/* Step indicator */}
         <div className="flex items-center gap-2 mb-6">
-          {[1, 2, 3, 4].map((stepNumber) => (
+          {steps.map((key, index) => (
             <div
-              key={stepNumber}
-              className={`flex-1 h-1 rounded-full transition-colors ${stepNumber <= step ? 'bg-accent' : 'bg-gray-200'
+              key={key}
+              className={`flex-1 h-1 rounded-full transition-colors ${index <= stepIndex ? 'bg-accent' : 'bg-gray-200'
                 }`}
             />
           ))}
@@ -375,4 +449,4 @@ const ClubCreateForm = (props: ClubCreateFormProps) => {
   );
 };
 
-export default React.memo(ClubCreateForm);
+export default React.memo(ClubCreateForm);

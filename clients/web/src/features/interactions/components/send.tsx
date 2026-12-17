@@ -3,7 +3,7 @@ import React from "react";
 import { Button } from "design/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CheckIcon, SendIcon } from "@hugeicons/core-free-icons";
-import type { PostExtended } from "@/features/posts/components/post-card";
+import type { Post } from "@/features/posts/types";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import type { UserMinimal } from "@campus/api";
 import { useSession } from "@/features/auth/hooks";
@@ -13,7 +13,7 @@ import { Input } from "design/components/ui/input";
 import { isAvailable } from "@/utils/unavailable-user";
 
 
-const SendDirectPost = ({ post }: { post: PostExtended }) => {
+const SendDirectPost = ({ post }: { post: Post }) => {
     const { requireAuth } = useRequireAuth();
     const [attemptSendPost, setAttemptSendPost] = React.useState(false);
     const [sendCount, setSendCount] = React.useState(post.share_count);

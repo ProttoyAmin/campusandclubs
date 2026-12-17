@@ -31,7 +31,7 @@ export const ClubsLayout: React.FC = () => {
       className="flex flex-col gap-4 max-w-3xl justify-around"
     >
       <div className="flex justify-between items-center p-2">
-        {pageHeader.actions ?? <ClubsLayoutHeader clubs={clubs} onCreateClub={handleCreateClub} />}
+        {pageHeader.actions ?? <ClubsLayoutHeader clubs={clubs ?? []} onCreateClub={handleCreateClub} />}
       </div>
       <Card className="w-full bg-background overflow-y-auto md:max-h-[calc(100vh-5rem)]">
         <Outlet context={{ clubs: clubs }} />

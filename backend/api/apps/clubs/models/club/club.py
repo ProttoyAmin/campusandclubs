@@ -7,11 +7,10 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from apps.clubs.models.enums import (
-    ClubAccess,
     Visibility,
     ClubStatus,
     MembershipScope,
-    JoinMode
+    ClubAccess
 )
 
 from .club_category import Category
@@ -25,8 +24,8 @@ if TYPE_CHECKING:
     from .club_preferences import ClubPreference
 
 
-# Visibility -> allowed JoinMode values, and the default for each.
-_ALLOWED_JOIN_MODES: dict[str, tuple[str, ...]] = {
+# Visibility -> allowed ClubAccess values, and the default for each.
+_ALLOWED_ACCESS: dict[str, tuple[str, ...]] = {
     Visibility.PUBLIC: (ClubAccess.INSTANT, ClubAccess.APPLICATION),
     Visibility.PRIVATE: (ClubAccess.APPLICATION, ClubAccess.INVITE_ONLY),
     Visibility.SECRET: (ClubAccess.INVITE_ONLY,),
@@ -67,13 +66,6 @@ class Club(models.Model):
         max_length=20, choices=Visibility.choices, default=Visibility.PUBLIC
     )
 
-    join_mode = models.CharField(
-        max_length=20,
-        choices=JoinMode.choices,
-        default=JoinMode.INSTANT,
-        help_text="How users join. Constrained by `privacy` — see clean().",
-    )
-
     access = models.CharField(
         max_length=20,
         choices=ClubAccess.choices,
@@ -98,7 +90,6 @@ class Club(models.Model):
     )
 
     allow_public_posts = models.BooleanField(default=True)
-    # enable_applications = models.BooleanField(default=False)
 
     rules = models.TextField(
         blank=True, null=True, default="", help_text="Club rules and guidelines"
@@ -147,7 +138,7 @@ class Club(models.Model):
         preference: RelatedManager["ClubPreference"]
 
     def clean(self) -> None:
-        allowed = _ALLOWED_JOIN_MODES.get(self.privacy, ())
+        allowed = _ALLOWED_ACCESS.get(self.privacy, ())
         if self.access not in allowed:
             raise ValidationError(
                 {

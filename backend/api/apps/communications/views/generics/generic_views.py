@@ -40,7 +40,7 @@ class ClubEmailListCreateView(ServiceMixin[EmailService], generics.GenericAPIVie
          first, each with delivery stats. ?status=sent|failed|... and
          ?search=<subject> filter it; paginated (?page, ?page_size).
     POST /communications/clubs/<slug>/emails/   email club members:
-         {"subject", "body", "member_ids"?, "role_ids"?, "cc"?, "bcc"?}
+         {"subject", "body", "member_ids"?, "role_ids"?, "unit_ids"?, "cc"?, "bcc"?}
          (see ClubEmailSendSerializer). The sender is the signed-in user.
 
     Both need "Send emails". The owner and admins ("Manage members" /
@@ -80,6 +80,7 @@ class ClubEmailListCreateView(ServiceMixin[EmailService], generics.GenericAPIVie
         email = service.broadcast_to_club(
             club, subject=data["subject"], body=data["body"],
             member_ids=data.get("member_ids"), role_ids=data.get("role_ids"),
+            unit_ids=data.get("unit_ids"),
             cc=data.get("cc", []), bcc=data.get("bcc", []))
         email = service.get_club_email(club, email.pk)
         count = email.stat_total  # type: ignore[attr-defined]

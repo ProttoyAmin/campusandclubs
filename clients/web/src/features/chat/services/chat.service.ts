@@ -17,10 +17,13 @@ class ChatService {
     markUnread(chatId: string, value: boolean) { return this.chatClient.markUnread(chatId, value); }
     mute(chatId: string, hours: number | null) { return this.chatClient.muteChat(chatId, hours); }
     unmute(chatId: string) { return this.chatClient.unmuteChat(chatId); }
-    remove(chatId: string) { return this.chatClient.deleteChat(chatId); }
+    remove(chatId: string, everyone = false) { return this.chatClient.deleteChat(chatId, everyone); }
+    rename(chatId: string, name: string) { return this.chatClient.renameChat(chatId, name); }
+    clear(chatId: string) { return this.chatClient.clearChat(chatId); }
 
     // ---- messages ------------------------------------------------------
     messages(chatId: string, cursor?: string | null) { return this.chatClient.getChatInbox(chatId, cursor); }
+    media(chatId: string, cursor?: string | null) { return this.chatClient.getChatMedia(chatId, cursor); }
     pinned(chatId: string) { return this.chatClient.getPinnedMessages(chatId); }
     message(chatId: string, data: MessageSendDTO) { return this.chatClient.sendMessage(chatId, data); }
     seen(chatId: string, messageId?: string | null) { return this.chatClient.markSeen(chatId, messageId); }

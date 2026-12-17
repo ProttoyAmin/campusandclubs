@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { PrivacyOptions, ScopeOptions, JoinModeOptions } from "./enums";
-import { Privacy, JoinMode, Scope } from "./enums";
+import { PrivacyOptions, ScopeOptions, AccessOptions, PresetOptions } from "./enums";
+import { Privacy, Access, Scope } from "./enums";
 
 export const privacyEnumType = z.enum(PrivacyOptions);
-export const joinEnumType = z.enum(JoinModeOptions);
+export const accessEnumType = z.enum(AccessOptions);
 export const scopeEnumType = z.enum(ScopeOptions);
+export const presetEnumType = z.enum(PresetOptions);
 
 const imageFile = z
   .instanceof(File)
@@ -19,11 +20,13 @@ const imageFile = z
 
 export const clubCreateSchema = z
   .object({
+    /** Starting modules and roles (simple, university, organization). */
+    preset: presetEnumType,
     name: z.string().min(1, "Please enter the club name"),
     about: z.string().min(1, "Please enter the club description"),
     privacy: privacyEnumType,
     scope: scopeEnumType,
-    join_mode: joinEnumType,
+    access: accessEnumType,
     origin: z.string().nullable().optional(),
     /** DepartmentTemplate ids (numbers, as GET /clubs/department-templates/ returns them). */
     department_templates: z.array(z.number().int()).optional(),
@@ -31,29 +34,29 @@ export const clubCreateSchema = z
     banner: imageFile.optional().nullable(),
   })
   .superRefine((data, ctx) => {
-    if (data.privacy === "secret" && data.join_mode !== "invite_only") {
+    if (data.privacy === "secret" && data.access !== "invite_only") {
       ctx.addIssue({
         code: "custom",
         message: "Secret clubs must be invite-only.",
-        path: ["join_mode"],
+        path: ["access"],
       });
     }
     if (
       data.privacy === "private" &&
-      !["application", "invite_only"].includes(data.join_mode ?? "")
+      !["application", "invite_only"].includes(data.access ?? "")
     ) {
       ctx.addIssue({
         code: "custom",
-        message: "Private clubs must use application or invite-only join mode.",
-        path: ["join_mode"],
+        message: "Private clubs must use application or invite-only access.",
+        path: ["access"],
       });
     }
 
-    if (data.privacy === "public" && data.join_mode === "invite_only") {
+    if (data.privacy === "public" && data.access === "invite_only") {
       ctx.addIssue({
         code: "custom",
-        message: "Public clubs cannot use invite only join mode.",
-        path: ["join_mode"],
+        message: "Public clubs cannot be invite-only.",
+        path: ["access"],
       });
     }
 

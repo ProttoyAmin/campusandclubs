@@ -122,7 +122,7 @@ class EmailService(PolicyMixin[ClubPolicy, Club], BaseService[Email, EmailReposi
         they sent. Needs "Send emails" either way."""
         actor = self.require_actor()
         policy = self.policy_for(club)
-        self.authorize(policy.can_email_members())
+        self._require_can_email_somewhere(club)
         emails = self.repository.for_club(club)
         if not policy.can_view_all_club_emails().allowed:
             emails = emails.filter(sender=actor)
@@ -202,43 +202,114 @@ class EmailService(PolicyMixin[ClubPolicy, Club], BaseService[Email, EmailReposi
         affiliate.save(update_fields=["verification_method"])
         return sent
 
+    # ------------------------------------------------------------------
+    # Who may email whom
+    # ------------------------------------------------------------------
+
+    def _actor_membership(self, club: Club) -> Optional[Membership]:
+        return (Membership.objects.filter(club=club, user=self.require_actor(), left_at__isnull=True)
+                .select_related("club").first())
+
+    def _email_units(self, club: Club) -> list:
+        """Units where the actor holds "Send emails" through a unit role (a
+        lead included). Empty while Units is off."""
+        from apps.clubs import units as unit_rules
+        from apps.clubs.models import ClubUnit
+        from apps.clubs.modules import is_enabled
+        from apps.clubs.permission_registry import Module, PermissionCodename as P
+        if not is_enabled(club, Module.UNITS):
+            return []
+        member = self._actor_membership(club)
+        if member is None:
+            return []
+        units = ClubUnit.objects.filter(club=club, archived_at__isnull=True).select_related("parent")
+        return [u for u in units if unit_rules.has_permission_in(member, u, P.EMAILS_SEND)]
+
+    def _require_can_email_somewhere(self, club: Club) -> None:
+        """Club-wide "Send emails", or "Send emails" inside at least one unit."""
+        decision = self.policy_for(club).can_email_members()
+        if not decision.allowed and not self._email_units(club):
+            self.authorize(decision)
+
+    def _require_can_email_units(self, club: Club, units: list) -> None:
+        """Club-wide "Send emails", or "Send emails" inside every unit picked."""
+        decision = self.policy_for(club).can_email_members()
+        if decision.allowed:
+            return
+        allowed = {u.pk for u in self._email_units(club)}
+        if not units or any(u.pk not in allowed for u in units):
+            self.authorize(decision)
+
+    def _units_of(self, club: Club, unit_ids: Sequence[int | str]) -> list:
+        from apps.clubs.models import ClubUnit
+        from apps.clubs.modules import is_enabled
+        from apps.clubs.permission_registry import Module
+        if not is_enabled(club, Module.UNITS):
+            raise ValidationError({"unit_ids": ["Units are turned off for this club."]})
+        wanted = {int(u) for u in unit_ids}
+        units = list(ClubUnit.objects.filter(club=club, pk__in=wanted, archived_at__isnull=True))
+        if len(units) != len(wanted):
+            raise ValidationError({"unit_ids": ["Some of these units don't exist in this club."]})
+        return units
+
     def preview_club_email(self, club: Club, *, subject: str, body: str) -> "RenderedEmail":
         """The email exactly as members would get it, for the compose dialog."""
         sender = self.require_actor()
-        self.authorize(self.policy_for(club).can_email_members())
+        self._require_can_email_somewhere(club)
         return self._announcement(club, sender, subject, body).render()
 
     def broadcast_to_club(self, club: Club, *, subject: str, body: str,
                           member_ids: Optional[Sequence[UUID | str]] = None,
                           role_ids: Optional[Sequence[UUID |
                                                       int | str]] = None,
+                          unit_ids: Optional[Sequence[int | str]] = None,
                           cc: Sequence[str] = (), bcc: Sequence[str] = ()) -> Email:
         """An admin's email to club members, recorded with them as sender.
 
         To: the active members in `member_ids` (membership ids), or, without
-        it, every active member but the sender (only holders of `role_ids`
-        when given). cc / bcc: extra addresses that get a copy.
+        it, every active member but the sender, narrowed to holders of
+        `role_ids` and to members of `unit_ids` (and the units under them)
+        when given. cc / bcc: extra addresses that get a copy.
+
+        Club-wide "Send emails" may email anyone. Someone who has it only
+        inside units (a lead) must pick `unit_ids`, all of them theirs.
 
         Every address gets its own copy, so members never see each other's
         addresses. Everyone gets the same email, so Resend sends it in
         batches of 100."""
         sender = self.require_actor()
-        self.authorize(self.policy_for(club).can_email_members())
+        units = self._units_of(club, unit_ids) if unit_ids else []
+        if units:
+            self._require_can_email_units(club, units)
+        else:
+            self.authorize(self.policy_for(club).can_email_members())
 
         members = Membership.objects.filter(
             club=club, left_at__isnull=True).select_related("user")
+        if units:
+            # Members of the picked units and the units under them; chosen
+            # members must be among them.
+            from apps.clubs import units as unit_rules
+            reach = set()
+            for unit in units:
+                reach |= {unit.pk} | unit_rules.descendant_ids(unit)
+            members = members.filter(
+                unit_memberships__unit_id__in=reach,
+                unit_memberships__unit__archived_at__isnull=True).distinct()
         if member_ids:
             wanted = {str(m) for m in member_ids}
             members = members.filter(id__in=wanted)
             found = {str(m.id) for m in members}
             if missing := wanted - found:
+                where = "of these units" if units else "of this club"
                 raise ValidationError(
-                    {"member_ids": [f"Not active members of this club: {', '.join(sorted(missing))}"]})
+                    {"member_ids": [f"Not active members {where}: {', '.join(sorted(missing))}"]})
         else:
             members = members.exclude(user=sender)
             if role_ids:
                 members = members.filter(
                     roles__id__in=list(role_ids)).distinct()
+
 
         recipients = [Recipient(address, m.user)
                       for m in members if (address := m.user.get_notification_email())]
@@ -249,9 +320,10 @@ class EmailService(PolicyMixin[ClubPolicy, Club], BaseService[Email, EmailReposi
         recipients += [Recipient(a, None, EmailRecipientType.BCC) for a in bcc]
 
         audience = {
-            "kind": "members" if member_ids else ("roles" if role_ids else "all"),
+            "kind": "members" if member_ids else ("units" if units else ("roles" if role_ids else "all")),
             "member_ids": [str(m) for m in member_ids or []],
             "role_ids": [str(r) for r in role_ids or []],
+            "unit_ids": [str(u.pk) for u in units],
             "cc": list(cc), "bcc": list(bcc),
         }
         return self.send(self._announcement(club, sender, subject, body), recipients, type=EmailType.CLUB,

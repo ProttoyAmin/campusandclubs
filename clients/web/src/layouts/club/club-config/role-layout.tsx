@@ -4,7 +4,7 @@ import {
 } from "@/features/club/context/club-layout-context";
 import { useRole } from "@/features/club/hooks/club.hooks";
 import { useCreateRoleMutation, useUpdateRoleMutation } from "@/features/club/mutations";
-import type { Role } from "@/features/club/http/club.http";
+import type { Role } from "@/features/club/types";
 import type { Member } from "@/features/club/http/membership.http";
 import { paths } from "@/settings/routes";
 import AppSnackbar from "@/shared/components/app-snackbar";
@@ -49,6 +49,7 @@ const emptyDraftRole = (id: string): Role => ({
   is_default: false,
   user_count: 0,
   memberships: [],
+  scope: "club",
 });
 
 /**
@@ -197,9 +198,11 @@ const RoleLayout = () => {
           name,
           color: editedRole?.color || null,
           permissions: editPermissions.permissions,
+          scope: editedRole?.scope ?? "club",
         },
-        // The assign endpoint takes user ids, not membership ids.
-        userIds: draftMembers.map((member) => member.user_id),
+        // The assign endpoint takes user ids, not membership ids. A unit-only
+        // role is given inside a unit (Units page), never club-wide.
+        userIds: editedRole?.scope === "unit" ? [] : draftMembers.map((member) => member.user_id),
       });
 
       if (assignError) {

@@ -5,6 +5,7 @@ from .views.chat.chat_views import (
     ChatAcceptView,
     ChatArchiveView,
     ChatBlockView,
+    ChatClearView,
     ChatDeclineView,
     ChatDetailView,
     ChatLeaveView,
@@ -38,7 +39,8 @@ urlpatterns = [
     path("chats/start/", ChatStartView.as_view(), name="chat_start"),
     path("chats/group/", GroupChatCreateView.as_view(), name="group_chat_create"),
 
-    path("chats/<uuid:chat_id>/", ChatDetailView.as_view(), name="chat_detail"),  # GET, DELETE (for me)
+    path("chats/<uuid:chat_id>/", ChatDetailView.as_view(), name="chat_detail"),  # GET, PATCH {name}, DELETE (?everyone=true)
+    path("chats/<uuid:chat_id>/clear/", ChatClearView.as_view(), name="chat_clear"),
     path("chats/<uuid:chat_id>/accept/", ChatAcceptView.as_view(), name="chat_accept"),
     path("chats/<uuid:chat_id>/decline/", ChatDeclineView.as_view(), name="chat_decline"),
     path("chats/<uuid:chat_id>/leave/", ChatLeaveView.as_view(), name="chat_leave"),

@@ -3,7 +3,7 @@ import random
 from faker import Faker
 
 from apps.clubs.dtos.club_create import ClubCreateDTO
-from apps.clubs.models.enums import JoinMode, MembershipScope, Visibility
+from apps.clubs.models.enums import ClubAccess, MembershipScope, Visibility
 from apps.clubs.services.club.club_service import ClubService
 
 
@@ -18,7 +18,7 @@ def make_clubs(owners: list, count: int, fake: Faker) -> list:
             about=fake.paragraph(nb_sentences=3),
             privacy=Visibility.PUBLIC if random.random() < 0.85 else Visibility.PRIVATE,
             scope=MembershipScope.OPEN,
-            join_mode=JoinMode.INSTANT,
+            access=ClubAccess.INSTANT,
             origin=None,
             departments=[],
             avatar=None,

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from apps.clubs.models import Club, ClubDepartment, DepartmentTemplate, ClubPreference, ClubPermission
+from apps.clubs.models import Club, ClubUnit, DepartmentTemplate, ClubPreference, ClubPermission
 from .role_admins import RoleInline
 from .membership_admins import MembershipInline
 # from .form_admin import FormInline, FormQuestionInline
@@ -8,8 +8,8 @@ from .membership_admins import MembershipInline
 @admin.register(Club)
 class ClubAdmin(admin.ModelAdmin):
     list_display = ("name", "owner", "origin", "privacy",
-                    "status", "join_mode", "created_at")
-    list_filter = ("privacy", "status", "join_mode", "origin", "scope")
+                    "status", "access", "created_at")
+    list_filter = ("privacy", "status", "access", "origin", "scope")
     search_fields = ("name", "origin__name", "owner__username")
     inlines = [RoleInline, MembershipInline]
     raw_id_fields = ("owner", "category")
@@ -17,7 +17,7 @@ class ClubAdmin(admin.ModelAdmin):
     inlines = [RoleInline, MembershipInline]
 
 
-admin.site.register(ClubDepartment)
+admin.site.register(ClubUnit)
 admin.site.register(DepartmentTemplate)
 admin.site.register(ClubPermission)
 admin.site.register(ClubPreference)

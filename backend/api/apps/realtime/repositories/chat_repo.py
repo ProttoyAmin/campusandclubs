@@ -91,7 +91,7 @@ class ChatRepository(BaseRepository[Chat]):
                 my_status=mine("status"),
                 my_is_pinned=mine("is_pinned", BooleanField()),
                 my_is_archived=mine("is_archived", BooleanField()),
-                my_cleared_at=mine("cleared_at", DateTimeField()),
+                my_hidden_at=mine("hidden_at", DateTimeField()),
                 my_last_read_at=mine("last_read_at", DateTimeField()),
                 my_joined_at=mine("joined_at", DateTimeField()),
             )
@@ -105,7 +105,7 @@ class ChatRepository(BaseRepository[Chat]):
             qs = qs.filter(my_status=ChatParticipant.Status.ACCEPTED, my_is_archived=False)
 
         # "Delete chat" for me: hide until something newer arrives.
-        qs = qs.filter(Q(my_cleared_at__isnull=True) | Q(last_message_at__gt=F("my_cleared_at")))
+        qs = qs.filter(Q(my_hidden_at__isnull=True) | Q(last_message_at__gt=F("my_hidden_at")))
 
         unread = (
             Message.objects.filter(

@@ -127,7 +127,7 @@ export function SendEmailForm({
                                     const recipient = byId.get(recipientId);
                                     return (
                                         <Badge key={recipientId} variant="secondary" className="gap-1" title={recipient?.description}>
-                                            {recipient?.description ?? recipientId}
+                                            {recipient?.label ?? recipientId}
                                             {!disabled && (
                                                 <button
                                                     type="button"

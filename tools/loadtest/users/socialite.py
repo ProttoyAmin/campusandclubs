@@ -1,4 +1,4 @@
-"""Active people: post, comment, like, follow, join clubs."""
+"""Active people: post, reply, quote, repost, like, follow, join clubs."""
 import random
 
 from locust import task
@@ -6,7 +6,6 @@ from locust import task
 from client.api import ids_in
 
 from .base import AppUser
-from .browser import POST_CT
 
 PHRASES = [
     "This is great!", "Totally agree.", "Who's going this weekend?", "Nice one 👏",
@@ -25,15 +24,30 @@ class Socialite(AppUser):
     def like(self):
         post = self.a_post()
         if post:
-            self.api.post("/activities/likes/toggle/", name="activities: like",
-                          json={"content_type": POST_CT, "object_id": post})
+            self.api.post(f"/posts/{post}/like/", name="posts: like")
 
     @task(6)
-    def comment(self):
+    def reply(self):
         post = self.a_post()
         if post:
-            self.api.post("/activities/comments/create/", name="activities: comment",
-                          json={"content_type": POST_CT, "object_id": post, "content": random.choice(PHRASES)})
+            # 403 when the post limits replies (club members, mentioned...): not a failure.
+            self.api.post(f"/posts/{post}/replies/", name="posts: reply",
+                          json={"content": random.choice(PHRASES)})
+
+    @task(3)
+    def repost_or_undo(self):
+        post = self.a_post()
+        if post:
+            if random.random() < 0.7:
+                self.api.post(f"/posts/{post}/repost/", name="posts: repost")
+            else:
+                self.api.delete(f"/posts/{post}/repost/", name="posts: unrepost")
+
+    @task(1)
+    def quote(self):
+        post = self.a_post()
+        if post:
+            self.api.post(f"/posts/{post}/quote/", name="posts: quote", json={"content": random.choice(PHRASES)})
 
     @task(3)
     def write_post(self):

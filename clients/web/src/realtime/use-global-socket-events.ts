@@ -15,7 +15,10 @@ import {
     applyChatMe,
     applyChatStart,
     applySeen,
+    chatKeys,
+    patchChat,
     patchMessage,
+    removeChatFromLists,
     removeMessage,
     tombstoneMessage,
     upsertMessage,
@@ -84,6 +87,17 @@ export function useGlobalSocketEvents() {
     // ── Chat: my own state changed in another tab ───────────────────
     useSocketEvent(ServerEvent.ChatUpdate, (data) => {
         applyChatMe(qc, data.chat_id, data.me);
+    });
+
+    useSocketEvent(ServerEvent.ChatRename, (data) => {
+        // ChatResponse.name is typed string; the API sends null for "no name".
+        patchChat(qc, data.chat_id, (c) => ({ ...c, name: data.name as string }));
+    });
+
+    useSocketEvent(ServerEvent.ChatDelete, (data) => {
+        removeChatFromLists(qc, data.chat_id);
+        qc.removeQueries({ queryKey: chatKeys.detail(data.chat_id) });
+        qc.removeQueries({ queryKey: chatKeys.messages(data.chat_id) });
     });
 
     // ── Notifications ───────────────────────────────────────────────

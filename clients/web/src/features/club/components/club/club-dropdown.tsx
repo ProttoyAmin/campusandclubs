@@ -11,7 +11,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import AppAlertDialog from "@/shared/components/alert";
 import ResponsiveDropDownMenu from "@/shared/components/responsive-dropdown-menu";
-import type { ClubDetailExtended } from "../../http/club.http";
+import type { ClubDetailExtended } from "@/features/club/types";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, CopyLinkIcon, InfoIcon, LogOutIcon } from "@hugeicons/core-free-icons";
 import Report from "./report-club";
@@ -113,7 +113,7 @@ const ClubDropdown = (props: DropDownProps) => {
       <ResponsiveDialog
         open={aboutDialog}
         onOpenChange={setAboutDialog}
-        trigger={null}
+        trigger={undefined}
         showCloseButton={false}
       >
         <AboutClub club={props.club} />
@@ -122,7 +122,7 @@ const ClubDropdown = (props: DropDownProps) => {
       <ResponsiveDialog
         open={reporting}
         onOpenChange={setReporting}
-        trigger={null}
+        trigger={undefined}
         showCloseButton={false}
       >
         <Report />

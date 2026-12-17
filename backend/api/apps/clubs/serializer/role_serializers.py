@@ -7,18 +7,24 @@ class RoleSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(read_only=True)
     user_count = serializers.SerializerMethodField(read_only=True)
     rank = serializers.SerializerMethodField(read_only=True)
+    # Holds unit.lead: given only through a unit's lead picker.
+    is_unit_lead = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = Role
         fields = [
             'id', 'name', 'permissions', 'is_default', 'is_everyone',
-            'color', 'user_count', 'rank',
+            'color', 'user_count', 'rank', 'scope', 'is_unit_lead',
         ]
-        read_only_fields = ['id']
+        # scope: "club", "unit" or "any". Set once on create (POST body "scope").
+        read_only_fields = ['id', 'scope']
 
     def get_rank(self, obj) -> dict:
         rank = obj.rank
         return {'top': rank.top, 'total': rank.total}
+
+    def get_is_unit_lead(self, obj) -> bool:
+        return any(p.codename == 'unit.lead' for p in obj.permissions.all())
 
     def get_user_count(self, obj):
         """Get count of users with this role"""
@@ -36,9 +42,9 @@ class RoleDetailSerializer(serializers.ModelSerializer):
         model = Role
         fields = [
             'id', 'name', 'permissions', 'is_default', 'is_everyone',
-            'color', 'user_count', 'rank', 'memberships'
+            'color', 'user_count', 'rank', 'memberships', 'scope',
         ]
-        read_only_fields = ['id']
+        read_only_fields = ['id', 'scope']
 
     def get_memberships(self, obj: Role):
         return MembershipMinimalSerializer(obj.memberships, many=True).data
@@ -67,3 +73,5 @@ class RoleAssignSerializer(serializers.Serializer):
     member_ids = serializers.ListField(
         child=serializers.UUIDField(), min_length=1
     )
+    # Set for a unit role: give or take it inside that unit only.
+    unit_id = serializers.IntegerField(required=False, allow_null=True)

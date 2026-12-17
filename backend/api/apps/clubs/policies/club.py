@@ -1,9 +1,9 @@
 from apps.clubs.dtos.decisions import JoinDecision, Decision, LeaveDecision
 from apps.clubs.models import (
     Club,
+    ClubAccess,
     Visibility,
     Membership,
-    ClubAccess,
     ClubStatus,
     MembershipScope,
     MembershipApplication,
@@ -246,7 +246,9 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
         """Remove someone else's club post: posts.manage, and the author must
         rank below you (the owner's posts can only be removed by the owner)."""
         decision = self.require(P.POSTS_MANAGE, "You don't have permission to remove posts in this club.")
-        if not decision.allowed or self.is_owner:
+        if not decision.allowed:
+            return self._moderate_unit_post(post, decision)
+        if self.is_owner:
             return decision
         if post.author_id == self.club.owner_id:
             return Decision(False, "You can't remove the club owner's posts.")
@@ -254,6 +256,24 @@ class ClubPolicy(MembershipAwarePolicy[User, Club]):
             club=self.club, user_id=post.author_id, left_at__isnull=True).first()
         if author is not None and not self.membership.outranks(author):
             return Decision(False, "You can only remove posts by members who rank below you.")
+        return Decision(True, "")
+
+    def _moderate_unit_post(self, post, denied: Decision) -> Decision:
+        """A post filed under a unit: "Manage posts" inside that unit (its lead
+        or a unit role) is enough, if the author ranks below you there."""
+        unit = getattr(post, "unit", None) if getattr(post, "unit_id", None) else None
+        if unit is None or self.membership is None:
+            return denied
+        from apps.clubs import units as unit_rules
+        if post.author_id == self.club.owner_id:
+            return denied
+        if not unit_rules.has_permission_in(self.membership, unit, P.POSTS_MANAGE):
+            return denied
+        author = Membership.objects.filter(
+            club=self.club, user_id=post.author_id, left_at__isnull=True).select_related("club").first()
+        if author is not None and author.pk != self.membership.pk and not unit_rules.outranks_in(
+                self.membership, author, unit):
+            return Decision(False, "You can only remove posts by members who rank below you in this unit.")
         return Decision(True, "")
 
     def can_manage_posts(self) -> Decision:

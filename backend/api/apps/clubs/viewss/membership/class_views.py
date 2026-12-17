@@ -31,7 +31,8 @@ from apps.clubs.serializer.invite.invite_serializers import (
     InviteListSerializer,
     UpdateInviteStatusSerializer,
 )
-from apps.clubs.serializer.membership.form.application import MembershipBulkApproveSerializer
+from apps.clubs.serializer.membership.form.application import (
+    ApplicationApproveSerializer, ApplicationReviewSerializer, MembershipBulkApproveSerializer)
 from apps.clubs.serializer.membership.m_serializers import MembershipApplicationSerializer
 from apps.clubs.serializer.membership.member_detail import MemberDetailSerializer
 from apps.clubs.services.club.club_service import ClubService
@@ -57,7 +58,9 @@ __all__ = [
     "MA_ListCreateAPIView",
     "MA_RetreiveAPIView",
     "MA_ApproveAPIView",
+    "MA_InterviewAPIView",
     "MA_RejectAPIView",
+    "MA_ReviewAPIView",
     "MA_WithdrawAPIView",
     "MA_BulkApproveAPIView",
     "MA_BulkRejectAPIView",
@@ -220,14 +223,46 @@ class MA_ApplicationResponses(_ApplicationViewMixin, generics.GenericAPIView):
 
 
 class MA_ApproveAPIView(_ApplicationViewMixin, generics.GenericAPIView):
-    """POST /clubs/<pk>/applications/<application_pk>/approve/ (applications.review)"""
+    """POST /clubs/<pk>/applications/<application_pk>/approve/ {unit_ids?} (applications.review)
+
+    unit_ids is optional: the new member is placed in those units."""
+
+    def post(self, request: Request, pk: str, application_pk: str) -> Response:
+        body = ApplicationApproveSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        service = self.get_service()
+        application = service.get_application(self.club(), application_pk)
+        application = service.approve_application(
+            application, service.require_actor(), unit_ids=body.validated_data["unit_ids"])
+        return Response(self.get_serializer(application).data, status=status.HTTP_200_OK)
+
+
+class MA_InterviewAPIView(_ApplicationViewMixin, generics.GenericAPIView):
+    """POST /clubs/<pk>/applications/<application_pk>/interview/ (applications.review)"""
 
     def post(self, request: Request, pk: str, application_pk: str) -> Response:
         service = self.get_service()
         application = service.get_application(self.club(), application_pk)
-        application = service.approve_application(
-            application, service.require_actor())
+        application = service.interview_application(application, service.require_actor())
         return Response(self.get_serializer(application).data, status=status.HTTP_200_OK)
+
+
+class MA_ReviewAPIView(_ApplicationViewMixin, generics.GenericAPIView):
+    """POST /clubs/<pk>/applications/review/ (applications.review)
+
+    {"action": "approve" | "interview" | "reject", "application_ids": [...], "unit_ids": [...]}
+    -> {"done": [ids], "skipped": [{"id", "reason"}]}. Each application is
+    checked on its own, so one that can't take the action doesn't stop the rest.
+    """
+    serializer_class = ApplicationReviewSerializer
+
+    def post(self, request: Request, pk: str) -> Response:
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        result = self.get_service().bulk_review(
+            self.club(), data["action"], data["application_ids"], unit_ids=data["unit_ids"])
+        return Response(result, status=status.HTTP_200_OK)
 
 
 class MA_RejectAPIView(_ApplicationViewMixin, generics.GenericAPIView):

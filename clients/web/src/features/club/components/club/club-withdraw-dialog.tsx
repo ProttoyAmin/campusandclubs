@@ -28,7 +28,7 @@ export function ClubApplicationWithdrawDialog({
   );
 
   const onSubmit = () => {
-    withdraw(null, {
+    withdraw(undefined, {
       onSuccess: (id) => {
         onOpenChange(false);
         toast.add({
@@ -51,8 +51,8 @@ export function ClubApplicationWithdrawDialog({
     <AppAlertDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={title}
-      description={description}
+      title={title ?? ""}
+      description={description ?? ""}
       cancelText="Cancel"
       confirmText="Withdraw"
       onConfirm={onSubmit}

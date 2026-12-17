@@ -1,7 +1,7 @@
 /** /config/settings/banned-members/: active bans, with unban (members.ban). Plain HTML for now. */
 import JsonDump, { dump } from "@/features/club/components/debug/json-dump";
 import { toast } from "design/components/ui/toast";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useSanctions } from "@/features/club/hooks/admin.hooks";
 import { useUnbanMutation } from "@/features/club/mutations";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
@@ -9,7 +9,7 @@ import { useClubAccess } from "@/features/club/access";
 import { isUnavailable, userLabel } from "@/utils/unavailable-user";
 
 const BannedMembers = () => {
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const clubId = club?.id ?? "";
     const { can } = useClubAccess();
     const bansQuery = useSanctions(clubId, { type: "ban", active: true });

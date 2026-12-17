@@ -35,11 +35,26 @@ class MembershipApplicationRepository(BaseRepository[MembershipApplication]):
         self, club_id: int, application_id: int
     ) -> MembershipApplication:
         return self.get(club_id=club_id, pk=application_id)
-    
+
     def get_membership_application_for_user(self, club: Club, applicant: User) -> MembershipApplication | None:
         return self.get_queryset().filter(
             club=club, applicant=applicant, status=ApplicationStatus.PENDING
         ).first()
+
+    def is_application_rejected_for_user(self, club: Club, applicant: User) -> bool:
+        return self.get_queryset().filter(
+            club=club, applicant=applicant, rejected_at__isnull=False, status=ApplicationStatus.REJECTED
+        ).exists()
+
+    def has_application_withdrawn_by_user(self, club: Club, applicant: User) -> bool:
+        return self.get_queryset().filter(
+            club=club, applicant=applicant, withdrawn_at__isnull=False,
+        ).exists()
+
+    def is_application_rejected_for_user(self, club: Club, applicant: User) -> bool:
+        return self.get_queryset().filter(
+            club=club, applicant=applicant, status=ApplicationStatus.REJECTED
+        ).exists()
 
     def create_membership_application(
         self,
@@ -65,5 +80,3 @@ class MembershipApplicationRepository(BaseRepository[MembershipApplication]):
         return self.get_queryset().filter(
             club=club, applicant=applicant, status__in=OPEN_APPLICATION_STATUSES
         ).exists()
-
-    

@@ -8,7 +8,8 @@ import { Plus } from "lucide-react";
 import { Button } from "design/components/ui/button";
 import SidebarDropDown from "@/components/sidebar-dropdown";
 import { useAffiliations, useMe } from "@/features/user/hooks/user.hooks";
-import type { ClubCreateRequestWritable, ClubDetail } from "@campus/api";
+import type { ClubDetail } from "@campus/api";
+import type { ClubCreatePayload } from "@/features/club/types";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import ClubCreateForm from "@/features/club/forms/create-club-form";
 import {
@@ -25,6 +26,8 @@ interface SideBarProps {
   className?: string;
   menu?: (param: any) => MenuItemType[];
   menuParam?: any;
+  /** Replace the history entry instead of pushing one (lists inside one page, e.g. a club's roles). */
+  replace?: boolean;
 }
 
 const SideBar: React.FC<SideBarProps> = (props) => {
@@ -38,7 +41,7 @@ const SideBar: React.FC<SideBarProps> = (props) => {
     // TODO: Fix the type later (priority:low)
     currentUser?.clubs || [];
 
-  const handleClubCreate = async (data: ClubCreateRequestWritable) => {
+  const handleClubCreate = async (data: ClubCreatePayload) => {
     console.log(data)
     await create.mutateAsync(data, {
       onSuccess: () => {
@@ -130,6 +133,7 @@ const SideBar: React.FC<SideBarProps> = (props) => {
       <NavTabs
         menu={props.menu ? props.menu(props.menuParam) : []}
         className="flex flex-col space-y-2 w-full self-start"
+        replace={props.replace}
       />
     </header>
   );

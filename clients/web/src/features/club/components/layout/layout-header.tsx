@@ -16,9 +16,10 @@ import { toast } from "design/components/ui/toast";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
 import GokuImage from "@/assets/570b6554a692c0e846848347ac0c3db6.jpg";
-import type { ClubDetailExtended } from "../../http/club.http";
+import { hasPendingApplication, type ClubDetailExtended } from "@/features/club/types";
 import { Skeleton } from "design/components/ui/skeleton";
 import { useClubAccess } from "../../access";
+
 
 export function ClubLayoutHeaderSkeleton() {
   return (
@@ -45,22 +46,22 @@ const ClubLayoutHeader = ({
   headerTitle,
   slug,
   handleJoin,
-  isJoinPending,
+  isJoinPending
 }: {
-  club: ClubDetailExtended;
+  club: ClubDetailExtended | undefined;
   isLoading: boolean;
   slug: string;
   handleJoin: () => void;
   isJoinPending: boolean;
   headerTitle?: React.ReactNode;
 }) => {
-  const { leave } = useUpdateClub(club?.slug);
+  const { leave } = useUpdateClub(club?.slug ?? slug);
   const leaveClub = leave(club?.id || "");
   const navigate = useNavigate();
   const { canOpenConfig } = useClubAccess();
 
   const handleLeave = () => {
-    if (club.preferences?.leave_application === true) {
+    if (club?.preferences?.leave_application === true) {
       toast.add({
         title: "Leave application required",
         description: "You cannot leave this club without a leave application",
@@ -79,7 +80,7 @@ const ClubLayoutHeader = ({
       onError: (error) => {
         toast.add({
           title: "Error leaving club",
-          description: error?.response?.data?.errors[0]?.message,
+          description: error?.response?.data?.errors?.[0]?.message,
           type: "error",
         });
       },
@@ -95,10 +96,9 @@ const ClubLayoutHeader = ({
 
     if (club?.is_member) return "Joined";
 
-    //@ts-ignore
-    if (club?.application?.status === "pending") return "Pending";
+    if (hasPendingApplication(club)) return "Pending";
 
-    if (!club.is_public) return "Ask to join";
+    if (!club?.is_public) return "Ask to join";
 
     return "Join";
   };
@@ -107,10 +107,9 @@ const ClubLayoutHeader = ({
     <>
       {club && (
         <>
-          <NavigateButtons hideForward />
           <div className="flex items-center w-full justify-between bg-background/5 backdrop-blur-xl hover:bg-background transition-colors duration-300">
-            {/* <pre>{JSON.stringify(club, null, 3)}</pre> */}
             <div className="flex gap-2 items-center p-2">
+              <NavigateButtons hideForward />
               <Avatar
                 size="lg"
                 className={"cursor-pointer"}
@@ -120,7 +119,7 @@ const ClubLayoutHeader = ({
                 }}
               >
                 <AvatarImage src={club.avatar || GokuImage} alt={club.name} />
-                <AvatarFallback>{club?.name[0].toUpperCase()}</AvatarFallback>
+                <AvatarFallback>{club.name[0]?.toUpperCase()}</AvatarFallback>
               </Avatar>
               {headerTitle && headerTitle}
               {!headerTitle && (
@@ -142,9 +141,7 @@ const ClubLayoutHeader = ({
                   variant={
                     club?.is_member
                       ? "ghost"
-                      : club?.application &&
-                        //@ts-ignore
-                        club?.application?.status === "pending"
+                      : hasPendingApplication(club)
                         ? "secondary"
                         : "default"
                   }

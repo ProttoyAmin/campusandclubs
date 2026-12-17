@@ -82,7 +82,7 @@ const ChatLayoutHeader = ({
     };
 
     return (
-        <div className="flex items-center gap-2 w-full py-2">
+        <div className="flex items-center gap-2 w-full">
             <NavigateButtons hideForward />
             {chat?.type === "GROUP" ? (
                 <>

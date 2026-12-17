@@ -1,7 +1,7 @@
 import type { AxiosInstance } from "axios";
 import type {
-  ClubsApplicationsCreateResponse,
-  ClubsApplicationsList2Response,
+  MembershipApplication,
+  ClubsApplicationsListResponse,
   MembershipApplicationCreate,
   UserMinimal,
 } from "@campus/api";
@@ -9,10 +9,35 @@ import { BaseClient, endpoints } from "@/settings/api";
 import type { QuestionType } from "../components/club/application-forms";
 
 
+export type ApplicationStatus = "pending" | "interview_scheduled" | "approved" | "rejected" | "withdrawn";
+
+/** Still waiting for a decision: the only ones a reviewer can act on. */
+export const OPEN_APPLICATION_STATUSES: readonly ApplicationStatus[] = ["pending", "interview_scheduled"];
+
 export type Applications = MembershipApplicationCreate & {
-  readonly reviewed_by: UserMinimal
-  readonly submission: Submission
+  readonly id: string
+  readonly applicant: UserMinimal
+  readonly status: ApplicationStatus
+  readonly reviewed_by: UserMinimal | null
+  readonly reviewed_at: string | null
+  readonly submission: Submission | null
   readonly created_at: string
+}
+
+export type ApplicationReviewAction = "approve" | "interview" | "reject";
+
+/** POST /clubs/:id/applications/review/ */
+export type ApplicationReviewPayload = {
+  action: ApplicationReviewAction
+  application_ids: number[]
+  /** Approve only, optional: place the new members in these units. */
+  unit_ids?: number[]
+}
+
+/** Each application is checked on its own; the ones that can't take the action are skipped. */
+export type ApplicationReviewResult = {
+  done: number[]
+  skipped: { id: number; reason: string }[]
 }
 
 export type Submission = {
@@ -30,8 +55,8 @@ export type FormAnswer = {
 }
 
 export class ClubsApplicationsClient extends BaseClient<
-  ClubsApplicationsList2Response,
-  ClubsApplicationsCreateResponse,
+  ClubsApplicationsListResponse,
+  MembershipApplication,
   unknown
 > {
   constructor(client?: AxiosInstance) {
@@ -60,33 +85,40 @@ export class ClubsApplicationsClient extends BaseClient<
   }
 
   public async fetchApplication(clubId: string, applicationId: string) {
-    return this.client.get<ClubsApplicationsCreateResponse>(
+    return this.client.get<MembershipApplication>(
       `${this.endpoint}${clubId}/applications/${applicationId}/`,
     );
   }
   public async approveApplication(clubId: string, applicationId: string) {
-    return this.client.post<ClubsApplicationsCreateResponse>(
+    return this.client.post<MembershipApplication>(
       `${this.endpoint}${clubId}/applications/${applicationId}/approve/`,
       {},
     );
   }
 
+  public async review(clubId: string, data: ApplicationReviewPayload) {
+    return this.client.post<ApplicationReviewResult>(
+      `${this.endpoint}${clubId}/applications/review/`,
+      data,
+    );
+  }
+
   public async bulkApplicationsApprove(clubId: string, application_ids: string[]) {
-    return this.client.post<ClubsApplicationsCreateResponse>(
+    return this.client.post<MembershipApplication>(
       `${this.endpoint}${clubId}/applications/bulk-approve/`,
       { application_ids },
     );
   }
 
   public async bulkApplicationsReject(clubId: string, application_ids: string[]) {
-    return this.client.post<ClubsApplicationsCreateResponse>(
+    return this.client.post<MembershipApplication>(
       `${this.endpoint}${clubId}/applications/bulk-reject/`,
       { application_ids },
     );
   }
 
   public async rejectApplication(clubId: string, applicationId: string) {
-    return this.client.post<ClubsApplicationsCreateResponse>(
+    return this.client.post<MembershipApplication>(
       `${this.endpoint}${clubId}/applications/${applicationId}/reject/`,
       {},
     );

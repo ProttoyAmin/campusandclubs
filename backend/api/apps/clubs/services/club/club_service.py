@@ -1,10 +1,9 @@
 import json
 from django.contrib.contenttypes.models import ContentType
 from apps.clubs.services.role_service import RoleService
-from apps.clubs.dtos.club_create import ClubPrivacyJoinModeDTO
 from apps.clubs.dtos.club_create import ClubUpdateSettingsDTO
-from apps.clubs.models import MembershipScope
-from apps.clubs.models.club.club import _ALLOWED_JOIN_MODES
+from apps.clubs.models import MembershipScope, ClubAccess
+from apps.clubs.models.club.club import _ALLOWED_ACCESS
 from rest_framework.exceptions import PermissionDenied
 from apps.clubs.repositories.form.f_submission_repo import FormSubmissionRepository
 from apps.taxonomy.models import FormQuestion, FormSubmission
@@ -47,6 +46,14 @@ from apps.clubs.services.notifier import ClubNotifier
 
 logger = logging.getLogger(__name__)
 
+
+
+def _first_message(exc) -> str:
+    """The first readable message in a DRF ValidationError/PermissionDenied."""
+    detail = getattr(exc, "detail", exc)
+    while isinstance(detail, (dict, list)) and detail:
+        detail = next(iter(detail.values())) if isinstance(detail, dict) else detail[0]
+    return str(detail)
 
 class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepository]):
     """
@@ -166,12 +173,12 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         if dto.status != club.status:
             self._check_status_change(club, dto.status)
 
-        allowed = _ALLOWED_JOIN_MODES.get(dto.privacy, ())
-        if dto.join_mode not in allowed:
+        allowed = _ALLOWED_ACCESS.get(dto.privacy, ())
+        if dto.access not in allowed:
             raise ValidationError(
                 {
                     "detail": (
-                        f"'{dto.join_mode}' is not valid for a "
+                        f"'{dto.access}' is not valid for a "
                         f"'{dto.privacy}' club. Allowed: {', '.join(allowed)}."
                     )
                 }
@@ -186,38 +193,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
                     )
                 }
             )
-
         return self.repository.update_club_settings(pk, dto)
-
-    def update_privacy_join_mode(self, club: Club, dto: ClubPrivacyJoinModeDTO) -> Club:
-        self.authorize(self.policy_for(club).can_edit_settings())
-
-        allowed = _ALLOWED_JOIN_MODES.get(dto.privacy, ())
-        if dto.access not in allowed:
-            raise ValidationError(
-                {
-                    "detail": (
-                        f"'{dto.access}' is not valid for a "
-                        f"'{dto.privacy}' club. Allowed: {', '.join(allowed)}."
-                    )
-                }
-            )
-
-        return self.repository.update_club_privacy_join_mode(club, dto)
-
-    def update_scope(self, club: Club, scope: MembershipScope) -> Club:
-        self.authorize(self.policy_for(club).can_edit_settings())
-        if not club.origin and scope != MembershipScope.OPEN:
-            raise ValidationError(
-                {
-                    "detail": (
-                        f"'{scope}' is not valid for a local club. "
-                        f"Allowed: {MembershipScope.OPEN}."
-                    )
-                }
-            )
-
-        return self.repository.update_club_scope(club, scope)
 
     # ---------- Settings page ----------
 
@@ -228,6 +204,7 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         return club
 
     def update_preferences(self, club: Club, data: dict):
+        """Notification settings (club.settings)."""
         self.authorize(self.policy_for(club).can_edit_settings())
         prefs = self.preferences(club)
         for field, value in data.items():
@@ -235,6 +212,57 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         if data:
             prefs.save(update_fields=[*data.keys(), "updated_at"])
         return prefs
+
+    # ---------- Joining: who sees the club, who can join and how ----------
+
+    #: Joining settings stored on ClubPreference; the rest live on Club
+    JOINING_PREF_FIELDS = ("application_decision", "allow_reapplication",
+                           "requires_interview", "leave_application")
+
+    def joining(self, club: Club) -> Club:
+        """Settings > Joining (club.settings)."""
+        self.authorize(self.policy_for(club).can_edit_settings())
+        self.preferences(club)  # make sure the row exists
+        return club
+
+    def update_joining(self, club: Club, data: dict) -> Club:
+        """Privacy, scope, access, the application options and leaving,
+        saved together so their rules are checked together (club.settings).
+
+        Switching away from applications keeps the ones still waiting: they
+        stay in the queue and can be decided (see modules.enabled_modules)."""
+        from apps.clubs.modules import forget_modules
+        self.authorize(self.policy_for(club).can_edit_settings())
+
+        privacy = data.get("privacy", club.privacy)
+        access = data.get("access", club.access)
+        scope = data.get("scope", club.scope)
+
+        allowed = _ALLOWED_ACCESS.get(privacy, ())
+        if access not in allowed:
+            labels = ", ".join(ClubAccess(m).label for m in allowed)
+            raise ValidationError({"access": (
+                f"A {Visibility(privacy).label.lower()} club can only use: {labels}.")})
+        if not club.origin and scope != MembershipScope.OPEN:
+            raise ValidationError({"scope": (
+                "Only clubs with an institute can limit who joins. This club is open to everyone.")})
+
+        with transaction.atomic():
+            club_fields = [f for f in ("privacy", "access", "scope")
+                           if f in data and getattr(club, f) != data[f]]
+            if club_fields:
+                club = self.repository.update(club, **{f: data[f] for f in club_fields})
+                bump_clubs_list_version()
+
+            prefs = self.preferences(club)
+            pref_fields = [f for f in self.JOINING_PREF_FIELDS
+                           if f in data and getattr(prefs, f) != data[f]]
+            for f in pref_fields:
+                setattr(prefs, f, data[f])
+            if pref_fields:
+                prefs.save(update_fields=[*pref_fields, "updated_at"])
+        forget_modules(club)
+        return club
 
     def update_profile(self, club: Club, data: dict) -> Club:
         """Name, about, rules and category (club.settings)."""
@@ -267,9 +295,12 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         return club
 
     def create_club(self, owner: User, dto: ClubCreateDTO) -> Club:
-        from apps.clubs.models import ClubDepartment, ClubPreference
+        from apps.clubs.models import ClubUnit, ClubPreference, ClubPreset, Role
+        from apps.clubs.modules import PRESETS
+        from apps.clubs.permission_registry import Module
 
         logger.info(f"Creating club with data: {dto}")
+        preset = PRESETS.get(dto.preset) or PRESETS[ClubPreset.SIMPLE]
 
         with transaction.atomic():
 
@@ -282,13 +313,17 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
                 about=dto.about,
                 privacy=dto.privacy,
                 scope=dto.scope,
-                join_mode=dto.join_mode,
-                access=dto.join_mode,  # `access` is what joining reads
+                access=dto.access,
                 origin=dto.origin,
             )
 
+            modules = set(preset.modules)
+            # Picked department templates need Units, whatever the preset says.
+            if department_templates:
+                modules.add(Module.UNITS)
+
             for department_template in department_templates:
-                ClubDepartment.objects.create(
+                ClubUnit.objects.create(
                     club=club,
                     name=department_template.name,
                 )
@@ -300,14 +335,28 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
                 self._store_media(club, dto.banner, "banner")
 
             ClubPreference.objects.create(
-                club=club
+                club=club,
+                requires_interview=preset.requires_interview,
+                leave_application=preset.leave_application,
+                units_enabled=Module.UNITS in modules,
+                unit_label=preset.unit_label,
             )
 
-            permissions = ClubPermission.objects.all()
+            # Unit-only permissions (unit.lead) don't belong on a club-wide role
+            from apps.clubs.permission_registry import REGISTRY, Scope
+            permissions = ClubPermission.objects.filter(
+                codename__in=[c for c, d in REGISTRY.items() if Scope.CLUB in d.scopes])
 
             self.role_repository.get_or_create_everyone_role(club)
             role = self.role_repository.get_or_create_default_owner_role(
                 club, permissions=permissions)
+
+            for seed in preset.roles:
+                seeded = Role.objects.create(
+                    club=club, name=seed.name, color=seed.color, scope=seed.scope)
+                seeded.permissions.set(
+                    ClubPermission.objects.filter(codename__in=[str(c) for c in seed.permissions]))
+
             # admit() also opens the owner's first membership period
             membership = self.membership_repository.admit(
                 club, owner, join_method=JoinMethod.SELF)
@@ -361,6 +410,13 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
             self.role_repository.get_or_create_everyone_role(club)
             membership = self.membership_repository.admit(
                 club, user, join_method=join_method, application=application)
+            # Joining another way (instant, invite) settles any application
+            # still open, so it doesn't sit in the reviewers' queue.
+            open_apps = club.applications.filter(
+                applicant=user, status__in=OPEN_APPLICATION_STATUSES)
+            if application is not None:
+                open_apps = open_apps.exclude(pk=application.pk)
+            open_apps.update(status=ApplicationStatus.APPROVED, approved_at=timezone.now())
         bump_clubs_list_version()
         return membership
 
@@ -400,7 +456,6 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         if not decision.requires_application:
             raise ValidationError(
                 {"detail": "This club is instant-join; use POST /clubs/<pk>/join/ instead."})
-
         prefs = self.preferences(club)
 
         if self.membership_application_repository.open_application_exists(club, user):
@@ -587,51 +642,107 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
         """The applicant withdraws their own pending application."""
         return self.withdraw_application(self._find_application(club, application_pk))
 
-    def bulk_approve(self, club: Club, application_ids: list) -> int:
+    # ---------- Reviewing applications ----------
+    #
+    #   pending ──interview──> interview_scheduled ──approve──> approved (member)
+    #      │                                                 ╲
+    #      └──────────────approve (no interview needed)──────> approved
+    #   pending / interview_scheduled ──reject──> rejected
+    #
+    # With interviews on (requires_interview), a pending application must go
+    # through the interview before it can be approved.
+
+    BULK_ACTIONS = ("approve", "interview", "reject")
+
+    def bulk_review(self, club: Club, action: str, application_ids: list,
+                    *, unit_ids: list | None = None) -> dict:
+        """Apply one review action to many applications. Each one is checked
+        on its own: the ones that can't take the action are skipped with the
+        reason, the rest go through.
+
+        Returns {"done": [ids], "skipped": [{"id", "reason"}]}."""
+        if action not in self.BULK_ACTIONS:
+            raise ValidationError({"action": f"Use one of: {', '.join(self.BULK_ACTIONS)}."})
         self.authorize(self.policy_for(club).can_review_application())
-        applications = club.applications.filter(
-            id__in=application_ids, status__in=OPEN_APPLICATION_STATUSES)
-        if not applications.exists():
-            from rest_framework.exceptions import NotFound
-            raise NotFound("No open applications found.")
+        reviewer = self.require_actor()
+        units = self._units_for_placement(club, unit_ids) if action == "approve" else []
+
+        applications = list(club.applications.filter(id__in=application_ids)
+                            .select_related("applicant", "club"))
+        found = {a.pk for a in applications}
+        skipped = [{"id": int(i), "reason": "Not found in this club."}
+                   for i in dict.fromkeys(application_ids) if int(i) not in found]
+        done = []
         # TODO(celery): run this loop in a task; each approval sends an email.
-        approved = 0
         for application in applications:
-            self.approve_application(application, self.require_actor())
-            approved += 1
-        return approved
+            try:
+                if action == "approve":
+                    self.approve_application(application, reviewer, units=units)
+                elif action == "interview":
+                    self.interview_application(application, reviewer)
+                else:
+                    self.reject_application(application, reviewer)
+                done.append(application.pk)
+            except (ValidationError, PermissionDenied) as exc:
+                skipped.append({"id": application.pk, "reason": _first_message(exc)})
+        return {"done": done, "skipped": skipped}
+
+    def bulk_approve(self, club: Club, application_ids: list) -> int:
+        """Kept for older callers; see bulk_review."""
+        return len(self.bulk_review(club, "approve", application_ids)["done"])
 
     def bulk_reject(self, club: Club, application_ids: list) -> int:
-        self.authorize(self.policy_for(club).can_review_application())
-        applications = club.applications.filter(
-            id__in=application_ids, status__in=OPEN_APPLICATION_STATUSES)
-        if not applications.exists():
-            from rest_framework.exceptions import NotFound
-            raise NotFound("No open applications found.")
-        # TODO(celery): bulk actions move to a task; notices are already queued on commit.
-        reviewer = self.require_actor()
-        rejected = list(applications.select_related("applicant", "club"))
-        now = timezone.now()
-        count = applications.update(
-            status=ApplicationStatus.REJECTED,
-            reviewed_by=reviewer,
-            reviewed_at=now,
-            rejected_at=now,
-        )
-        for application in rejected:
-            ClubNotifier.application_rejected(application, reviewer)
-        return count
+        """Kept for older callers; see bulk_review."""
+        return len(self.bulk_review(club, "reject", application_ids)["done"])
 
-    def approve_application(self, application: MembershipApplication, reviewer: User) -> MembershipApplication:
-        """
-        A reviewer approves an application:
-          pending             -> interview_scheduled, if the club requires an interview
-          pending             -> approved + member, otherwise
-          interview_scheduled -> approved + member (the interview went well)
-        """
+    def _units_for_placement(self, club: Club, unit_ids: list | None) -> list:
+        """Units a reviewer picked to place an approved applicant in. Optional:
+        an empty pick places nobody. Needs Units on and, for each unit, the
+        right to change who is in it (units.assign, or members.manage there)."""
+        if not unit_ids:
+            return []
+        from apps.clubs.models import ClubUnit
+        from apps.clubs.modules import is_enabled
+        from apps.clubs.permission_registry import Module
+        from apps.clubs.services.unit_service import UnitService
+        if not is_enabled(club, Module.UNITS):
+            raise ValidationError({"unit_ids": "Turn on Units in Settings > Modules first."})
+        units = list(ClubUnit.objects.filter(club=club, pk__in=unit_ids, archived_at__isnull=True))
+        if len(units) != len(set(map(int, unit_ids))):
+            raise ValidationError({"unit_ids": "Some of these units don't exist or are archived."})
+        unit_service = UnitService(actor=self.require_actor())
+        actor = unit_service.actor_membership(club)
+        for unit in units:
+            unit_service._require_assign_in(actor, unit)
+        return units
+
+    def interview_application(self, application: MembershipApplication, reviewer: User) -> MembershipApplication:
+        """pending -> interview_scheduled (the club interviews applicants)."""
+        from apps.clubs.modules import is_enabled
+        from apps.clubs.permission_registry import Module
+        self.authorize(self.policy_for(application.club).can_review_application())
+        if application.status != ApplicationStatus.PENDING:
+            raise ValidationError({"detail": "Only a pending application can move to interview."})
+        if not is_enabled(application.club, Module.INTERVIEWS):
+            raise ValidationError({"detail": (
+                "This club doesn't interview applicants. Turn on interviews in Settings > Joining.")})
+        # TODO: interview scheduling (date, interviewer, notification).
+        application.status = ApplicationStatus.INTERVIEW_SCHEDULED
+        application.reviewed_by = reviewer
+        application.reviewed_at = timezone.now()
+        application.save(update_fields=["status", "reviewed_by", "reviewed_at"])
+        ClubNotifier.interview_scheduled(application, reviewer)
+        return application
+
+    def approve_application(self, application: MembershipApplication, reviewer: User,
+                            *, units: list | None = None,
+                            unit_ids: list | None = None) -> MembershipApplication:
+        """Approve and admit the applicant, optionally placing them in units.
+
+        With interviews on, a pending application has to go through the
+        interview first (interview_application)."""
         self.authorize(self.policy_for(
             application.club).can_review_application())
-        now = timezone.now()
 
         if application.status not in OPEN_APPLICATION_STATUSES:
             raise ValidationError(
@@ -639,18 +750,20 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
 
         prefs = self.preferences(application.club)
         if application.status == ApplicationStatus.PENDING and prefs.requires_interview:
-            # TODO: interview scheduling (date, interviewer, notification).
-            # For now the application just waits here; approving it again
-            # admits the member.
-            application.status = ApplicationStatus.INTERVIEW_SCHEDULED
-            application.reviewed_by = reviewer
-            application.reviewed_at = now
-            application.save(update_fields=["status", "reviewed_by", "reviewed_at"])
-            ClubNotifier.interview_scheduled(application, reviewer)
-            return application
+            raise ValidationError({"detail": (
+                "This club interviews applicants first. Move the application to interview.")})
+
+        if units is None:
+            units = self._units_for_placement(application.club, unit_ids)
 
         with transaction.atomic():
             application = self._admit_application(application, reviewer=reviewer)
+            if units:
+                from apps.clubs.models import UnitMembership
+                membership = self.membership_repository.get_queryset().get(
+                    club=application.club, user=application.applicant)
+                for unit in units:
+                    UnitMembership.objects.get_or_create(membership=membership, unit=unit)
             ClubNotifier.application_approved(application, reviewer)
         self._send_approval_email(application, reviewer)
         return application
@@ -845,24 +958,84 @@ class ClubService(PolicyMixin[ClubPolicy, Club], BaseService[Club, ClubRepositor
 
     # ---------- Posts ----------
 
-    def list_posts(self, club: Club, *, media_only: bool = False):
-        """Club posts for anyone who can view the club."""
-        from apps.posts.models import Post
+    def list_posts(self, club: Club, *, media_only: bool = False, unit_id=None):
+        """Club posts for anyone who can view the club; `unit_id` keeps the
+        posts filed under that unit and the units under it."""
         decision = self.policy_for(club).can_view()
         if not decision.allowed and club.privacy == Visibility.SECRET:
             # Same as the club page: secret clubs don't exist for outsiders.
             from rest_framework.exceptions import NotFound
             raise NotFound("Club not found.")
         self.authorize(decision, "This is a private club. Join to view posts")
-        posts = Post.objects.filter(
-            club=club, deleted_at__isnull=True).select_related("author", "club")
+        from apps.posts.repository import PostRepository
+        repo = PostRepository()
+        posts = repo.club_roots(club)
         if media_only:
-            posts = posts.filter(media__isnull=False)
+            posts = posts.filter(media__isnull=False).distinct()
+        if unit_id:
+            from apps.clubs import units as unit_rules
+            from apps.clubs.models import ClubUnit
+            unit = ClubUnit.objects.filter(club=club, pk=unit_id).first()
+            ids = ({unit.pk} | unit_rules.descendant_ids(unit)) if unit else set()
+            posts = posts.filter(unit_id__in=ids)
+        posts = repo.cards(posts)
         return posts
 
     # ---------- Permissions catalogue ----------
 
     def club_permissions(self, club: Club):
-        """Every permission a role in this club can hold, for governance members."""
+        """Every permission a role in this club can hold, for governance
+        members. Permissions of modules that are off are left out."""
+        from apps.clubs.modules import enabled_modules
+        from apps.clubs.permission_registry import REGISTRY, is_available
         self.authorize(self.policy_for(club).can_view_permissions())
-        return ClubPermission.objects.all().order_by("weight", "codename")
+        modules = enabled_modules(club)
+        codenames = [c for c in REGISTRY if is_available(c, modules)]
+        return ClubPermission.objects.filter(codename__in=codenames).order_by("weight", "codename")
+
+    # ---------- Modules ----------
+
+    def modules(self, club: Club) -> Club:
+        """The club's modules and unit word. Any member can read them (the
+        frontend hides pages with them)."""
+        self.authorize(self.policy_for(club).can_access_member_area())
+        return club
+
+    def update_modules(self, club: Club, *, modules: dict[str, bool] | None = None,
+                       unit_label: str | None = None) -> Club:
+        """Switch feature modules (only Units for now) and rename units
+        (club.settings). Applications, interviews and leave requests follow
+        the joining settings instead (update_joining). Nothing is deleted: a
+        module that is off only hides its pages, refuses its endpoints and
+        makes its permissions grant nothing."""
+        from apps.clubs.modules import FEATURE_FIELDS, forget_modules, preferences_of
+
+        self.authorize(self.policy_for(club).can_edit_settings())
+        prefs = preferences_of(club)
+        modules = {str(k): bool(v) for k, v in (modules or {}).items()}
+
+        unknown = set(modules) - {str(m) for m in FEATURE_FIELDS}
+        if unknown:
+            raise ValidationError({"modules": (
+                f"These can't be switched here: {', '.join(sorted(unknown))}. "
+                "Applications, interviews and leave requests follow Settings > Joining.")})
+
+        changed: list[str] = []
+        for module, on in modules.items():
+            field = FEATURE_FIELDS[module]
+            if getattr(prefs, field) != on:
+                setattr(prefs, field, on)
+                changed.append(field)
+
+        if unit_label is not None:
+            label = unit_label.strip()
+            if not label:
+                raise ValidationError({"unit_label": "Give units a name, such as Departments or Teams."})
+            if label != prefs.unit_label:
+                prefs.unit_label = label
+                changed.append("unit_label")
+
+        if changed:
+            prefs.save(update_fields=[*changed, "updated_at"])
+            forget_modules(club)
+        return club

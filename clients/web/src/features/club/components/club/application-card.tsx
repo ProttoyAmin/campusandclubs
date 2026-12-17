@@ -23,7 +23,9 @@ interface ApplicationCardProps {
 }
 
 const ApplicationCard: React.FC<ApplicationCardProps> = ({ application }) => {
-  const { approve, reject } = useApplication(application.club, application.id);
+  const mutations = useApplication(application.club);
+  const approve = mutations.approve(application.id);
+  const reject = mutations.reject(application.id);
 
   const handleApprove = () => {
     approve.mutate(undefined, {

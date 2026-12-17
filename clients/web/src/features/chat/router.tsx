@@ -7,6 +7,8 @@ import NewChat from "./pages/new-chat";
 import { Navigate } from "react-router-dom";
 
 const ChatInfo = React.lazy(() => import("./pages/chat-info"));
+const ChatMedia = React.lazy(() => import("./pages/chat-media"));
+const ChatMembers = React.lazy(() => import("./pages/chat-members"));
 
 export const chatRoutes = [
     {
@@ -47,6 +49,16 @@ export const chatRoutes = [
                 id: "chat-info",
                 path: routes.chat.info,
                 element: <ChatInfo />,
+            },
+            {
+                id: "chat-media",
+                path: routes.chat.media,
+                element: <ChatMedia />,
+            },
+            {
+                id: "chat-members",
+                path: routes.chat.members,
+                element: <ChatMembers />,
             },
         ],
     },

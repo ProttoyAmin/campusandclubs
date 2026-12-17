@@ -31,7 +31,7 @@ import { UserListIcon } from "@hugeicons/core-free-icons";
 import { ChevronDownIcon } from "lucide-react";
 import EmptyState from "@/shared/components/empty-state";
 import { paths } from "@/settings/routes";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useLeaveApplications } from "@/features/club/hooks/admin.hooks";
 import { useApproveLeaveMutation, useRejectLeaveMutation } from "@/features/club/mutations";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
@@ -56,7 +56,7 @@ const STATUS_CLASS: Record<LeaveApplicationStatus, string> = {
 };
 
 const LeaveApplications = () => {
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const clubId = club?.id ?? "";
     const clubSlug = club?.slug ?? "";
     const navigate = useNavigate();

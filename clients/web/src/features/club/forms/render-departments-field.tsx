@@ -30,13 +30,15 @@ type props = {
     value: number;
     label: string;
   }[];
+  /** The club's word for units ("Departments", "Teams"). */
+  label?: string;
 };
 
 const RenderDepartmentsComboboxField = (props: props) => {
   const anchor = useComboboxAnchor();
   return (
     <Field data-invalid={props.fieldState.invalid}>
-      <FieldLabel>Departments</FieldLabel>
+      <FieldLabel>{props.label ?? "Departments"}</FieldLabel>
       <div ref={anchor}>
         <Combobox
           multiple

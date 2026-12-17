@@ -1,11 +1,12 @@
 /**
- * /config/settings/preferences/: every ClubPreference flag on one page.
- * Plain HTML for now; the UI comes later.
+ * /config/settings/preferences/ (shown as Notifications): what the club tells
+ * its admins about. Joining options live on Settings > Joining, public posts
+ * on Profile, Units on Modules.
  */
 import JsonDump, { dump } from "@/features/club/components/debug/json-dump";
 import React from "react";
 import { toast } from "design/components/ui/toast";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubPreferences } from "@/features/club/hooks/admin.hooks";
 import { useUpdatePreferencesMutation } from "@/features/club/mutations";
 import { useUnsavedChanges } from "@/shared/hooks/use-unsaved-changes";
@@ -13,26 +14,17 @@ import SettingsSaveBar, { apiErrorMessage, useDraft } from "@/features/club/comp
 import type { ClubPreferences } from "@/features/club/types/admin";
 import { Field, FieldGroup, FieldDescription, FieldLabel, FieldContent, FieldTitle } from "design/components/ui/field";
 import { Switch } from "design/components/ui/switch";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "design/components/ui/select";
-import { Label } from "design/components/ui/label";
 
-type Flag = Exclude<
-    keyof ClubPreferences,
-    "id" | "club" | "application_decision" | "skips_interview" | "created_at" | "updated_at"
->;
+type Flag = "notify_on_new_member" | "notify_on_new_application" | "notify_on_event_reminder";
 
 const FLAGS: { key: Flag; label: string; help: string }[] = [
-    { key: "requires_interview", label: "Require an interview", help: "Approving an application moves it to “interview scheduled”; approving again admits the member." },
-    { key: "allow_reapplication", label: "Allow re-applying", help: "People whose application was rejected may apply again." },
-    { key: "leave_application", label: "Members must request to leave", help: "Leaving files a leave request that someone with “Review leave requests” approves." },
-    { key: "allow_public_posts", label: "Allow public posts", help: "Club posts can be shown outside the club." },
-    { key: "notify_on_new_member", label: "Notify on new member", help: "" },
-    { key: "notify_on_new_application", label: "Notify on new application", help: "" },
-    { key: "notify_on_event_reminder", label: "Event reminders", help: "" },
+    { key: "notify_on_new_member", label: "New members", help: "Someone joins the club." },
+    { key: "notify_on_new_application", label: "New applications", help: "Someone applies to join." },
+    { key: "notify_on_event_reminder", label: "Event reminders", help: "Before the club's events start." },
 ];
 
 const ClubPreferencesSettings = () => {
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const clubId = club?.id ?? "";
     const clubSlug = club?.slug ?? "";
     const prefsQuery = useClubPreferences(clubId);
@@ -45,13 +37,16 @@ const ClubPreferencesSettings = () => {
     if (isLoading || !saved) return <><p>Loading…</p><JsonDump label="GET settings/preferences/" value={dump(prefsQuery)} /></>;
 
     const values = draft.values;
-    const skipsInterview = values.application_decision === "auto_accept" && values.requires_interview;
 
     const handleSave = () => {
         setError(null);
-        update.mutate(draft.changes, {
+        const changes: Partial<Record<Flag, boolean>> = {};
+        for (const flag of FLAGS) {
+            if (flag.key in draft.changes) changes[flag.key] = Boolean(draft.changes[flag.key]);
+        }
+        update.mutate(changes, {
             onSuccess: () => {
-                toast.add({ title: "Preferences updated", type: "success" });
+                toast.add({ title: "Notifications updated", type: "success" });
                 guard.proceed();
             },
             onError: (e) => setError(apiErrorMessage(e)),
@@ -63,33 +58,10 @@ const ClubPreferencesSettings = () => {
             {/* <JsonDump label="GET settings/preferences/" value={dump(prefsQuery)} />
             <JsonDump label="PATCH settings/preferences/ (last response)" value={dump(update)} /> */}
             <div className="relative min-h-full pb-24 md:p-4 space-y-6">
-                <section className="w-full">
-                    {/* <h3>Applications</h3> */}
-                    <Label className="w-full">
-                        Decision{" "}
-                        <Select items={values} onValueChange={(value) => draft.set("application_decision", value as ClubPreferences["application_decision"])}>
-                            <SelectTrigger className="w-full max-w-48">
-                                <SelectValue placeholder={values.application_decision} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    <SelectItem value={"manual"}>Manual review</SelectItem>
-                                    <SelectItem value={"auto_accept"}>Auto accept</SelectItem>
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                    </Label>
-                    {skipsInterview && (
-                        <p role="alert" className="text-sm text-muted-foreground">
-                            Auto accept is on, so applicants are admitted right away and skip the interview.
-                        </p>
-                    )}
-                </section>
-
                 <section className="space-y-3 w-full flex flex-col gap-8">
                     {FLAGS.map((flag) => (
-                        <FieldGroup className="w-full border rounded-md">
-                            <Field key={flag.key} className="" orientation="horizontal">
+                        <FieldGroup key={flag.key} className="w-full border rounded-md">
+                            <Field className="" orientation="horizontal">
                                 <FieldLabel htmlFor={`switch-${flag.key}`} className="p-3 rounded-md">
                                     <FieldContent>
                                         <FieldTitle>{flag.label}</FieldTitle>
@@ -107,7 +79,7 @@ const ClubPreferencesSettings = () => {
                 </section>
 
                 <SettingsSaveBar
-                    label="preferences"
+                    label="notifications"
                     isDirty={draft.isDirty}
                     isPending={update.isPending}
                     error={error}

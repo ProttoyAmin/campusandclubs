@@ -15,7 +15,7 @@ from .services import SeedPlan, Seeder, mint_sessions, wipe
 class SimulatorTestCase(TestCase):
     def seed(self):
         plan = SeedPlan(users=12, clubs=3, follows=(2, 5), posts_per_user=(1, 2), likes_per_user=(1, 3),
-                        comments_per_user=(0, 2), seed=7)
+                        replies_per_user=(0, 2), reposts_per_user=(0, 2), seed=7)
         return Seeder(plan, log=lambda _: None).run()
 
     def test_seed_makes_a_world(self):

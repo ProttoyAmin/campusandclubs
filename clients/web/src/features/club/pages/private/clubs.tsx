@@ -11,7 +11,7 @@ const Clubs = () => {
     <div>
       {clubs?.map((club) => (
         <div key={club.id}>
-          <Button onClick={() => navigate(paths.public.club.slug(club?.slug))}>
+          <Button onClick={() => navigate(paths.public.club.slug(club.slug ?? ""))}>
             {club.name}
           </Button>
         </div>

@@ -37,6 +37,9 @@ class SocialAccountService(BaseService[User, UserRepository]):
         try:
             complete_token_login(request, sociallogin)
         except DjangoValidationError as e:
+            # allauth turns every verification failure into "Invalid token.";
+            # log the real reason (clock skew, key fetch, audience, replay...).
+            logger.warning("Provider token rejected: %s", _root_cause(e))
             raise ValidationError({"token": e.messages})
         except SignupClosedException:
             raise PermissionDenied("Signups are currently closed.")
@@ -74,3 +77,14 @@ class SocialAccountService(BaseService[User, UserRepository]):
         except ImmediateHttpResponse:
             pass
         return get_auth_state(request)
+
+
+def _root_cause(error: BaseException) -> str:
+    """The chain of causes behind an exception, innermost last."""
+    parts, seen = [], set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        parts.append(f"{type(current).__name__}: {current}")
+        current = current.__cause__ or current.__context__
+    return " <- ".join(parts)

@@ -76,9 +76,11 @@ class RoleRanker(ABC):
             return Rank.lowest()
 
         from apps.clubs.models import Role
+        from apps.clubs.models.role_assignment import RoleScope
+        # A unit role never lifts anyone's club-wide rank.
         rows = self.annotate(
             Role.objects.filter(
-                Q(memberships=membership) | Q(
+                Q(memberships=membership, scope__in=(RoleScope.CLUB, RoleScope.ANY)) | Q(
                     club_id=membership.club.id, is_everyone=True)
             ).distinct()
         ).values_list("rank_top", "rank_total")

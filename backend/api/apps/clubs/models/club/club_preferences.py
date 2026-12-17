@@ -10,20 +10,29 @@ class ClubPreference(models.Model):
         related_name="preferences",
     )
 
-    # --- Membership / application behavior ---
+    # --- Joining (Settings > Joining, with Club.privacy/scope/access) ---
+    # These apply while the club joins by application:
     application_decision = models.CharField(
         max_length=20,
         choices=ApplicationDecision.choices,
         default=ApplicationDecision.MANUAL,
     )
-    # add more here as needed, e.g.:
-    # max_pending_applications = models.PositiveIntegerField(null=True, blank=True)
-    allow_public_posts = models.BooleanField(default=True)
     allow_reapplication = models.BooleanField(default=True)
-    leave_application = models.BooleanField(default=False)
+    # Approved applications go through an interview first (the Interviews module)
     requires_interview = models.BooleanField(default=False)
+    # Leaving: members ask to leave and reviewers decide (the Leave requests module)
+    leave_application = models.BooleanField(default=False)
 
-    
+    # --- Features (Settings > Modules, see apps/clubs/modules.py) ---
+    units_enabled = models.BooleanField(
+        default=False,
+        help_text="Units (departments, teams), unit roles and unit permissions.",
+    )
+    unit_label = models.CharField(
+        max_length=32,
+        default="Departments",
+        help_text='What the club calls its units, e.g. "Departments" or "Teams".',
+    )
 
     # --- Notifications ---
     notify_on_new_member = models.BooleanField(default=True)
@@ -41,4 +50,4 @@ class ClubPreference(models.Model):
         db_table = "club_preferences"
 
     def __str__(self) -> str:
-        return f"{self.club.slug} preferences"
+        return f"{self.club.slug} preferences"

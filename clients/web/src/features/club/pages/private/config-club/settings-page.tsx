@@ -1,11 +1,11 @@
 import { clubConfigSettingsMenu } from "@/config/menu";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubAccess } from "@/features/club/access";
 import Menu from "@/shared/components/menu";
 
 /** /config/settings/: the list of settings pages this member can open. */
 const ClubSettingsPage = () => {
-  const { club } = useClubOutlet();
+  const { club } = useClubConfigOutlet();
   const access = useClubAccess();
   const slug = club.slug || "";
 

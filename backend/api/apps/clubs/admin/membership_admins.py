@@ -6,7 +6,7 @@ from apps.clubs.models import (
     Membership,
     MembershipPeriod,
     MembershipApplication,
-    MembershipDepartment,
+    UnitMembership,
     Role,
 )
 
@@ -45,7 +45,7 @@ class MembershipInline(admin.TabularInline):
 #     show_change_link = True
 
 
-admin.site.register(MembershipDepartment)
+admin.site.register(UnitMembership)
 
 
 @admin.register(MembershipApplication)

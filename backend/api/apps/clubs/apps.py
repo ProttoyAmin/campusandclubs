@@ -22,3 +22,4 @@ class ClubsConfig(AppConfig):
 
     def ready(self):
         post_migrate.connect(sync_permissions, sender=self)
+        from apps.clubs import signals  # noqa: F401  (RoleAssignment mirror)

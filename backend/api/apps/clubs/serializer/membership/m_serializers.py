@@ -53,8 +53,6 @@ class MembershipApplicationSerializer(serializers.ModelSerializer):
 class MembershipSerializer(serializers.ModelSerializer):
     username = serializers.CharField(
         source='user.username', read_only=True)
-    # email = serializers.EmailField(
-    #     source='user.professional_email', read_only=True)
     email = serializers.SerializerMethodField()
     user_id = serializers.UUIDField(source='user.id', read_only=True)
     avatar = serializers.SerializerMethodField()
@@ -82,7 +80,7 @@ class MembershipSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'user_id', 'username', 'email', 'avatar',
             'roles', 'role_details', 'role_names', 'joined_method',
-            'primary_role', 'primary_role_details', 'joined_at'
+            'primary_role', 'primary_role_details', 'joined_at', 'unit_memberships'
         ]
 
     def _get_request(self) -> Request | None:
@@ -110,9 +108,8 @@ class MembershipSerializer(serializers.ModelSerializer):
             return email_address.email
 
     def get_avatar(self, obj: Membership):
-        if obj.user.avatar:
-            return obj.user.avatar
-        return None
+        from apps.accounts.serializers.user.profile import _avatar
+        return _avatar(obj.user)
 
     def get_role_names(self, obj):
         return obj.role_names
@@ -183,7 +180,8 @@ class MemberListSerializer(MembershipSerializer):
     top_role = serializers.SerializerMethodField()
 
     class Meta(MembershipSerializer.Meta):
-        fields = [*MembershipSerializer.Meta.fields, 'timed_out_until', 'pending_leave_request', 'rank', 'is_owner', 'top_role']
+        fields = [*MembershipSerializer.Meta.fields, 'timed_out_until',
+                  'pending_leave_request', 'rank', 'is_owner', 'top_role']
 
     def get_top_role(self, obj: Membership):
         return self.context.get('top_roles', {}).get(obj.pk)
@@ -207,4 +205,3 @@ class MemberListSerializer(MembershipSerializer):
     def get_pending_leave_request(self, obj: Membership):
         request_id = self.context.get('leave_requests', {}).get(obj.pk)
         return str(request_id) if request_id else None
-

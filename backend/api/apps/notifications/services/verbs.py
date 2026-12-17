@@ -34,6 +34,7 @@ REGISTRY: dict[str, VerbSpec] = {
     V.MENTION: VerbSpec("mentioned you"),
     V.SHARE: VerbSpec("shared your post", aggregate=True),
     V.REPOST: VerbSpec("reposted your post", aggregate=True),
+    V.QUOTE: VerbSpec("quoted your post"),
     # ---- connections -------------------------------------------------
     V.FOLLOW_REQUEST: VerbSpec("requested to follow you"),
     V.FOLLOW_ACCEPT: VerbSpec("accepted your follow request"),

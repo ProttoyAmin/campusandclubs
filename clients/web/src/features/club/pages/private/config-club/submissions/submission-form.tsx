@@ -1,5 +1,5 @@
 import { useApplication } from '@/features/club/hooks/applications.hooks';
-import { useClubOutlet } from '@/features/club/context/club-layout-context';
+import { useClubConfigOutlet } from '@/features/club/context/club-layout-context';
 import EmptyState from '@/shared/components/empty-state';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { FormIcon } from '@hugeicons/core-free-icons';
@@ -12,7 +12,7 @@ import ApplicationFormsShowcase from '@/features/club/components/club/applicatio
 
 const SubmissionForm = () => {
     const [isFormBuilderOpen, setIsFormBuilderOpen] = React.useState(false);
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     if (!club) return null;
     const { applicationForms, createApplicationForm } = useApplication(club.id);
     const clubForms = [];

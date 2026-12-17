@@ -1,7 +1,7 @@
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 
 const ClubInfoPage = () => {
-  const { club } = useClubOutlet();
+  const { club } = useClubConfigOutlet();
 
   return (
     <div>

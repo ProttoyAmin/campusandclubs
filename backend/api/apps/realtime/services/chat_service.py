@@ -190,7 +190,29 @@ class ChatService(RealtimeService[Chat, ChatRepository]):
     def delete_for_me(self, chat_id: uuid.UUID) -> None:
         """Hide the chat and its history for me. It comes back (empty of old
         messages) when someone sends a new one."""
-        self._set(chat_id, cleared_at=timezone.now(), is_pinned=False, is_archived=False, marked_unread=False)
+        now = timezone.now()
+        self._set(chat_id, cleared_at=now, hidden_at=now, is_pinned=False, is_archived=False, marked_unread=False)
+
+    def clear_history(self, chat_id: uuid.UUID) -> Chat:
+        """Hide the history for me; the chat stays in my inbox."""
+        return self._set(chat_id, cleared_at=timezone.now(), marked_unread=False)
+
+    def rename(self, chat_id: uuid.UUID, name: str | None) -> Chat:
+        """Set (or clear, with an empty name) the chat's name for everyone."""
+        chat = self._chat(chat_id)
+        self.authorize(self.chat_policy(chat).can_rename())
+        chat.name = (name or "").strip()[:100] or None
+        chat.save(update_fields=["name", "updated_at"])
+        self.publisher.to_chat(chat.id, ChannelsHandler.CHAT_RENAME, {"chat_id": str(chat.id), "name": chat.name})
+        return self.get_chat(chat.id)
+
+    def delete_for_everyone(self, chat_id: uuid.UUID) -> None:
+        """Group admins: delete the chat and its messages for every member."""
+        chat = self._chat(chat_id)
+        self.authorize(self.chat_policy(chat).can_delete_for_everyone())
+        member_ids = [p.user_id for p in self.participants.for_chat(chat.id)]
+        self.publisher.to_users(member_ids, ChannelsHandler.CHAT_DELETE, {"chat_id": str(chat.id)})
+        chat.delete()
 
     def _set(self, chat_id: uuid.UUID, **fields: Any) -> Chat:
         chat = self._chat(chat_id)

@@ -16,15 +16,15 @@ const Settings = React.lazy(
   () => import("./pages/private/config-club/settings-page"),
 );
 
-const ClubPrivacySettings = React.lazy(
-  () => import("./pages/private/config-club/c-settings/privacy"),
-);
-const ClubScopeSettings = React.lazy(
-  () => import("./pages/private/config-club/c-settings/scope"),
+const ClubJoiningSettings = React.lazy(
+  () => import("./pages/private/config-club/c-settings/joining"),
 );
 
 const ClubPreferencesSettings = React.lazy(
   () => import("./pages/private/config-club/c-settings/preferences"),
+);
+const ClubModulesSettings = React.lazy(
+  () => import("./pages/private/config-club/c-settings/modules"),
 );
 const ClubProfileSettings = React.lazy(
   () => import("./pages/private/config-club/c-settings/profile"),
@@ -46,9 +46,6 @@ const Permissions = React.lazy(
   () => import("./pages/private/config-club/permissions-page"),
 );
 
-const RoleDetails = React.lazy(
-  () => import("./pages/private/config-club/roles-permissions/role-details"),
-);
 const Members = React.lazy(
   () => import("./pages/private/config-club/members-page"),
 );
@@ -129,15 +126,10 @@ export const clubRoutes = [
         element: <Permissions />,
       },
       {
-        id: "club-role-details-layout",
-        path: routes.club.private.config.roleDetails,
+        // Pathless: the roles sidebar around /config/roles/:roleId/...
+        id: "club-roles-layout",
         element: <RolesLayout />,
         children: [
-          {
-            id: "club-role-details",
-            index: true,
-            element: <RoleDetails />,
-          },
           {
             id: "club-role-detail-layout",
             path: routes.club.private.config.roleId,
@@ -220,19 +212,19 @@ export const clubRoutes = [
         element: <Settings />,
       },
       {
-        id: "club-settings-privacy",
-        path: routes.club.private.config.settings.privacy,
-        element: <ClubPrivacySettings />,
-      },
-      {
-        id: "club-settings-scope",
-        path: routes.club.private.config.settings.scope,
-        element: <ClubScopeSettings />,
+        id: "club-settings-joining",
+        path: routes.club.private.config.settings.joining,
+        element: <ClubJoiningSettings />,
       },
       {
         id: "club-settings-preferences",
         path: routes.club.private.config.settings.preferences,
         element: <ClubPreferencesSettings />,
+      },
+      {
+        id: "club-settings-modules",
+        path: routes.club.private.config.settings.modules,
+        element: <ClubModulesSettings />,
       },
       {
         id: "club-settings-profile",

@@ -9,6 +9,8 @@ import { useFeatureMutation, type MutationOverrides } from "@/shared/query/defin
 import { club } from "../services/clubs";
 import { clubKeys } from "../queries/keys";
 import type {
+    ClubJoiningUpdate,
+    ClubModulesUpdate,
     ClubPreferencesUpdate,
     ClubProfileUpdate,
     InviteCreatePayload,
@@ -114,6 +116,38 @@ export function useUpdatePreferencesMutation(
         {
             mutationFn: (data: ClubPreferencesUpdate) => club.admin.updatePreferences(clubId, data),
             invalidates: () => [clubKeys.settings(clubId), clubKeys.detail(slug)],
+        },
+        overrides,
+    );
+}
+
+/** Access, interviews and leave requests switch modules on and off, so like
+ * useUpdateModulesMutation everything about the club is refetched. */
+export function useUpdateJoiningMutation(
+    clubId: string,
+    slug: string,
+    overrides?: Overrides<Data<typeof club.admin.updateJoining>, ClubJoiningUpdate>,
+) {
+    return useFeatureMutation(
+        {
+            mutationFn: (data: ClubJoiningUpdate) => club.admin.updateJoining(clubId, data),
+            invalidates: () => [clubKeys.detail(slug), ["club", clubId]],
+        },
+        overrides,
+    );
+}
+
+/** Switching modules changes what every permission check answers, so the
+ * club detail (me_permissions, modules) and the role catalogue are refetched. */
+export function useUpdateModulesMutation(
+    clubId: string,
+    slug: string,
+    overrides?: Overrides<Data<typeof club.admin.updateModules>, ClubModulesUpdate>,
+) {
+    return useFeatureMutation(
+        {
+            mutationFn: (data: ClubModulesUpdate) => club.admin.updateModules(clubId, data),
+            invalidates: () => [clubKeys.settings(clubId), clubKeys.detail(slug), ["club", clubId]],
         },
         overrides,
     );

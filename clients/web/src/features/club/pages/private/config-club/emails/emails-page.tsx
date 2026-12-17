@@ -19,7 +19,7 @@ import {
 import EmptyState from "@/shared/components/empty-state";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
 import { useDebouncedValue } from "@/shared/hooks/use-debounced";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubEmails, useClubEmailStats } from "@/features/club/hooks/email.hooks";
 import type { ClubEmailListParams, ClubEmailStatus } from "@/features/club/types/email";
 import ClubEmailDetail from "@/features/club/components/email/club-email-detail";
@@ -95,7 +95,7 @@ const EmailTotals = ({ slug }: { slug: string }) => {
 };
 
 const ClubEmailsPage = () => {
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const slug = club?.slug;
     const state = useEmailsPageState();
     const { data, isPending, isError, error, refetch, isFetching, isPlaceholderData } =

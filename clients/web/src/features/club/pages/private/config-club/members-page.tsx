@@ -1,4 +1,4 @@
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useMembers } from "@/features/club/hooks/membership.hooks";
 import {
   Avatar,
@@ -20,11 +20,12 @@ import type { BulkAction } from "@/features/club/hooks/use-bulk-moderation";
 import MembersSelectionSnackbar, { type SelectionAction } from "@/features/club/components/club/members-selection-snackbar";
 import BulkModerationDialog from "@/features/club/components/club/bulk-moderation-dialog";
 import SendMemberEmailDialog from "@/features/club/components/club/send-member-email-dialog";
+import MemberDrawer from "@/features/club/components/membership/member-drawer";
 
 const ClubMembersPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { club } = useClubOutlet();
+  const { club } = useClubConfigOutlet();
   const { data, isLoading } = useMembers(club?.id);
   const { can } = useClubAccess();
   const { data: session } = useSession();
@@ -86,7 +87,9 @@ const ClubMembersPage = () => {
   if (isMobile) {
     return (
       <>
+        <pre>{JSON.stringify(data, null, 3)}</pre>
         <div className="rounded-md border divide-y divide-border">
+          <MemberDrawer />
           {members.map((member, index) => (
             <div
               key={member.id}

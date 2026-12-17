@@ -30,7 +30,8 @@ const ChatsLayout = () => {
     const sectionId = useSectionId("section-layout", 20);
 
     const inboxMatch = useMatch(routes.chat.inbox);
-    const infoMatch = useMatch(routes.chat.info);
+    // Pages inside a conversation (info, media, members, ...): /chats/:id/<anything>.
+    const innerMatch = useMatch(`${routes.chat.inbox}/*`);
     const requestMatch = useMatch(routes.chat.requestInbox);
     const archivedMatch = useMatch(routes.chat.archivedInbox);
 
@@ -45,7 +46,7 @@ const ChatsLayout = () => {
         requestMatch?.params.id ??
         archivedMatch?.params.id ??
         (isChatId(inboxMatch?.params.id) ? inboxMatch?.params.id : undefined) ??
-        infoMatch?.params.id;
+        (isChatId(innerMatch?.params.id) ? innerMatch?.params.id : undefined);
 
     const inbox = useChatList("inbox");
 
@@ -80,7 +81,7 @@ const ChatsLayout = () => {
     return (
         <section
             id={sectionId}
-            className="flex h-[calc(100vh-1rem)] w-full overflow-hidden bg-background"
+            className="flex h-full w-full overflow-hidden bg-background"
         >
             {/* Left column: the list for the current folder */}
             <div

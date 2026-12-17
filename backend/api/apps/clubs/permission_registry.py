@@ -47,6 +47,21 @@ class Tier(Enum):
         return self.value[2]
 
 
+class Scope(str, Enum):
+    """Where a permission can be granted: across the whole club, or inside one unit."""
+    CLUB = "club"
+    UNIT = "unit"
+
+
+class Module(models.TextChoices):
+    """Optional club features. A permission tied to a module grants nothing,
+    and is hidden from the role editor, while that module is off."""
+    APPLICATIONS = "applications", "Applications"
+    INTERVIEWS = "interviews", "Interviews"
+    LEAVE_REQUESTS = "leave_requests", "Leave requests"
+    UNITS = "units", "Units"
+
+
 class PermissionCodename(models.TextChoices):
     # Content
     POSTS_CREATE = "posts.create", "Create posts"
@@ -68,7 +83,10 @@ class PermissionCodename(models.TextChoices):
     # Governance
     ROLES_ASSIGN = "roles.assign", "Assign roles"
     ROLES_MANAGE = "roles.manage", "Manage roles"
+    UNITS_ASSIGN = "units.assign", "Assign units"
+    UNIT_LEAD = "unit.lead", "Lead a unit"
     CLUB_SETTINGS = "club.settings", "Manage club settings"
+    UNITS_MANAGE = "units.manage", "Manage units"
     CLUB_ADMIN = "club.admin", "Administrator"
 
 
@@ -84,6 +102,10 @@ class PermissionDef:
     implies: tuple[PermissionCodename, ...] = ()
     #: Granted to a club's @everyone role when the club is created
     everyone_default: bool = False
+    #: Where a role holding it can be granted (club-wide, inside a unit, or both)
+    scopes: frozenset[Scope] = frozenset({Scope.CLUB})
+    #: The optional feature it belongs to; None means always available
+    module: Module | None = None
 
     @property
     def resource(self) -> str:
@@ -98,20 +120,23 @@ class PermissionDef:
         return self.codename.label
 
 
+_BOTH = frozenset({Scope.CLUB, Scope.UNIT})
+_UNIT = frozenset({Scope.UNIT})
+
 REGISTRY: dict[str, PermissionDef] = {
     d.codename.value: d
     for d in [
         # ---- Content -----------------------------------------------------
         PermissionDef(P.POSTS_CREATE, Tier.CONTENT, 10,
-                      "Post in the club.", everyone_default=True),
+                      "Post in the club.", everyone_default=True, scopes=_BOTH),
         PermissionDef(P.EVENTS_CREATE, Tier.CONTENT, 14,
-                      "Create club events."),
+                      "Create club events.", scopes=_BOTH),
         PermissionDef(P.POSTS_MANAGE, Tier.CONTENT, 20,
-                      "Edit, pin or delete anyone's posts.", implies=(P.POSTS_CREATE,)),
+                      "Edit, pin or delete anyone's posts.", implies=(P.POSTS_CREATE,), scopes=_BOTH),
         PermissionDef(P.EVENTS_MANAGE, Tier.CONTENT, 24,
-                      "Edit, cancel or delete any event.", implies=(P.EVENTS_CREATE,)),
+                      "Edit, cancel or delete any event.", implies=(P.EVENTS_CREATE,), scopes=_BOTH),
         PermissionDef(P.FORMS_MANAGE, Tier.CONTENT, 30,
-                      "Create and edit the club's application forms."),
+                      "Create and edit the club's application forms.", module=Module.APPLICATIONS),
 
         # ---- People ------------------------------------------------------
         PermissionDef(P.INVITES_CREATE, Tier.PEOPLE, 40,
@@ -120,12 +145,13 @@ REGISTRY: dict[str, PermissionDef] = {
                       "See all invites in club config, pause, revoke or delete them.",
                       implies=(P.INVITES_CREATE,)),
         PermissionDef(P.APPLICATIONS_REVIEW, Tier.PEOPLE, 55,
-                      "See, approve and reject membership applications."),
+                      "See, approve and reject membership applications.", module=Module.APPLICATIONS),
         PermissionDef(P.EMAILS_SEND, Tier.PEOPLE, 58,
                       "Email club members and see the emails the club sent. "
-                      "Doesn't allow kicking, banning or timeouts."),
+                      "Doesn't allow kicking, banning or timeouts.", scopes=_BOTH),
         PermissionDef(P.LEAVES_REVIEW, Tier.PEOPLE, 60,
-                      "See, approve and reject leave requests from members who rank below you."),
+                      "See, approve and reject leave requests from members who rank below you.",
+                      module=Module.LEAVE_REQUESTS),
         PermissionDef(P.MEMBERS_KICK, Tier.PEOPLE, 65,
                       "Kick or time out members who rank below you."),
         PermissionDef(P.MEMBERS_BAN, Tier.PEOPLE, 68,
@@ -133,15 +159,25 @@ REGISTRY: dict[str, PermissionDef] = {
                       implies=(P.MEMBERS_KICK,)),
         PermissionDef(P.MEMBERS_MANAGE, Tier.PEOPLE, 70,
                       "Manage members below you: departments, kicking, banning, emailing and more.",
-                      implies=(P.MEMBERS_BAN, P.EMAILS_SEND)),
+                      implies=(P.MEMBERS_BAN, P.EMAILS_SEND), scopes=_BOTH),
 
         # ---- Governance --------------------------------------------------
         PermissionDef(P.ROLES_ASSIGN, Tier.GOVERNANCE, 80,
-                      "Give or take away roles that rank below yours."),
+                      "Give or take away roles that rank below yours.", scopes=_BOTH),
+        PermissionDef(P.UNITS_ASSIGN, Tier.GOVERNANCE, 85,
+                      "Put members in any unit and give unit roles anywhere.", module=Module.UNITS),
         PermissionDef(P.ROLES_MANAGE, Tier.GOVERNANCE, 90,
-                      "Create, edit and delete roles below yours.", implies=(P.ROLES_ASSIGN,)),
+                      "Create, edit and delete roles below yours.",
+                      implies=(P.ROLES_ASSIGN, P.UNITS_ASSIGN), scopes=_BOTH),
+        PermissionDef(P.UNIT_LEAD, Tier.GOVERNANCE, 95,
+                      "Leads a unit: every unit permission inside it and the units under it.",
+                      implies=(P.POSTS_MANAGE, P.EVENTS_MANAGE, P.EMAILS_SEND,
+                               P.MEMBERS_MANAGE, P.ROLES_MANAGE),
+                      scopes=_UNIT, module=Module.UNITS),
         PermissionDef(P.CLUB_SETTINGS, Tier.GOVERNANCE, 100,
                       "Change the club's info, privacy, access and media."),
+        PermissionDef(P.UNITS_MANAGE, Tier.GOVERNANCE, 110,
+                      "Create, rename, nest and archive units.", module=Module.UNITS),
         PermissionDef(P.CLUB_ADMIN, Tier.GOVERNANCE, 120,
                       "Every permission. Still can't act on roles at or above their own.",
                       implies=tuple(P)),
@@ -196,27 +232,51 @@ def everyone_defaults() -> list[str]:
     return [c for c, d in REGISTRY.items() if d.everyone_default]
 
 
-def grouped() -> list[dict]:
-    """Registry as UI groups: tier -> resources -> permissions (lightest first)."""
+def is_available(codename: str, modules: Iterable[str] | None) -> bool:
+    """Whether a permission's module is on. `modules=None` means "don't filter"."""
+    definition = REGISTRY.get(str(codename))
+    if definition is None:
+        return False
+    return modules is None or definition.module is None or definition.module.value in set(modules)
+
+
+def club_level(codenames: Iterable[str], modules: Iterable[str] | None = None) -> frozenset[str]:
+    """The codenames that count club-wide: their module is on and they can be
+    granted club-wide (unit-only permissions such as `unit.lead` never count here)."""
+    active = None if modules is None else set(modules)
+    return frozenset(
+        c for c in codenames
+        if is_available(c, active) and Scope.CLUB in REGISTRY[str(c)].scopes
+    )
+
+
+def describe(definition: PermissionDef) -> dict:
+    return {
+        "codename": definition.codename.value,
+        "label": definition.label,
+        "description": definition.description,
+        "resource": definition.resource,
+        "action": definition.action,
+        "weight": definition.weight,
+        "implies": sorted(IMPLIED[definition.codename.value] - {definition.codename.value}),
+        "scopes": sorted(s.value for s in definition.scopes),
+        "module": definition.module.value if definition.module else None,
+    }
+
+
+def grouped(modules: Iterable[str] | None = None) -> list[dict]:
+    """Registry as UI groups: tier -> resources -> permissions (lightest first).
+    With `modules`, permissions of modules that are off are left out."""
+    active = None if modules is None else set(modules)
     groups: list[dict] = []
     for tier in Tier:
         defs = sorted((d for d in REGISTRY.values()
-                      if d.tier is tier), key=lambda d: d.weight)
+                      if d.tier is tier and is_available(d.codename.value, active)),
+                      key=lambda d: d.weight)
         groups.append({
             "tier": tier.name.lower(),
             "label": tier.label,
-            "permissions": [
-                {
-                    "codename": d.codename.value,
-                    "label": d.label,
-                    "description": d.description,
-                    "resource": d.resource,
-                    "action": d.action,
-                    "weight": d.weight,
-                    "implies": sorted(IMPLIED[d.codename.value] - {d.codename.value}),
-                }
-                for d in defs
-            ],
+            "permissions": [describe(d) for d in defs],
         })
     return groups
 
@@ -232,6 +292,8 @@ def _validate() -> None:
     tiers = sorted(Tier, key=lambda t: t.low)
     for lower, upper in zip(tiers, tiers[1:]):
         assert lower.high < upper.low, "Tier ranges must not overlap"
+    for d in REGISTRY.values():
+        assert d.scopes, f"{d.codename} needs at least one scope"
     for old, new in LEGACY_CODENAMES.items():
         assert str(new) in REGISTRY, f"Legacy {old} maps to unknown {new}"
 

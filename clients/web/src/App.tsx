@@ -8,7 +8,7 @@ import Header from "./components/header";
 import "./App.css";
 import { useFeed } from "./features/posts/hooks/posts.hooks";
 import PostCard from "./features/posts/components/post-card";
-import type { PostExtended } from "./features/posts/components/post-card";
+import type { Post } from "./features/posts/types";
 import { Card } from "design/components/ui/card";
 import Create from "@/components/create";
 import BottomBar from "./components/bottom-bar";
@@ -33,7 +33,7 @@ function App() {
         </>
       ) : (
         <>
-          {feed?.data?.results.map((post: PostExtended) => (
+          {feed?.data?.results.map((post: Post) => (
             <div key={post.id} className="grid grid-cols-1 p-0 min-h-fit">
               <PostCard post={post} showMembership={false} />
             </div>
@@ -43,7 +43,7 @@ function App() {
       <div className="md:hidden fixed bottom-0 w-full z-50 h-10 bg-background">
         <BottomBar />
       </div>
-      <div className="absolute bottom-14 right-5 md:right-20">
+      <div className="fixed bottom-14 right-5 md:right-20 bg-background rounded-md border shadow-md">
         <Create />
       </div>
     </div>

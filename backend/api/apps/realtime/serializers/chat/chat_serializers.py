@@ -124,17 +124,27 @@ class MessageSerializer(_SenderMixin, serializers.ModelSerializer):
     statuses = serializers.SerializerMethodField()
     has_user_seen = serializers.SerializerMethodField()
     pinned_by = ChatUserSerializer(allow_null=True)
+    shared_post = serializers.SerializerMethodField()
 
     class Meta:
         model = Message
         fields = [
-            "id", "chat", "client_msg_id", "kind", "sender", "content", "reply_to",
+            "id", "chat", "client_msg_id", "kind", "sender", "content", "reply_to", "shared_post",
             "created_at", "edited_at", "is_deleted", "deleted_mode",
             "is_pinned", "pinned_at", "pinned_by",
             "is_encrypted", "encryption",
             "media", "reactions", "statuses", "has_user_seen",
         ]
         read_only_fields = fields
+
+    # ---- shared post ---------------------------------------------------
+    def get_shared_post(self, obj: Message) -> dict | None:
+        """The shared post as a small card, or {"unavailable": true} when the
+        reader can't see it (deleted, private account, private club)."""
+        if not obj.shared_post_id:
+            return None
+        from apps.posts.serializer.embed import embed_post
+        return embed_post(obj.shared_post, self.context)
 
     # ---- content -------------------------------------------------------
     def get_is_deleted(self, obj: Message) -> bool:
@@ -235,12 +245,14 @@ class ChatSerializer(serializers.ModelSerializer):
         return {
             "status": me.status,
             "is_admin": me.is_admin,
+            "is_owner": me.is_owner,
             "is_pinned": me.is_pinned,
             "is_muted": me.is_currently_muted,
             "muted_until": me.muted_until,
             "is_archived": me.is_archived,
             "marked_unread": me.marked_unread,
             "last_read_at": me.last_read_at,
+            "cleared_at": me.cleared_at,
         }
 
 

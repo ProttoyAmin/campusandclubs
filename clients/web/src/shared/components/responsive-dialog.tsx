@@ -40,6 +40,7 @@ export type DialogProps = {
     footerClassName?: string;
     onOpenChange?: (open: boolean) => void;
     children: React.ReactNode;
+    /** Width and height cap together (see dialogSizeMap). Default "md". */
     size?: "sm" | "md" | "lg" | "xl" | "full";
     /**
      * Ask before closing while a form inside has unsaved changes (forms
@@ -60,20 +61,26 @@ export type DialogProps = {
     closeOnNavigate?: boolean;
 };
 
+/*
+ * Sizes grow in both directions. Width is fixed per size; height grows with
+ * the content up to the size's cap, and past that the body scrolls (the
+ * header and footer stay put). "full" is a fixed near-fullscreen box.
+ * Default: "md".
+ */
 const dialogSizeMap: Record<NonNullable<DialogProps["size"]>, string> = {
-    sm: "sm:max-w-sm h-[40vh]",
-    md: "sm:max-w-xl h-[60vh]",
-    lg: "sm:max-w-2xl h-[80vh]",
-    xl: "sm:max-w-4xl h-[90vh]",
-    full: "sm:max-w-[95vw] h-[95vh]",
+    sm: "sm:max-w-sm max-h-[min(50dvh,calc(100dvh-2rem))]",
+    md: "sm:max-w-lg max-h-[min(70dvh,calc(100dvh-2rem))]",
+    lg: "sm:max-w-2xl max-h-[min(85dvh,calc(100dvh-2rem))]",
+    xl: "sm:max-w-4xl max-h-[min(90dvh,calc(100dvh-2rem))]",
+    full: "sm:max-w-[95vw] h-[95dvh] max-h-[95dvh]",
 };
 
 const drawerSizeMap: Record<NonNullable<DialogProps["size"]>, string> = {
-    sm: "h-[40vh]",
-    md: "h-[60vh]",
-    lg: "h-[80vh]",
-    xl: "h-[90vh]",
-    full: "h-[95vh]",
+    sm: "max-h-[50dvh]",
+    md: "max-h-[75dvh]",
+    lg: "max-h-[85dvh]",
+    xl: "max-h-[92dvh]",
+    full: "h-[95dvh] max-h-[95dvh]",
 };
 
 /**
@@ -151,22 +158,26 @@ function ResponsiveDialogInner(props: DialogProps) {
         if (open && closeOnNavigate) setOpen(false);
     }, [pathname, open, closeOnNavigate, setOpen]);
 
-    const size = props.size;
+    const size = props.size ?? "md";
 
     if (isDesktop && !props.forceDrawer) {
         return (
             <Dialog open={open} onOpenChange={handleOpenChange}>
                 {props.trigger && <DialogTrigger render={props.trigger}></DialogTrigger>}
-                <DialogContent className={cn("bg-background", size && dialogSizeMap[size], props.contentClassName)} showCloseButton={props.showCloseButton}>
+                {/* Header and footer stay; only the body scrolls. min-w-0 stops a
+                    wide child (a long select value) from widening the dialog. */}
+                <DialogContent className={cn("bg-background flex flex-col gap-4 overflow-hidden", dialogSizeMap[size], props.contentClassName)} showCloseButton={props.showCloseButton}>
                     {props.title || props.description ? (
-                        <DialogHeader className={cn("h-fit", props.headerClassName)}>
+                        <DialogHeader className={cn("h-fit shrink-0", props.headerClassName)}>
                             {props.title && <DialogTitle>{props.title}</DialogTitle>}
                             {props.description && <DialogDescription>{props.description}</DialogDescription>}
                         </DialogHeader>
                     ) : null}
-                    {props.children}
+                    <div className={cn("-mx-6 -my-1 min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 py-1", props.bodyClassName)}>
+                        {props.children}
+                    </div>
                     {props.footer && (
-                        <DialogFooter className={cn(" h-fit", props.footerClassName)}>
+                        <DialogFooter className={cn("h-fit shrink-0", props.footerClassName)}>
                             {props.footer}
                         </DialogFooter>
                     )}
@@ -176,21 +187,22 @@ function ResponsiveDialogInner(props: DialogProps) {
             </Dialog>
         )
     };
+    // const SNAP_POINTS = ["31rem", 1]
     return (
         <Drawer open={open} onOpenChange={handleOpenChange} showSwipeHandle swipeDirection={props.drawerDirection}>
             {props.trigger && <DrawerTrigger render={props.trigger}></DrawerTrigger>}
-            <DrawerContent className={cn('bg-background', size && drawerSizeMap[size], props.contentClassName)}>
+            <DrawerContent className={cn('bg-background', drawerSizeMap[size], props.contentClassName)}>
                 {props.title || props.description ? (
                     <DrawerHeader className={cn("pb-4", props.headerClassName)}>
                         {props.title && <DrawerTitle>{props.title}</DrawerTitle>}
                         {props.description && <DrawerDescription>{props.description}</DrawerDescription>}
                     </DrawerHeader>
                 ) : null}
-                <div className={cn("p-4", props.bodyClassName)}>
+                <div className={cn("min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-4", props.bodyClassName)}>
                     {props.children}
                 </div>
                 {props.footer && (
-                    <DrawerFooter className={props.footerClassName}>
+                    <DrawerFooter className={cn("pt-2", props.footerClassName)}>
                         {props.footer}
                     </DrawerFooter>
                 )}

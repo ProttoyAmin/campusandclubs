@@ -9,6 +9,7 @@ export const chatRoutes = {
     new: "/chats/new/",
     info: "/chats/:id/info",
     media: "/chats/:id/media",
+    members: "/chats/:id/members",
     settings: "/chats/:id/settings",
 } as const;
 

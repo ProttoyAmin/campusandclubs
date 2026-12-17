@@ -20,12 +20,6 @@ class ClubAccess(models.TextChoices):
     INVITE_ONLY = "invite_only", "Invite Only"
 
 
-class JoinMode(models.TextChoices):
-    INSTANT = "instant", "Instant"
-    APPLICATION = "application", "Application Required"
-    INVITE_ONLY = "invite_only", "Invite Only"
-
-
 class AffiliateStatus(models.TextChoices):
     PENDING = 'pending', 'Pending'
     ACTIVE = 'active', 'Active'
@@ -104,3 +98,11 @@ class SanctionType(models.TextChoices):
     KICK = "kick", "Kick"
     BAN = "ban", "Ban"
     TIMEOUT = "timeout", "Timeout"
+
+
+class ClubPreset(models.TextChoices):
+    """The starting setup picked when a club is created: Units, unit label,
+    joining defaults and roles. Only a starting point, and not stored."""
+    SIMPLE = "simple", "Simple"
+    UNIVERSITY = "university", "University"
+    ORGANIZATION = "organization", "Organization"

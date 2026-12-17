@@ -1,87 +1,95 @@
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
-import {
-    useApplicationBulkActions,
-    useApplications,
-} from "@/features/club/hooks/applications.hooks";
-import { useMemo, useState } from "react";
+/**
+ * /config/submissions/: membership applications as a data table. Ticking
+ * open applications (pending, interview) brings up the selection snackbar:
+ * Approve (optionally into units), Interview (when the club interviews) and
+ * Reject, all through POST applications/review/. Each application is checked
+ * on its own, so the toast says how many went through and how many were
+ * skipped, and why.
+ */
+import React from "react";
 import { useNavigate } from "react-router-dom";
-import {
-    Table,
-    TableBody,
-    TableCaption,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "design/components/ui/table";
-import {
-    Avatar,
-    AvatarFallback,
-    AvatarImage,
-} from "design/components/ui/avatar";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-    EllipsisIcon,
-    FileTextIcon,
-    UserListIcon,
-    XIcon,
-} from "@hugeicons/core-free-icons";
-import EmptyState from "@/shared/components/empty-state";
+import { UserListIcon } from "@hugeicons/core-free-icons";
+import { ChevronDownIcon } from "lucide-react";
+import { toast } from "design/components/ui/toast";
 import { Button } from "design/components/ui/button";
+import { Card, CardContent } from "design/components/ui/card";
+import {
+    DataTable,
+    type RowSelectionState,
+} from "design/components/ui/data-table";
 import {
     DropdownMenu,
+    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuGroup,
-    DropdownMenuItem,
     DropdownMenuTrigger,
 } from "design/components/ui/dropdown-menu";
-import { ChevronDownIcon } from "lucide-react";
-import { Checkbox } from "design/components/ui/checkbox";
-import { paths } from "@/settings/routes";
+import EmptyState from "@/shared/components/empty-state";
 import ResponsiveDialog from "@/shared/components/responsive-dialog";
-import { Card, CardContent } from "design/components/ui/card";
-import ConfirmationBarBottom from "@/shared/components/confirmation-bar-bottom";
+import { paths } from "@/settings/routes";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubAccess } from "@/features/club/access";
+import { useApplications } from "@/features/club/hooks/applications.hooks";
+import { useReviewApplicationsMutation } from "@/features/club/mutations";
+import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
+import type {
+    ApplicationReviewAction,
+    ApplicationReviewResult,
+    ApplicationStatus,
+    Applications,
+} from "@/features/club/http/applications.http";
+import {
+    applicationsTableColumns,
+    isOpenApplication,
+    STATUS_LABEL,
+} from "@/features/club/components/applications/applications-table-columns";
+import ApplicationsSelectionSnackbar from "@/features/club/components/applications/applications-selection-snackbar";
+import ApproveApplicationsDialog from "@/features/club/components/applications/approve-applications-dialog";
+import { useLeaveApplications } from "@/features/club/hooks/admin.hooks";
+import { Badge } from "design/components/ui/badge";
 
-type StatusFilter = "all" | "pending" | "interview_scheduled" | "approved" | "rejected" | "withdrawn";
+const STATUSES = Object.keys(STATUS_LABEL) as ApplicationStatus[];
 
-const FILTERS: { label: string; value: StatusFilter }[] = [
-    { label: "All", value: "all" },
-    { label: "Pending", value: "pending" },
-    { label: "Interview", value: "interview_scheduled" },
-    { label: "Approved", value: "approved" },
-    { label: "Rejected", value: "rejected" },
-    { label: "Withdrawn", value: "withdrawn" },
-];
+const DONE_VERB: Record<ApplicationReviewAction, string> = {
+    approve: "approved",
+    interview: "moved to interview",
+    reject: "rejected",
+};
 
-const ActionItems: { label: string }[] = [{ label: "Send email" }];
-
-const FilterDropDown = ({
+const StatusFilter = ({
     value,
     onChange,
 }: {
-    value: StatusFilter;
-    onChange: (value: StatusFilter) => void;
+    value: ApplicationStatus[];
+    onChange: (next: ApplicationStatus[]) => void;
 }) => {
-    const currentLabel = FILTERS.find((f) => f.value === value)?.label ?? "All";
-
+    const label =
+        value.length === 0
+            ? "All statuses"
+            : value.map((s) => STATUS_LABEL[s]).join(", ");
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger>
-                <Button variant="glass" className={"rounded-full"}>
-                    {currentLabel}
-                    <ChevronDownIcon />
-                </Button>
+            <DropdownMenuTrigger
+                render={<Button variant="outline" className="rounded-full" />}
+            >
+                {label}
+                <ChevronDownIcon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuGroup>
-                    {FILTERS.map((filter) => (
-                        <DropdownMenuItem
-                            key={filter.value}
-                            onClick={() => onChange(filter.value)}
+                    {STATUSES.map((status) => (
+                        <DropdownMenuCheckboxItem
+                            key={status}
+                            checked={value.includes(status)}
+                            onCheckedChange={(on) =>
+                                onChange(
+                                    on ? [...value, status] : value.filter((s) => s !== status),
+                                )
+                            }
                         >
-                            {filter.label}
-                        </DropdownMenuItem>
+                            {STATUS_LABEL[status]}
+                        </DropdownMenuCheckboxItem>
                     ))}
                 </DropdownMenuGroup>
             </DropdownMenuContent>
@@ -89,33 +97,156 @@ const FilterDropDown = ({
     );
 };
 
+const AnswersDialog = ({
+    application,
+    onClose,
+}: {
+    application: Applications | null;
+    onClose: () => void;
+}) => (
+    <ResponsiveDialog
+        open={Boolean(application)}
+        onOpenChange={(open) => !open && onClose()}
+        title={
+            application ? `${application.applicant.username}'s answers` : "Answers"
+        }
+    >
+        <div className="space-y-2">
+            {application?.submission?.answers.map((answer) => (
+                <Card key={answer.question_id}>
+                    <CardContent>
+                        <p className="font-semibold">{answer.question}</p>
+                        <p className="text-sm text-muted-foreground">
+                            {answer.answer || "—"}
+                        </p>
+                    </CardContent>
+                </Card>
+            ))}
+        </div>
+    </ResponsiveDialog>
+);
+
 const ApplicationSubmissions = () => {
-    const { club } = useClubOutlet();
-    const { data: applications, isLoading } = useApplications(club?.id);
-    const { bulkApplicationsApprove, bulkApplicationsReject } =
-        useApplicationBulkActions(club.id);
-    const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-    const [showApplicationForm, setShowApplicationForm] =
-        useState<boolean>(false);
-    const [selectedApplicants, setSelectedApplicants] = useState<Set<string>>(
-        new Set(),
-    );
-    const [isExiting, setIsExiting] = useState(false);
     const navigate = useNavigate();
+    const { club } = useClubConfigOutlet();
+    const clubId = club?.id ?? "";
+    const { data: applications, isLoading } = useApplications(clubId);
+    const leavesQuery = useLeaveApplications(club?.id ?? "");
+    const review = useReviewApplicationsMutation(clubId);
     const { can } = useClubAccess();
+    const canReview = can("applications.review");
     const canReviewLeaves = can("leaves.review");
+    const interviewsOn = Boolean(club?.modules?.includes("interviews"));
+    const unitsOn = Boolean(club?.modules?.includes("units"));
 
-    const showBar = selectedApplicants.size > 0 || isExiting;
+    const [statuses, setStatuses] = React.useState<ApplicationStatus[]>([
+        "pending",
+        "interview_scheduled",
+    ]);
+    const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
+    const [answersOf, setAnswersOf] = React.useState<Applications | null>(null);
+    const [approveOpen, setApproveOpen] = React.useState(false);
 
-    const filteredApplications = useMemo(() => {
-        if (!applications) return [];
-        if (statusFilter === "all") return applications;
-        return applications.filter((a) => a.status === statusFilter);
-    }, [applications, statusFilter]);
+    const rows = React.useMemo(
+        () =>
+            (applications ?? []).filter(
+                (a) => statuses.length === 0 || statuses.includes(a.status),
+            ),
+        [applications, statuses],
+    );
+
+    // Only open applications stay selected (after a refetch, decided ones drop out).
+    const selected = React.useMemo(
+        () =>
+            (applications ?? []).filter(
+                (a) => rowSelection[String(a.id)] && isOpenApplication(a),
+            ),
+        [applications, rowSelection],
+    );
+    const pendingCount = selected.filter((a) => a.status === "pending").length;
+
+    const columns = React.useMemo(
+        () =>
+            applicationsTableColumns({
+                selectable: canReview,
+                onOpenAnswers: setAnswersOf,
+            }),
+        [canReview],
+    );
+
+    const run = (action: ApplicationReviewAction, unitIds: number[] = []) => {
+        const ids = (
+            action === "interview"
+                ? selected.filter((a) => a.status === "pending")
+                : selected
+        ).map((a) => Number(a.id));
+        review.mutate(
+            {
+                action,
+                application_ids: ids,
+                ...(unitIds.length ? { unit_ids: unitIds } : {}),
+            },
+            {
+                onSuccess: (result: ApplicationReviewResult) => {
+                    const done = result.done.length;
+                    const skipped = result.skipped.length;
+                    toast.add({
+                        title: `${done} application${done === 1 ? "" : "s"} ${DONE_VERB[action]}`,
+                        description: skipped
+                            ? `${skipped} skipped: ${[...new Set(result.skipped.map((s) => s.reason))].join(" ")}`
+                            : undefined,
+                        type: done ? "success" : "warning",
+                    });
+                    setRowSelection((current) => {
+                        const next = { ...current };
+                        for (const id of result.done) delete next[String(id)];
+                        return next;
+                    });
+                    setApproveOpen(false);
+                },
+                onError: (error) =>
+                    toast.add({
+                        title: apiErrorMessage(error, "Couldn't update the applications."),
+                        type: "error",
+                    }),
+            },
+        );
+    };
+
+    const onAction = (action: ApplicationReviewAction) => {
+        if (action === "approve") setApproveOpen(true);
+        else run(action);
+    };
+
+    const links = (
+        <>
+            {/* <Button
+                variant="outline"
+                onClick={() =>
+                    navigate(paths.private.club.submissions.form(club?.slug))
+                }
+            >
+                Forms
+            </Button> */}
+            {canReviewLeaves && (
+                <Button
+                    variant="outline"
+                    onClick={() =>
+                        navigate(paths.private.club.submissions.leaves(club?.slug))
+                    }
+                >
+                    Leave applications
+                    <Badge className="" variant="ghost">
+                        {leavesQuery.data?.length ?? 0}
+                    </Badge>
+                </Button>
+            )}
+        </>
+    );
 
     if (isLoading) return <>Loading...</>;
 
-    if (applications && applications.length === 0) {
+    if (!applications || applications.length === 0) {
         return (
             <div className="w-full">
                 <EmptyState
@@ -123,266 +254,72 @@ const ApplicationSubmissions = () => {
                     description="No membership applications yet"
                     icon={<HugeiconsIcon icon={UserListIcon} />}
                 >
-                    <Button
-                        variant="outline"
-                        onClick={() =>
-                            navigate(paths.private.club.submissions.form(club?.slug))
-                        }
-                    >
-                        Forms
-                    </Button>
-                    {canReviewLeaves && (
-                        <Button
-                            variant="outline"
-                            onClick={() => navigate(paths.private.club.submissions.leaves(club?.slug))}
-                        >
-                            Leave applications
-                        </Button>
-                    )}
+                    {links}
                 </EmptyState>
             </div>
         );
     }
 
     return (
-        <div className="relative min-h-full">
-            <div className="flex items-center justify-end gap-4 pb-4">
-                <Button
-                    variant="outline"
-                    onClick={() =>
-                        navigate(paths.private.club.submissions.form(club?.slug))
+        <div className="relative min-h-full pb-24">
+            <DataTable
+                columns={columns}
+                data={rows}
+                getRowId={(a) => String(a.id)}
+                {...(canReview
+                    ? {
+                        rowSelection,
+                        onRowSelectionChange: setRowSelection,
+                        enableRowSelection: isOpenApplication,
                     }
-                >
-                    Forms
-                </Button>
-                {canReviewLeaves && (
-                    <Button
-                        variant="outline"
-                        onClick={() => navigate(paths.private.club.submissions.leaves(club?.slug))}
-                    >
-                        Leave applications
-                    </Button>
-                )}
-                <FilterDropDown value={statusFilter} onChange={setStatusFilter} />
-            </div>
-            <Table>
-                <TableCaption>
-                    <span className="text-muted-foreground">
-                        Showing {filteredApplications.length} applications{" "}
-                    </span>
-                </TableCaption>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>
-                            <Checkbox
-                                checked={
-                                    filteredApplications.length > 0 &&
-                                    selectedApplicants.size === filteredApplications.length &&
-                                    filteredApplications.every((app) =>
-                                        selectedApplicants.has(app.id),
-                                    )
-                                }
-                                onCheckedChange={(checked) => {
-                                    if (checked) {
-                                        const newSelected = new Set<string>();
-                                        filteredApplications
-                                            .filter((app) => app.status === "pending")
-                                            .forEach((app) => newSelected.add(app.id));
-                                        setSelectedApplicants(newSelected);
-                                    } else {
-                                        setSelectedApplicants(new Set());
-                                    }
-                                }}
-                            />
-                        </TableHead>
-                        <TableHead className="w-25">Applicant</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Applied at</TableHead>
-                        <TableHead>Submission</TableHead>
-                        <TableHead className="text-right">Reviewed By</TableHead>
-                    </TableRow>
-                </TableHeader>
-                {filteredApplications.length > 0 &&
-                    filteredApplications.map((applicaition) => (
-                        <TableBody key={applicaition.id}>
-                            <TableRow>
-                                <TableCell>
-                                    <Checkbox
-                                        disabled={applicaition.status !== "pending"}
-                                        checked={selectedApplicants.has(applicaition.id)}
-                                        onCheckedChange={(checked) => {
-                                            if (checked) {
-                                                setSelectedApplicants(
-                                                    (prev) => new Set([...prev, applicaition.id]),
-                                                );
-                                            } else {
-                                                setSelectedApplicants((prev) => {
-                                                    const newSet = new Set(prev);
-                                                    newSet.delete(applicaition.id);
-                                                    return newSet;
-                                                });
-                                            }
-                                        }}
-                                    />
-                                </TableCell>
-                                <TableCell className="font-medium">
-                                    <div className="flex items-center gap-2 justify-start">
-                                        <Avatar>
-                                            <AvatarImage
-                                                src={applicaition.applicant.avatar ?? undefined}
-                                            ></AvatarImage>
-                                            <AvatarFallback>
-                                                {applicaition.applicant.username[0].toUpperCase()}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        {applicaition.applicant.username}
-                                    </div>
-                                </TableCell>
-                                <TableCell
-                                    className={`${applicaition.status === "approved" ? "text-green-500" : applicaition.status === "rejected" ? "text-red-500" : applicaition.status === ("interview_scheduled" as string) ? "text-blue-500" : "text-orange-500"}`}
-                                >
-                                    {applicaition.status === ("interview_scheduled" as string) ? "interview scheduled" : applicaition.status}
-                                </TableCell>
-                                <TableCell>
-                                    {new Date(applicaition?.created_at).toLocaleDateString(
-                                        "en-US",
-                                        {
-                                            year: "numeric",
-                                            month: "short",
-                                            day: "numeric",
-                                        },
-                                    )}
-                                </TableCell>
-                                <TableCell className="flex items-center justify-between">
-                                    <span className="text-muted-foreground line-clamp-2 max-w-50">
-                                        {applicaition.message}
-                                    </span>
-                                    {applicaition.submission && (
-                                        <>
-                                            <Button
-                                                size="icon"
-                                                variant="ghost"
-                                                onClick={() => setShowApplicationForm(true)}
-                                            >
-                                                <HugeiconsIcon icon={FileTextIcon} />
-                                            </Button>
-                                        </>
-                                    )}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    {applicaition.reviewed_at ? (
-                                        <div className="flex items-center justify-end gap-2">
-                                            <Avatar>
-                                                <AvatarImage
-                                                    src={applicaition.reviewed_by?.avatar ?? undefined}
-                                                ></AvatarImage>
-                                                <AvatarFallback>
-                                                    {applicaition.reviewed_by?.username?.[0].toUpperCase()}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                            {applicaition.reviewed_by?.username}
-                                        </div>
-                                    ) : (
-                                        <span className="text-muted-foreground">---</span>
-                                    )}
-                                </TableCell>
-                            </TableRow>
-                            {applicaition.submission && (
-                                <>
-                                    <ResponsiveDialog
-                                        open={showApplicationForm}
-                                        onOpenChange={setShowApplicationForm}
-                                        title="Application Form"
-                                    >
-                                        {applicaition.submission?.answers &&
-                                            applicaition.submission?.answers.map(
-                                                (answer, index: number) => {
-                                                    return (
-                                                        <Card key={index}>
-                                                            {/* <CardHeader className='flex flex-row items-center gap-2'>
-                                                        <span className='text-muted-foreground'>{index + 1}.</span>
-                                                        <CardTitle>{answer.question}</CardTitle>
-                                                    </CardHeader> */}
-                                                            <CardContent>
-                                                                <ul className="list-none space-y-1">
-                                                                    <li className="text-md font-semibold">
-                                                                        {" "}
-                                                                        Q: {answer.question}
-                                                                    </li>
-                                                                    <li className="text-sm text-muted-foreground ml-5">
-                                                                        {" "}
-                                                                        • {answer.answer}
-                                                                    </li>
-                                                                </ul>
-                                                            </CardContent>
-                                                        </Card>
-                                                    );
-                                                },
-                                            )}
-                                    </ResponsiveDialog>
-                                </>
-                            )}
-                        </TableBody>
-                    ))}
-            </Table>
-            {showBar && (
-                <ConfirmationBarBottom
-                    isExiting={isExiting}
-                    selectedCount={selectedApplicants.size}
-                    onConfirm={() => {
-                        const application_ids = Array.from(selectedApplicants);
-                        bulkApplicationsApprove.mutate(application_ids, {
-                            onSuccess: () => {
-                                setSelectedApplicants(new Set());
-                            },
-                        });
-                    }}
-                    onCancel={() => {
-                        setIsExiting(true);
-                    }}
-                    onAnimationEnd={() => {
-                        if (isExiting) {
-                            setSelectedApplicants(new Set());
-                            setIsExiting(false);
+                    : { enableRowSelection: false })}
+                searchColumn="applicant"
+                searchPlaceholder="Search by username…"
+                toolbar={
+                    <div className="ml-auto flex items-center gap-2">
+                        {links}
+                        <StatusFilter value={statuses} onChange={setStatuses} />
+                    </div>
+                }
+                emptyMessage="No applications match."
+                footer={
+                    <p className="text-center text-sm text-muted-foreground">
+                        Showing {rows.length} of {applications.length} applications
+                    </p>
+                }
+            />
+
+            <AnswersDialog
+                application={answersOf}
+                onClose={() => setAnswersOf(null)}
+            />
+            <pre>{JSON.stringify(selected, null, 3)}</pre>
+
+            {canReview && (
+                <>
+                    <ApplicationsSelectionSnackbar
+                        count={selected.length}
+                        pendingCount={pendingCount}
+                        interviewsOn={interviewsOn}
+                        busy={review.isPending}
+                        onAction={onAction}
+                        onClear={() => setRowSelection({})}
+                    />
+                    <ApproveApplicationsDialog
+                        open={approveOpen}
+                        onOpenChange={setApproveOpen}
+                        clubId={clubId}
+                        unitsOn={unitsOn}
+                        count={selected.length}
+                        needInterview={
+                            interviewsOn && club?.preferences?.requires_interview
+                                ? pendingCount
+                                : 0
                         }
-                    }}
-                >
-                    <Button
-                        variant="destructive"
-                        onClick={() => {
-                            const application_ids = Array.from(selectedApplicants);
-                            bulkApplicationsReject.mutate(application_ids, {
-                                onSuccess: () => {
-                                    setSelectedApplicants(new Set());
-                                },
-                            });
-                        }}
-                        className="rounded-full"
-                        size="icon-lg"
-                    >
-                        <HugeiconsIcon icon={XIcon} />
-                    </Button>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger>
-                            <Button variant="ghost" size="icon-lg" className="rounded-full">
-                                <HugeiconsIcon icon={EllipsisIcon} className="size-5" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className={"w-fit"}>
-                            <DropdownMenuGroup>
-                                {ActionItems.map((filter, index: number) => (
-                                    <DropdownMenuItem
-                                        key={index}
-                                        className={"p-4"}
-                                        onClick={() => { }}
-                                    >
-                                        {filter.label}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuGroup>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </ConfirmationBarBottom>
+                        busy={review.isPending}
+                        onConfirm={(unitIds) => run("approve", unitIds)}
+                    />
+                </>
             )}
         </div>
     );

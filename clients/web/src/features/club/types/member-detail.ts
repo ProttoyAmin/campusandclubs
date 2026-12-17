@@ -21,7 +21,7 @@ export interface MemberPermission {
   weight: number;
 }
 
-export interface MemberDepartment {
+export interface MemberUnit {
   id: string;
   name: string;
   description: string;
@@ -80,7 +80,7 @@ export interface MemberDetail {
   roles: MemberRole[];
   everyone_role: MemberRole | null;
   permissions: MemberPermission[];
-  departments: MemberDepartment[];
+  units: MemberUnit[];
   affiliations: MemberAffiliation[];
   /** Every stay in the club, newest first (rejoins after leaving or a kick). */
   periods?: MembershipPeriod[];

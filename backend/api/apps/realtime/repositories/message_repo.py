@@ -33,7 +33,7 @@ class MessageRepository(BaseRepository[Message]):
         return (
             super()
             .get_queryset()
-            .select_related("sender", "reply_to", "reply_to__sender", "pinned_by")
+            .select_related("sender", "reply_to", "reply_to__sender", "pinned_by", "shared_post")
             .prefetch_related(
                 Prefetch("reactions", queryset=MessageReaction.objects.select_related("user").order_by("created_at")),
                 Prefetch(
@@ -80,6 +80,7 @@ class MessageRepository(BaseRepository[Message]):
         cursor: Optional[uuid.UUID] = None,
         before: bool = True,
         limit: int = 50,
+        kind: Optional[str] = None,
     ) -> list[Message]:
         """Cursor pagination, newest first.
 
@@ -88,6 +89,8 @@ class MessageRepository(BaseRepository[Message]):
         * ``before=False`` loads newer ones (catch-up after a reconnect).
         """
         qs = self.for_chat(chat_id, viewer_id=viewer_id, cleared_at=cleared_at)
+        if kind:
+            qs = qs.filter(kind=kind, deleted_at__isnull=True)
         if cursor:
             anchor = Message.objects.filter(id=cursor, chat_id=chat_id).only("created_at").first()
             if anchor is not None:
@@ -123,8 +126,10 @@ class MessageRepository(BaseRepository[Message]):
         client_msg_id: Optional[uuid.UUID] = None,
         is_encrypted: bool = False,
         encryption: Optional[dict] = None,
+        shared_post_id: Optional[uuid.UUID] = None,
     ) -> Message:
         return Message.objects.create(
+            shared_post_id=shared_post_id,
             chat_id=chat_id,
             sender_id=sender_id,
             content=content,

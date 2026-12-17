@@ -69,6 +69,22 @@ export function useChatMessages(chatId: string | undefined) {
     return { ...query, messages };
 }
 
+/** Messages with attachments, newest first (the chat's media page). */
+export function useChatMedia(chatId: string | undefined) {
+    const query = useInfiniteQuery({
+        queryKey: chatKeys.media(chatId ?? ""),
+        queryFn: ({ pageParam }) => chat.media(chatId!, pageParam),
+        initialPageParam: null as string | null,
+        getNextPageParam: (lastPage) => {
+            const list = lastPage?.data?.data ?? [];
+            return list.length >= MESSAGES_PAGE_SIZE ? list[list.length - 1].id : undefined;
+        },
+        enabled: !!chatId,
+    });
+    const messages = useMemo(() => query.data?.pages.flatMap((p) => p?.data?.data ?? []) ?? [], [query.data]);
+    return { ...query, messages };
+}
+
 /** Client-only outbox (sending / failed messages). Never hits the network. */
 export function useOutbox(chatId: string | undefined): Message[] {
     const qc = useQueryClient();

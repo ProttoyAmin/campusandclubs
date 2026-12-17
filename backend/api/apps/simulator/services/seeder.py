@@ -1,6 +1,6 @@
 """
 Builds a small, believable world in order: users → follows → clubs →
-memberships → posts → likes → comments. Each step reports what it made.
+memberships → posts → replies → reposts/quotes → likes, then counts. Each step reports what it made.
 """
 import random
 import time
@@ -20,7 +20,8 @@ class SeedPlan:
     clubs_per_user: tuple[int, int] = (0, 4)
     posts_per_user: tuple[int, int] = (0, 8)
     likes_per_user: tuple[int, int] = (5, 60)
-    comments_per_user: tuple[int, int] = (0, 10)
+    replies_per_user: tuple[int, int] = (0, 10)
+    reposts_per_user: tuple[int, int] = (0, 4)
     days: int = 30
     seed: int | None = None
 
@@ -50,9 +51,13 @@ class Seeder:
         clubs = self._step("clubs", lambda: factories.make_clubs(users, p.clubs, f))
         members = self._step("memberships", lambda: factories.make_memberships(users, clubs, p.clubs_per_user)) if clubs else 0
         posts = self._step("posts", lambda: factories.make_posts(users, clubs, p.posts_per_user, p.days, f))
-        likes = self._step("likes", lambda: factories.make_likes(users, posts, p.likes_per_user)) if posts else 0
-        comments = self._step("comments", lambda: factories.make_comments(users, posts, p.comments_per_user, f)) if posts else 0
+        replies = self._step("replies", lambda: factories.make_replies(users, posts, p.replies_per_user, f)) if posts else []
+        reposts = self._step("reposts", lambda: factories.make_reposts(users, posts, p.reposts_per_user, f)) if posts else 0
+        likes = self._step("likes", lambda: factories.make_likes(users, posts + replies, p.likes_per_user)) if posts else 0
+        if posts:
+            from apps.posts.services.counters import recount
+            self._step("counts", lambda: recount([x.pk for x in posts + replies]))
         return {
             "users": len(users), "follows": follows, "clubs": len(clubs), "memberships": members,
-            "posts": len(posts), "likes": likes, "comments": comments,
+            "posts": len(posts), "replies": len(replies), "reposts": reposts, "likes": likes,
         }

@@ -109,22 +109,22 @@ class UserService(PolicyMixin[UserPolicy, User], BaseService[User, UserRepositor
 
     def posts_of(self, user_id: Any, media: str | None = None) -> QuerySet:
         """A user's own (non-club) posts, newest first, if the viewer may see them."""
-        from apps.posts.models import Post
 
         user = self.repository.get_or_none(pk=user_id)
         if user is None:
             raise NotFound("User not found.")
         self.authorize(self.policy_for(user).can_view_posts(), "You can't see this user's posts.")
 
-        posts = Post.objects.filter(
-            author=user, club__isnull=True, original_post__isnull=True, deleted_at__isnull=True,
-        ).select_related("author")
+        from apps.posts.repository import PostRepository
+        repo = PostRepository()
+        # Posts, quotes and reposts (replies have their own tab later).
+        posts = repo.roots_by(user)
         if media is not None:
             if media.lower() == "true":
-                posts = posts.filter(media__isnull=False)
+                posts = posts.filter(media__isnull=False).distinct()
             elif media.lower() == "false":
                 posts = posts.filter(media__isnull=True)
-        return posts.order_by("-created_at")
+        return repo.cards(posts.order_by("-created_at"))
 
     def clubs_of(self, username: str) -> tuple[User, QuerySet]:
         """Active clubs a user is a member of, if the viewer may see them."""

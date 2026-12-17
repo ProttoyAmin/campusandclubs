@@ -22,11 +22,11 @@ export const userProfileMenu = (username: string): MenuItemType[] => [
     link: () => paths.private.user.reposts(username),
     isActive: (currentPath) => isRouteActive(routes.user.private.profile.reposts, currentPath),
   },
-  {
-    id: 4,
-    label: "Saved",
-    // TODO: no saved route yet; points at reposts like before.
-    link: () => paths.private.user.reposts(username),
-    isActive: (currentPath) => isRouteActive(routes.user.private.profile.reposts, currentPath),
-  },
+  // {
+  //   id: 4,
+  //   label: "Saved",
+  //   // TODO: no saved route yet; points at reposts like before.
+  //   link: () => paths.private.user.reposts(username),
+  //   isActive: (currentPath) => isRouteActive(routes.user.private.profile.reposts, currentPath),
+  // },
 ];

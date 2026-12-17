@@ -1,6 +1,6 @@
 import { useUser } from '@/features/user/hooks/user.hooks';
 import { useProfileOutlet } from '@/features/user/context/user-layout-context';
-import PostCard, { PostCardSkeleton, type PostExtended } from '@/features/posts/components/post-card';
+import PostCard, { PostCardSkeleton } from '@/features/posts/components/post-card';
 import type { Post } from '@campus/api';
 import EmptyState from '@/shared/components/empty-state';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -9,11 +9,12 @@ import { Upload01Icon } from '@hugeicons/core-free-icons';
 const UserPosts = () => {
     const { user } = useProfileOutlet();
     const { posts } = useUser(user?.username)
-    const { data, isLoading } = posts(user?.id)
-    const dummyLoading = true
+    const { data, isLoading, error } = posts(user?.id)
+    const dummyLoading = true;
 
     return (
         <>
+        {/* <pre>{JSON.stringify(data, null, 3)}</pre> */}
             {isLoading ? (
                 <>
                     {Array.from({ length: 3 }).map((_, index) => (
@@ -29,7 +30,7 @@ const UserPosts = () => {
             ) : (
                 data?.results.map((post: Post) => (
                     <div key={post.id} className='grid grid-cols-1 p-0 min-h-fit'>
-                        <PostCard post={post as PostExtended} />
+                        <PostCard post={post} viewSource="profile" />
                     </div>
                 ))
             )}

@@ -1,7 +1,7 @@
 import React from "react";
 import { Outlet, useParams } from "react-router-dom";
 import {
-    useClubOutlet,
+    useClubConfigOutlet,
     isDraftRoleId,
     DRAFT_ROLE_ID,
     type DraftRolePreview,
@@ -13,7 +13,7 @@ import SideBar from "@/components/sidebar";
 import { useIsMobile } from "design/hooks/use-mobile";
 
 const RolesLayout = () => {
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const { roleId } = useParams();
     const isMobile = useIsMobile();
     const { getRoles } = useClubInfo(club.slug);
@@ -51,6 +51,7 @@ const RolesLayout = () => {
                             })
                         }
                         menuParam={DRAFT_ROLE_ID}
+                        replace
                     />
                 )}
                 {roles.length > 0 ? (
@@ -65,6 +66,7 @@ const RolesLayout = () => {
                                 })
                             }
                             menuParam={role.id}
+                            replace
                         />
                     ))
                 ) : (

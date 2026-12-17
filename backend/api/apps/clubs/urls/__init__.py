@@ -7,6 +7,7 @@ this package, which joins them:
     membership_urls  members, search, member details
     application_urls join, leave, application forms, applications
     role_urls        roles, role assignment, the permission catalogue
+    unit_urls        units (departments, teams), their members and leads
     invite_urls      invites
     leave_urls       leave requests
     moderation_urls  kick, ban, timeout, moderation log
@@ -27,6 +28,7 @@ from . import (
     membership_urls,
     moderation_urls,
     role_urls,
+    unit_urls,
 )
 
 app_name = 'clubs'
@@ -37,6 +39,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     *application_urls.urlpatterns,
     *membership_urls.urlpatterns,
     *role_urls.urlpatterns,
+    *unit_urls.urlpatterns,
     *event_urls.urlpatterns,
     *invite_urls.urlpatterns,
     *leave_urls.urlpatterns,

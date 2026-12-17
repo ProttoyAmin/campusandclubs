@@ -19,3 +19,33 @@ export function getTimeAgo(dateString: string): string {
   if (diffMonths < 12) return `${diffMonths} month${diffMonths > 1 ? "s" : ""}`;
   return `${diffYears} year${diffYears > 1 ? "s" : ""}`;
 }
+
+export function getHoursLeft(dateString: string): string {
+  return ""
+}
+
+export function getLocalTime(dateString: string): string {
+  return new Date(dateString).toLocaleString();
+}
+
+export function getLongDateShortTime(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "long",
+    timeStyle: "short",
+  }).format(date);
+}
+
+export function getMediumDateShortTime(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return value;
+
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}

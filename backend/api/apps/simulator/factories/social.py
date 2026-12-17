@@ -1,12 +1,11 @@
 import random
 
 from django.contrib.contenttypes.models import ContentType
-from faker import Faker
 
 from apps.clubs.models.enums import JoinMethod
 from apps.clubs.services.club.club_service import ClubService
 from apps.connections.models import Follow, FollowStatus
-from apps.interactions.models import Comment, Like
+from apps.interactions.models import Like
 from apps.posts.models import Post
 
 
@@ -50,13 +49,3 @@ def make_likes(users: list, posts: list[Post], per_user: tuple[int, int]) -> int
         for p in random.sample(posts, min(len(posts), random.randint(*per_user)))
     ]
     return len(Like.objects.bulk_create(rows, batch_size=2000, ignore_conflicts=True))
-
-
-def make_comments(users: list, posts: list[Post], per_user: tuple[int, int], fake: Faker) -> int:
-    ct = _post_ct()
-    rows = [
-        Comment(author=u, content_type=ct, object_id=p.pk, content=fake.sentence(nb_words=random.randint(3, 18)))
-        for u in users
-        for p in random.sample(posts, min(len(posts), random.randint(*per_user)))
-    ]
-    return len(Comment.objects.bulk_create(rows, batch_size=2000))

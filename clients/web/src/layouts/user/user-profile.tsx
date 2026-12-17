@@ -8,6 +8,10 @@ import { useSession } from "@/features/auth/hooks";
 import type { AppSession } from "@/features/auth/services/authentication";
 import { useScrollRestoration } from "@/shared/hooks/use-scroll-restoration";
 import Create from "@/components/create";
+import EmptyState from "@/shared/components/empty-state";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Upload01Icon } from "@hugeicons/core-free-icons";
+import type { UserDetail } from "@campus/api";
 
 export type UserProfileLayoutProps = {
   user: UserResponse;
@@ -24,34 +28,36 @@ export const UserProfileLayout: React.FC = () => {
   const location = useLocation();
   useScrollRestoration(scrollRef, location.key);
 
-  // React.useEffect(() => {
-  //   if (user.data) {
-  //     document.title = `${user.data.first_name ? user.data.first_name : ""} ${user.data.last_name ? user.data.last_name : ""} (@${username})`;
-  //   } else {
-  //     document.title = `@${username}`;
-  //   }
-  // }, [username, user.data]);
+  if (user.isError) {
+        return (
+            <EmptyState
+                title={user.error?.errors?.[0]?.message || 'Error loading posts'}
+                description='Failed to load posts'
+                icon={<HugeiconsIcon icon={Upload01Icon} className="size-6 text-gray-400" />}
+            />
+        )
+    }
 
   return (
-    <section className="flex flex-col gap-4 max-w-3xl justify-around mx-auto md:px-4 md:rounded-b-4xl">
-      <div className="flex justify-between items-center sticky top-0 z-50 bg-transparent rounded-full">
+    <section className="relative flex flex-col gap-4 max-w-3xl justify-around mx-auto md:px-4 md:rounded-b-4xl">
+      <div className="sticky top-0 z-50 bg-background">
         {pageHeader.actions ?? (
           <ProfileLayoutHeader
-            user={user.data}
-            currentUser={currentUser}
+            user={user.data as UserDetail}
+            currentUser={currentUser as AppSession}
             isLoading={user.isLoading}
           />
         )}
       </div>
       <div
         ref={scrollRef}
-        className="w-full rounded-none border md:rounded-xl bg-background overflow-x-hidden gap-0 overflow-y-auto scrollbar-none p-0 md:px-6"
+        className="w-full rounded-none md:rounded-xl overflow-x-hidden gap-0 overflow-y-auto scrollbar-none p-0 md:px-6"
       >
         <Outlet
           context={{ user: user.data, currentUser, isLoading: user.isLoading }}
         />
       </div>
-      <div className="absolute bottom-14 right-5 md:right-20 bg-background rounded-md">
+      <div className="fixed bottom-14 right-5 md:right-20 bg-background rounded-md border shadow-md">
         <Create />
       </div>
     </section>

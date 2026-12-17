@@ -1,7 +1,7 @@
 /** /config/settings/status/: the owner pauses or reactivates the club. Plain HTML for now. */
 import JsonDump, { dump } from "@/features/club/components/debug/json-dump";
 import { toast } from "design/components/ui/toast";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubSettings } from "@/features/club/hooks/admin.hooks";
 import { useUpdateStatusMutation } from "@/features/club/mutations";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
@@ -9,7 +9,7 @@ import { Button } from "design/components/ui/button";
 import { Badge } from "design/components/ui/badge";
 
 const ClubStatusSettings = () => {
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const clubId = club?.id ?? "";
     const clubSlug = club?.slug ?? "";
     const settingsQuery = useClubSettings(clubId);

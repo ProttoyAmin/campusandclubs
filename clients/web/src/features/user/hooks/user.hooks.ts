@@ -2,14 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accounts } from "../services/account.service";
 import type {
   PatchedUserUpdateRequest,
+  UserDetail,
   UserEmail,
 } from "@campus/api";
 import type { AppError } from "@/settings/app/error";
 import type { ApiErrorBody as AllauthError } from "@/features/auth/types";
-import type { PaginaatedClubPostsResponse } from "@/features/club/http/club.http";
+import type { PaginatedClubPostsResponse } from "@/features/club/types";
 import type { ChangePasswordSchemaType } from "validation/auth";
 import type { UserEmailList } from "../api/user.client";
 import type { AppSession } from "@/features/auth/types";
+import type { ServerError } from "@/settings/api";
 
 export const useUsers = () => {
   return useQuery({
@@ -173,18 +175,19 @@ export const useFeed = () => {
   });
 };
 
-export const useUser = (username: string) => {
-  const user = useQuery({
+export const useUser = (username: string, enable?: boolean) => {
+  const user = useQuery<UserDetail | null, ServerError>({
     queryKey: ["users", username],
     queryFn: () => accounts.user.userByUsername(username),
+    enabled: enable ?? !!username,
   });
 
-  const posts = (userId: string) => useQuery<PaginaatedClubPostsResponse, AppError>({
+  const posts = (userId: string) => useQuery<PaginatedClubPostsResponse, AppError>({
     queryKey: ["users", username, "posts"],
     queryFn: () => accounts.user.posts(userId),
   });
 
-  const postsWithMedia = (userId: string) => useQuery<PaginaatedClubPostsResponse, AppError>({
+  const postsWithMedia = (userId: string) => useQuery<PaginatedClubPostsResponse, AppError>({
     queryKey: ["users", username, "posts", "media"],
     queryFn: () => {
       return accounts.user.posts(userId, "True");

@@ -1,13 +1,13 @@
-/** Post query keys, matching the current useQuery calls in ../hooks exactly. */
+/** Post query keys. */
 export const postKeys = {
-    /** usePosts().list; prefix of every post key (media lists, feed, details) */
+    /** Prefix of every post key (lists, media lists, feed, threads). */
     all: () => ["posts"] as const,
     /** usePosts().listWithMedia / listWithoutMedia */
     media: (withMedia: "True" | "False") => ["posts", "media", withMedia] as const,
     /** useFeed (posts feature) */
     feed: () => ["posts", "feed"] as const,
-    /** usePost(id).retrieve; prefix of its comments */
+    /** usePost(id).thread: the post with its ancestors and replies (GET /posts/<id>/). */
     detail: (id: string) => ["posts", id] as const,
-    /** usePost(id).comments; prefix of each comment's replies */
-    comments: (id: string) => ["posts", id, "comments"] as const,
+    /** Post activity tabs: who liked / reposted, and quotes. */
+    activity: (id: string, tab: "likes" | "reposts" | "quotes") => ["posts", id, "activity", tab] as const,
 };

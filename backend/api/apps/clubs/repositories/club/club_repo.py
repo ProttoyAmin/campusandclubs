@@ -1,4 +1,3 @@
-from apps.clubs.dtos.club_create import ClubPrivacyJoinModeDTO
 from apps.clubs.models import MembershipScope
 from apps.clubs.dtos.club_create import ClubUpdateSettingsDTO
 from apps.clubs.dtos.club_create import ClubCreateDTO
@@ -40,25 +39,10 @@ class ClubRepository(BaseRepository[Club]):
         club = self.get_queryset().get(pk=pk)
         club.privacy = dto.privacy
         club.scope = dto.scope
-        club.join_mode = dto.join_mode
-        club.access = dto.join_mode  # joining reads `access`; keep both in step
+        club.access = dto.access
         club.status = dto.status
         club.full_clean()
-        club.save(update_fields=["privacy", "scope", "join_mode", "access", "status"])
-        return club
-
-    def update_club_privacy_join_mode(self, club: Club, dto: ClubPrivacyJoinModeDTO) -> Club:
-        club.privacy = dto.privacy
-        club.access = dto.access
-        # Joining (ClubPolicy.can_join) still reads join_mode until the rename
-        # to `access` is finished, so keep both in step.
-        club.join_mode = dto.access
-        club.save(update_fields=["privacy", "access", "join_mode"])
-        return club
-
-    def update_club_scope(self, club: Club, scope: MembershipScope) -> Club:
-        club.scope = scope
-        club.save(update_fields=["scope"])
+        club.save(update_fields=["privacy", "scope", "access", "status"])
         return club
 
     def joined_by(self, user) -> QuerySet[Club]:
@@ -82,7 +66,7 @@ class ClubRepository(BaseRepository[Club]):
             .annotate(
                 member_count=Count("members", distinct=True),
                 event_count=Count("events", distinct=True),
-                post_count=Count("posts", distinct=True),
+                post_count=Count("posts", distinct=True, filter=Q(posts__deleted_at__isnull=True) & ~Q(posts__kind="reply")),
             )
             .prefetch_related(
                 Prefetch(
@@ -223,7 +207,7 @@ class ClubRepository(BaseRepository[Club]):
             .distinct()
             .annotate(
                 member_count=Count("members", distinct=True),
-                post_count=Count("posts", distinct=True),
+                post_count=Count("posts", distinct=True, filter=Q(posts__deleted_at__isnull=True) & ~Q(posts__kind="reply")),
             )
             .order_by("-member_count", "-created_at")
         )
@@ -236,7 +220,7 @@ class ClubRepository(BaseRepository[Club]):
             .filter(Q(origin__code__iexact=origin) | Q(origin__name__iexact=origin))
             .annotate(
                 member_count=Count("members", distinct=True),
-                post_count=Count("posts", distinct=True),
+                post_count=Count("posts", distinct=True, filter=Q(posts__deleted_at__isnull=True) & ~Q(posts__kind="reply")),
             )
             .order_by("-member_count", "-created_at")
         )

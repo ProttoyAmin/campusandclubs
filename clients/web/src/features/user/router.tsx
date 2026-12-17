@@ -7,6 +7,7 @@ import EmailPage from "./pages/private/profile-settings/account/email-page";
 const Profile = React.lazy(() => import("./pages/public/Profile"));
 const UserPosts = React.lazy(() => import("./pages/private/posts/user-posts"))
 const PostDetail = React.lazy(() => import("./pages/private/posts/post-detail"))
+const PostActivity = React.lazy(() => import("@/features/posts/pages/post-activity"))
 const UserReels = React.lazy(() => import("./pages/private/reels/user-reels"))
 const UserReposts = React.lazy(() => import("./pages/private/reposts/user-reposts"))
 const UserMedia = React.lazy(() => import("./pages/private/media/user-media"))
@@ -82,6 +83,11 @@ export const userRoutes = [
         element: <UserMedia />,
       },
     ],
+  },
+  {
+    id: "user-profile-post-activity",
+    path: routes.user.private.profile.posts.activity,
+    element: <PostActivity />,
   },
   {
     id: "user-profile-post",

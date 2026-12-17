@@ -2,11 +2,11 @@ import { useOutletContext } from "react-router-dom";
 import type { Dispatch, SetStateAction } from "react";
 import type { Club } from "@campus/api";
 import type { AppError } from "@/settings/app/error";
-import type { ClubDetailExtended, Role } from "../http/club.http";
+import type { ClubDetailExtended, Role } from "@/features/club/types";
 import type { Member } from "../http/membership.http";
 
 /**
- * Route id of a role that is being created. /config/roles/details/new/...
+ * Route id of a role that is being created. /config/roles/new/...
  * reuses the role layout and its Display / Permissions / Members tabs.
  */
 export const DRAFT_ROLE_ID = "new";
@@ -15,13 +15,18 @@ export const isDraftRoleId = (roleId: string | undefined) => roleId === DRAFT_RO
 /** What the roles sidebar shows for the role being created. */
 export type DraftRolePreview = { name: string; color: string };
 
-type ClubOutletContext = {
+/** What the club shell passes to its child routes. */
+export type ClubOutletContext = {
   club: ClubDetailExtended | undefined;
   isLoading: boolean;
   isError: boolean;
-  isPending: boolean;
-  
-  clubError: AppError<unknown>;
+  /** The failed request, e.g. 404 when the club doesn't exist. */
+  clubError: AppError | null;
+};
+
+/** What the config layout passes to config pages: the club is loaded. */
+export type ClubConfigOutletContext = {
+  club: ClubDetailExtended;
 };
 
 type ClubsOutletContext = {
@@ -40,7 +45,7 @@ export type RolePermissionsPayload = {
 };
 
 type RoleLayoutOutletContext = {
-  club: ClubDetailExtended | undefined;
+  club: ClubDetailExtended;
   role: Role | undefined;
   editedRole: Role | null;
   setEditedRole: Dispatch<SetStateAction<Role | null>>;
@@ -57,6 +62,11 @@ type RoleLayoutOutletContext = {
 
 export function useClubOutlet() {
   return useOutletContext<ClubOutletContext>();
+}
+
+/** Inside /config: the config layout renders its pages only once the club is loaded. */
+export function useClubConfigOutlet() {
+  return useOutletContext<ClubConfigOutletContext>();
 }
 
 export function useClubsOutlet() {

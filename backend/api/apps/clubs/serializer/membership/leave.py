@@ -11,7 +11,7 @@ class MembershipPeriodSerializer(serializers.ModelSerializer):
         model = MembershipPeriod
         fields = [
             "id", "joined_at", "joined_method", "left_at", "left_reason",
-            "roles_snapshot", "departments_snapshot", "leave_application",
+            "roles_snapshot", "units_snapshot", "leave_application",
         ]
         read_only_fields = fields
 

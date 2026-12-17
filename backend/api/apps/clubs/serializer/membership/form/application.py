@@ -43,8 +43,24 @@ class MembershipBulkApproveSerializer(serializers.Serializer):
     application_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True)
 
 
+class ApplicationReviewSerializer(serializers.Serializer):
+    """POST applications/review/: one action on many applications.
+
+    unit_ids is optional and only used by "approve": the approved members are
+    placed in those units."""
+    action = serializers.ChoiceField(choices=["approve", "interview", "reject"])
+    application_ids = serializers.ListField(
+        child=serializers.IntegerField(), allow_empty=False, max_length=500)
+    unit_ids = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
+
+
+class ApplicationApproveSerializer(serializers.Serializer):
+    """POST applications/<id>/approve/: optional units to place the new member in."""
+    unit_ids = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
+
+
 class FormSubmissionOutSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     form_id = serializers.IntegerField(source="form.id")
     submitted_at = serializers.DateTimeField()
-    answers = _AnswerOutSerializer(many=True)
+    answers = _AnswerOutSerializer(many=True)

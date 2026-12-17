@@ -26,6 +26,7 @@ class NotificationTargetSerializer(serializers.Serializer):
     id = serializers.CharField(allow_null=True)
     preview = serializers.CharField(allow_null=True, required=False)
     post_id = serializers.CharField(allow_null=True, required=False)
+    kind = serializers.CharField(allow_null=True, required=False)
     slug = serializers.CharField(allow_null=True, required=False)
     name = serializers.CharField(allow_null=True, required=False)
     username = serializers.CharField(allow_null=True, required=False)
@@ -59,7 +60,8 @@ def describe_target(target: Any) -> dict[str, Any] | None:
         return {
             "type": "post",
             "id": str(target.pk),
-            "preview": _short(target.title or target.content),
+            "kind": target.kind,
+            "preview": _short(target.content),
             # The author's username builds the post link (/@/<username>/posts/<id>).
             "username": None if is_unavailable(target.author) else target.author.username,
             "club": _club_ref(target.club) if target.club_id else None,

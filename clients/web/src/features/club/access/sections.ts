@@ -1,4 +1,5 @@
 import { routes } from "@/settings/routes";
+import type { ClubModule } from "@/features/club/types";
 import type { ClubPermission } from "./permissions";
 
 const config = routes.club.private.config;
@@ -9,6 +10,7 @@ export type ClubConfigSectionKey =
     | "roles"
     | "members"
     | "emails"
+    | "units"
     | "invites"
     | "submissions"
     | "leaves"
@@ -24,6 +26,8 @@ export interface ClubConfigSection {
      * to every member of the club.
      */
     anyOf: readonly ClubPermission[];
+    /** The section only exists while this module is on. */
+    module?: ClubModule;
 }
 
 /**
@@ -41,6 +45,9 @@ export const CLUB_CONFIG_SECTIONS: Record<ClubConfigSectionKey, ClubConfigSectio
     // "Send emails" (implied by "Manage members" and "Administrator"). The
     // server shows admins every email, other senders only their own.
     emails: { pattern: config.emails, anyOf: ["emails.send"] },
+    // Every member sees the club's units; the page shows each control only
+    // to those who may use it (units.manage, units.assign, or a unit lead).
+    units: { pattern: config.units, anyOf: [], module: "units" },
     // Everyone with invites.create opens it; the page shows the list,
     // pause and revoke only to invites.manage.
     invites: { pattern: config.invites.base, anyOf: ["invites.create", "invites.manage"] },

@@ -1,1 +1,1 @@
-from .club_details import ClubDetailSerializer, ClubUpdateSerializer, ClubPrivacyJoinModeUpdateSerializer
+from .club_details import ClubDetailSerializer, ClubUpdateSerializer

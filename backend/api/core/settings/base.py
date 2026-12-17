@@ -324,6 +324,15 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+# Periodic jobs (run `celery -A core beat` next to the worker).
+CELERY_BEAT_SCHEDULE = {
+    # Counted post views: Redis -> PostViewDaily + PostStats (apps/posts/services/view_service.py).
+    "posts-flush-views": {"task": "posts.flush_views", "schedule": 60.0},
+    "posts-prune-view-rows": {"task": "posts.prune_view_rows", "schedule": 60.0 * 60 * 24},
+}
+
+# Post views: cooldown keys and the pending list (db 3, apart from cache and Celery).
+POST_VIEWS_REDIS_URL = getenv("POST_VIEWS_REDIS_URL", f"redis://{_REDIS_HOST}:{_REDIS_PORT}/3")
 
 # --------------------------------------------------------------------------
 # Logging

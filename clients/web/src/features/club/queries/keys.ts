@@ -34,6 +34,13 @@ export const clubKeys = {
     /** useClubSettings(clubId); prefix of the preferences key */
     settings: (clubId: string) => ["club", clubId, "settings"] as const,
     preferences: (clubId: string) => ["club", clubId, "settings", "preferences"] as const,
+    modules: (clubId: string) => ["club", clubId, "settings", "modules"] as const,
+    joining: (clubId: string) => ["club", clubId, "settings", "joining"] as const,
+    /** useClubUnits(clubId); prefix of every unit read */
+    units: (clubId: string) => ["club", clubId, "units"] as const,
+    unitList: (clubId: string, archived: boolean) => ["club", clubId, "units", "list", archived] as const,
+    /** useUnitMembers(clubId, unitId) */
+    unitMembers: (clubId: string, unitId: number) => ["club", clubId, "units", unitId, "members"] as const,
     /** useSanctions(clubId, filters) */
     sanctions: (clubId: string) => ["club", clubId, "sanctions"] as const,
     /** useMySanctions(clubId) */

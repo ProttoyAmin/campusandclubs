@@ -19,6 +19,9 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
       },
+      allowedHosts: [
+        "radiosensitive-contemptibly-brittni.ngrok-free.dev"
+      ]
     },
     resolve: {
       alias: {

@@ -1,128 +1,263 @@
-from django.contrib.contenttypes.models import ContentType
-from rest_framework import serializers
+"""
+Post cards. A page is serialized with a fixed number of queries: the
+list serializer looks up the viewer's likes, reposts and the authors' club
+roles for the whole page once (see PostListSerializer), and counts come
+from PostStats. Load posts through PostRepository.cards().
+"""
+from __future__ import annotations
 
-from apps.posts.models import Post
-from apps.interactions.models import (
-    Comment,
-    Like,
-    Share
-)
-from apps.posts.serializer import PostMediaSerializer
-from apps.media.serializers import MediaListSerializer
-
+from typing import Any
 
 from drf_spectacular.utils import extend_schema_field
+from rest_framework import serializers
+
 from apps.accounts.serializers.user.profile import UserMinimalSerializer
+from apps.media.serializers import MediaListSerializer
+from apps.posts.models import Post, PostKind
+
 
 def _username_or_none(user):
     """None for a disabled or deleted author (shown as "Unavailable account")."""
     from apps.accounts.serializers.user.unavailable import is_unavailable
     return None if is_unavailable(user) else user.username
 
-class PostMinimalSerializer(serializers.ModelSerializer):
+
+def _viewer(context: dict[str, Any]):
+    request = context.get("request")
+    user = getattr(request, "user", None)
+    return user if user is not None and user.is_authenticated else None
+
+
+def prime(context: dict[str, Any], posts: list[Post]) -> None:
+    """Viewer state for a page of posts, stored in the serializer context."""
+    from apps.posts.repository import PostRepository
+
+    posts = [p for p in posts if p is not None]
+    if not posts:
+        return
+    nested = [p.repost_of for p in posts if p.repost_of_id and p.repost_of]
+    everything = posts + nested
+    repo = PostRepository()
+    viewer = _viewer(context)
+    ids = repo.target_ids(everything)
+    context.setdefault("_liked", set()).update(repo.liked_ids(viewer, ids))
+    context.setdefault("_reposted", set()).update(repo.reposted_ids(viewer, ids))
+    context.setdefault("_roles", {}).update(repo.author_roles(everything))
+    from apps.accounts.serializers.user.profile import prime_users
+    quoted = [p.quote_of for p in everything if p.quote_of_id and p.quote_of]
+    prime_users(context, [p.author for p in everything + quoted])
+    context["_primed"] = True
+
+
+class MediaTargetSerializer(serializers.Serializer):
     id = serializers.CharField()
+    model = serializers.CharField()
+
+
+class ClubRoleBadgeSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    color = serializers.CharField(allow_null=True)
+
+
+class OriginalPostDataSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    author_username = serializers.CharField(allow_null=True)
     content = serializers.CharField()
-    media = MediaListSerializer(many=True, read_only=True)
+    created_at = serializers.DateTimeField()
+
+
+def _club_schema():
+    from apps.clubs.serializer.club.club import ClubMinimalSerializer
+    return ClubMinimalSerializer(allow_null=True)
+
+
+class PostMediaSerializer(MediaListSerializer):
+    """Media on a post card; `target` without loading the post again."""
+
+    @extend_schema_field(MediaTargetSerializer)
+    def get_target(self, obj):
+        return {"id": obj.object_id, "model": "Post"}
+
+
+class PostEmbedSerializer(serializers.ModelSerializer):
+    """A quoted post inside a card, or a post shared into a chat."""
+    id = serializers.CharField()
+    author = serializers.SerializerMethodField()
+    club = serializers.SerializerMethodField()
+    media = PostMediaSerializer(many=True, read_only=True)
+    unavailable = serializers.SerializerMethodField()
 
     class Meta:
         model = Post
-        fields = ['id', 'content', 'media']
+        fields = ["id", "kind", "author", "club", "content", "media", "is_edited", "created_at", "unavailable"]
+
+    @extend_schema_field(UserMinimalSerializer)
+    def get_author(self, obj: Post):
+        return _author_data(obj, self.context)
+
+    @extend_schema_field(_club_schema())
+    def get_club(self, obj: Post):
+        return _club_data(obj, self.context)
+
+    def get_unavailable(self, obj: Post) -> bool:
+        return False
 
 
-class PostSerializer(serializers.ModelSerializer):
-    """Detailed serializer for user posts with interaction data"""
+class UnavailablePostSerializer(serializers.Serializer):
+    """What a reader gets for a post they can't see or that was deleted."""
+    id = serializers.CharField()
+    unavailable = serializers.BooleanField()
+
+
+def _author_data(post: Post, context: dict[str, Any]):
+    """The author as UserMinimalSerializer, once per author per response."""
+    from apps.accounts.serializers.user.unavailable import serialize_user
+    cache = context.setdefault("_authors", {})
+    if post.author_id not in cache:
+        cache[post.author_id] = serialize_user(UserMinimalSerializer, post.author, context)
+    return cache[post.author_id]
+
+
+def _club_data(post: Post, context: dict[str, Any]):
+    if not post.club_id:
+        return None
+    cache = context.setdefault("_clubs", {})
+    if post.club_id not in cache:
+        from apps.clubs.serializer.club.club import ClubMinimalSerializer
+        cache[post.club_id] = ClubMinimalSerializer(post.club, context=context).data
+    return cache[post.club_id]
+
+
+def _is_public(post: Post) -> bool:
+    """Anyone may see it (no per-reader check needed)."""
+    from apps.clubs.models import Visibility
+    if post.club_id:
+        return post.club.privacy == Visibility.PUBLIC
+    return post.author is not None and not post.author.is_private and post.author.deactivated_at is None
+
+
+def embed_or_unavailable(post: Post | None, context: dict[str, Any], *, check_access: bool = False):
+    if post is None or post.is_deleted:
+        return {"id": str(post.pk) if post else None, "unavailable": True}
+    if check_access and not _is_public(post):
+        # Private account or non-public club: check this reader (cached per post).
+        from apps.posts.policies import PostPolicy
+        cache = context.setdefault("_can_view", {})
+        if post.pk not in cache:
+            request = context.get("request")
+            cache[post.pk] = PostPolicy(getattr(request, "user", None), post).can_view().allowed
+        if not cache[post.pk]:
+            return {"id": str(post.pk), "unavailable": True}
+    return PostEmbedSerializer(post, context=context).data
+
+
+class PostListSerializer(serializers.ListSerializer):
+    def to_representation(self, data):
+        items = list(data.all() if hasattr(data, "all") else data)
+        prime(self.child.context, items)
+        return [self.child.to_representation(item) for item in items]
+
+
+class PostStatsMixin(serializers.Serializer):
+    like_count = serializers.SerializerMethodField()
+    reply_count = serializers.SerializerMethodField()
+    quote_count = serializers.SerializerMethodField()
+    repost_count = serializers.SerializerMethodField()
+    share_count = serializers.SerializerMethodField()
+    view_count = serializers.SerializerMethodField()
+    # Old name for reply_count (frontend still reads it).
+    comment_count = serializers.SerializerMethodField()
+
+    @staticmethod
+    def _stat(obj: Post, name: str) -> int:
+        from apps.posts.models import PostStats
+        try:
+            return getattr(obj.stats, name) or 0
+        except PostStats.DoesNotExist:
+            return 0
+
+    def get_like_count(self, obj) -> int: return self._stat(obj, "like_count")
+    def get_reply_count(self, obj) -> int: return self._stat(obj, "reply_count")
+    def get_comment_count(self, obj) -> int: return self._stat(obj, "reply_count")
+    def get_quote_count(self, obj) -> int: return self._stat(obj, "quote_count")
+    def get_repost_count(self, obj) -> int: return self._stat(obj, "repost_count")
+    def get_share_count(self, obj) -> int: return self._stat(obj, "share_count")
+    def get_view_count(self, obj) -> int: return self._stat(obj, "view_count")
+
+
+class PostSerializer(PostStatsMixin, serializers.ModelSerializer):
+    """A post card (post, reply, quote or repost)."""
     id = serializers.CharField()
     author = serializers.SerializerMethodField()
     author_url = serializers.SerializerMethodField()
 
-    # Club info for club posts
     club = serializers.SerializerMethodField()
     club_url = serializers.SerializerMethodField()
     club_roles = serializers.SerializerMethodField()
+    #: {id, name, color} of the club unit the post is filed under, or null
+    unit = serializers.SerializerMethodField()
 
-    # NEW: Multiple media support
-    # images = serializers.SerializerMethodField()
-    # videos = serializers.SerializerMethodField()
-    # media_files = PostMediaSerializer(many=True, read_only=True)
-    media = MediaListSerializer(many=True, read_only=True)
+    media = PostMediaSerializer(many=True, read_only=True)
 
-    # Interaction counts
-    like_count = serializers.SerializerMethodField()
-    comment_count = serializers.SerializerMethodField()
-    share_count = serializers.SerializerMethodField()
-    repost_count = serializers.IntegerField(read_only=True)
+    reply_to = serializers.CharField(source="reply_to_id", allow_null=True, read_only=True)
+    root = serializers.CharField(source="root_id", allow_null=True, read_only=True)
+    reply_to_username = serializers.SerializerMethodField()
+    quote_of = serializers.SerializerMethodField()
+    repost_of = serializers.SerializerMethodField()
 
-    # User-specific data
+    # Viewer state (about the post the buttons act on: the original, for a repost)
     is_liked = serializers.SerializerMethodField()
+    is_reposted = serializers.SerializerMethodField()
     is_shared = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
-    # Can the viewer remove this post? Authors always can; in a club, members
-    # with posts.manage who outrank the author can too (with a reason).
     can_remove = serializers.SerializerMethodField()
     removal_needs_reason = serializers.SerializerMethodField()
+    is_deleted = serializers.BooleanField(read_only=True)
 
-    # Original post info (for reposts)
+    # Old fields kept until the frontend moves to quote_of / repost_of.
+    original_post = serializers.SerializerMethodField()
     original_post_data = serializers.SerializerMethodField()
 
-    # URLs (GitHub style)
     url = serializers.SerializerMethodField()
-    likes_url = serializers.SerializerMethodField()
-    comments_url = serializers.SerializerMethodField()
-    shares_url = serializers.SerializerMethodField()
-    like_toggle_url = serializers.SerializerMethodField()
-    share_toggle_url = serializers.SerializerMethodField()
-    repost_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Post
+        list_serializer_class = PostListSerializer
         fields = [
-            'id', 'url',
+            'id', 'url', 'kind',
             'author', 'author_url',
-            'club', 'club_url', 'club_roles',
-            'title', 'is_pinned', 'content', 'media',
+            'club', 'club_url', 'club_roles', 'unit',
+            'content', 'media', 'is_pinned', 'reply_policy',
+            'reply_to', 'root', 'depth', 'reply_to_username',
+            'quote_of', 'repost_of',
             'original_post', 'original_post_data',
-            'like_count', 'comment_count', 'share_count', 'repost_count',
-            'is_liked', 'is_shared', 'can_edit', 'can_remove', 'removal_needs_reason',
-            'likes_url', 'comments_url', 'shares_url',
-            'like_toggle_url', 'share_toggle_url', 'repost_url',
-            'is_public', 'created_at', 'updated_at'
+            'like_count', 'reply_count', 'comment_count', 'quote_count',
+            'repost_count', 'share_count', 'view_count',
+            'is_liked', 'is_reposted', 'is_shared',
+            'can_edit', 'can_remove', 'removal_needs_reason',
+            'is_public', 'is_edited', 'edited_at', 'is_deleted', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'author', 'club', 'club_url',
-                            'repost_count', 'created_at', 'updated_at']
+        read_only_fields = fields
+
+    # ---- tombstones ----------------------------------------------------
+
+    def to_representation(self, instance: Post):
+        if not self.context.get("_primed"):
+            prime(self.context, [instance])
+        data = super().to_representation(instance)
+        if instance.is_deleted:
+            # Keep the thread shape; drop what was said and by whom.
+            from apps.accounts.serializers.user.unavailable import placeholder_for
+            data.update(content="", media=[], quote_of=None, original_post_data=None,
+                        author=placeholder_for(UserMinimalSerializer().fields.keys()),
+                        author_url=None, can_edit=False, can_remove=False)
+        return data
+
+    # ---- people and clubs --------------------------------------------
 
     @extend_schema_field(UserMinimalSerializer)
     def get_author(self, obj: Post):
-        from apps.accounts.serializers.user.unavailable import serialize_user
-        return serialize_user(UserMinimalSerializer, obj.author, self.context)
-
-    def get_club(self, obj: Post):
-        from apps.clubs.serializer.club.club import ClubMinimalSerializer
-        return ClubMinimalSerializer(obj.club, context=self.context).data if obj.club else None
-
-    def get_club_roles(self, obj: Post):
-        from apps.clubs.models import Membership
-
-        if not obj.club or obj.author_id is None:
-            return None
-
-        membership: Membership | None = Membership.objects.filter(
-            user=obj.author, club=obj.club).first()
-
-        if not membership:
-            return None
-
-        return membership.role_names
-
-    def get_author_avatar(self, obj):
-        """Get author's avatar (profile picture or avatar URL)"""
-        from apps.accounts.serializers.user.unavailable import is_unavailable
-        if is_unavailable(obj.author):
-            return None
-        if obj.author.profile_picture:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.author.profile_picture.url)
-        return obj.author.avatar
+        return _author_data(obj, self.context)
 
     def get_author_url(self, obj) -> str | None:
         from apps.accounts.serializers.user.unavailable import is_unavailable
@@ -131,108 +266,85 @@ class PostSerializer(serializers.ModelSerializer):
             return request.build_absolute_uri(f'/api/v1/accounts/auth/users/{obj.author.id}/')
         return None
 
-    def get_club_url(self, obj):
-        """Get club URL if this is a club post"""
-        if obj.club:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(f'/api/v1/clubs/{obj.club.id}/')
+    @extend_schema_field(_club_schema())
+    def get_club(self, obj: Post):
+        return _club_data(obj, self.context)
+
+    def get_unit(self, obj: Post) -> dict | None:
+        unit = obj.unit if obj.unit_id else None
+        if unit is None or unit.archived_at is not None:
+            return None
+        return {"id": unit.pk, "name": unit.name, "color": unit.color}
+
+    def get_club_url(self, obj) -> str | None:
+        request = self.context.get('request')
+        if obj.club_id and request:
+            return request.build_absolute_uri(f'/api/v1/clubs/{obj.club_id}/')
         return None
 
-    def get_url(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/')
-        return None
+    @extend_schema_field(ClubRoleBadgeSerializer(many=True, allow_null=True))
+    def get_club_roles(self, obj: Post):
+        if not obj.club_id or obj.author_id is None:
+            return None
+        return self.context.get("_roles", {}).get((obj.club_id, obj.author_id))
 
-    def get_likes_url(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/likes/')
-        return None
+    def get_reply_to_username(self, obj: Post) -> str | None:
+        if obj.kind != PostKind.REPLY or not obj.reply_to_id or obj.reply_to is None:
+            return None
+        return _username_or_none(obj.reply_to.author)
 
-    def get_comments_url(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/comments/')
-        return None
+    # ---- quote / repost ----------------------------------------------
 
-    def get_shares_url(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/shares/')
-        return None
+    @extend_schema_field(PostEmbedSerializer(allow_null=True))
+    def get_quote_of(self, obj: Post):
+        if not obj.quote_of_id:
+            # A quote whose post was hard-deleted still says so.
+            return {"id": None, "unavailable": True} if obj.kind == PostKind.QUOTE else None
+        return embed_or_unavailable(obj.quote_of, self.context, check_access=True)
 
-    def get_like_toggle_url(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/like/')
-        return None
+    def get_repost_of(self, obj: Post):
+        """The full card of the re-shared post (it can't be a repost itself)."""
+        if not obj.repost_of_id or obj.repost_of is None:
+            return None
+        return PostSerializer(obj.repost_of, context=self.context).data
 
-    def get_share_toggle_url(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/share/')
-        return None
+    def get_original_post(self, obj: Post) -> str | None:
+        target = obj.repost_of_id or obj.quote_of_id
+        return str(target) if target else None
 
-    def get_repost_url(self, obj):
-        request = self.context.get('request')
-        if request:
-            return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/repost/')
-        return None
+    @extend_schema_field(OriginalPostDataSerializer(allow_null=True))
+    def get_original_post_data(self, obj: Post):
+        original = obj.repost_of if obj.repost_of_id else obj.quote_of if obj.quote_of_id else None
+        if original is None or original.is_deleted:
+            return None
+        return {
+            'id': str(original.id),
+            'author_username': _username_or_none(original.author),
+            'content': original.content,
+            'created_at': original.created_at,
+        }
 
-    def get_like_count(self, obj):
-        content_type = ContentType.objects.get_for_model(Post)
-        return Like.objects.filter(content_type=content_type, object_id=obj.id).count()
+    # ---- viewer state --------------------------------------------------
 
-    def get_comment_count(self, obj):
-        content_type = ContentType.objects.get_for_model(Post)
-        return Comment.objects.filter(
-            content_type=content_type,
-            object_id=obj.id,
-            parent=None
-        ).count()
+    def _target_id(self, obj: Post) -> str:
+        return str(obj.repost_of_id or obj.pk)
 
-    def get_share_count(self, obj):
-        content_type = ContentType.objects.get_for_model(Post)
-        return Share.objects.filter(content_type=content_type, object_id=obj.id).count()
+    def get_is_liked(self, obj: Post) -> bool:
+        return self._target_id(obj) in self.context.get("_liked", set())
 
-    def get_is_liked(self, obj):
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
-            content_type = ContentType.objects.get_for_model(Post)
-            return Like.objects.filter(
-                user=request.user,
-                content_type=content_type,
-                object_id=obj.id
-            ).exists()
+    def get_is_reposted(self, obj: Post) -> bool:
+        return self._target_id(obj) in self.context.get("_reposted", set())
+
+    def get_is_shared(self, obj: Post) -> bool:
         return False
 
-    def get_is_shared(self, obj):
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
-            content_type = ContentType.objects.get_for_model(Post)
-            return Share.objects.filter(
-                user=request.user,
-                content_type=content_type,
-                object_id=obj.id
-            ).exists()
-        return False
-
-    def get_can_edit(self, obj):
-        request = self.context.get('request')
-        if request and request.user.is_authenticated:
-            return obj.author == request.user
-        return False
-
-    def _viewer(self):
-        request = self.context.get('request')
-        user = getattr(request, 'user', None)
-        return user if user is not None and user.is_authenticated else None
+    def get_can_edit(self, obj: Post) -> bool:
+        viewer = _viewer(self.context)
+        return bool(viewer and obj.author_id == viewer.pk and obj.kind != PostKind.REPOST)
 
     def _can_moderate(self, obj: Post) -> bool:
         """posts.manage + outranks the author, cached per club for this response."""
-        viewer = self._viewer()
+        viewer = _viewer(self.context)
         if viewer is None or not obj.club_id:
             return False
         from apps.clubs.policies.club import ClubPolicy
@@ -240,35 +352,47 @@ class PostSerializer(serializers.ModelSerializer):
         policy = cache.get(obj.club_id)
         if policy is None:
             policy = cache[obj.club_id] = ClubPolicy(viewer, obj.club)
-        if not policy.has_permission('posts.manage'):
-            return False
+        if not policy.has_permission('posts.manage') and not obj.unit_id:
+            return False  # quick no; unit posts may still be managed by the unit's lead
         return policy.can_moderate_post(obj).allowed
 
     def get_can_remove(self, obj: Post) -> bool:
-        viewer = self._viewer()
+        viewer = _viewer(self.context)
         if viewer is None:
             return False
         return obj.author_id == viewer.pk or self._can_moderate(obj)
 
     def get_removal_needs_reason(self, obj: Post) -> bool:
-        viewer = self._viewer()
+        viewer = _viewer(self.context)
         return bool(viewer and obj.author_id != viewer.pk and self._can_moderate(obj))
 
-    def get_original_post_data(self, obj):
-        """Return lightweight data about original post if this is a repost"""
-        if obj.original_post and not obj.original_post.is_deleted:
-            return {
-                'id': str(obj.original_post.id),
-                'author_username': _username_or_none(obj.original_post.author),
-                'author_avatar': self.get_author_avatar(obj.original_post),
-                'content': obj.original_post.content[:100] + '...' if obj.original_post.content and len(obj.original_post.content) > 100 else obj.original_post.content,
-                'post_type': obj.original_post.post_type,
-                'image': obj.original_post.image,
-                'video': obj.original_post.video,
-                'image_file': obj.original_post.image_file.url if obj.original_post.image_file else None,
-                'video_file': obj.original_post.video_file.url if obj.original_post.video_file else None,
-                'image_url': obj.original_post.image_url,
-                'video_url': obj.original_post.video_url,
-                'created_at': obj.original_post.created_at
-            }
-        return None
+    def get_url(self, obj) -> str | None:
+        request = self.context.get('request')
+        return request.build_absolute_uri(f'/api/v1/posts/{obj.id}/') if request else None
+
+
+# The reposted card is a Post itself (recursive component in the schema).
+PostSerializer.get_repost_of = extend_schema_field(PostSerializer(allow_null=True))(PostSerializer.get_repost_of)
+
+
+class PostMinimalSerializer(serializers.ModelSerializer):
+    id = serializers.CharField()
+    media = PostMediaSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Post
+        fields = ['id', 'kind', 'content', 'media']
+
+
+class ThreadReplySerializer(PostSerializer):
+    """A direct reply with its first replies inline."""
+    children = serializers.SerializerMethodField()
+
+    class Meta(PostSerializer.Meta):
+        fields = PostSerializer.Meta.fields + ['children']
+        read_only_fields = fields
+
+    @extend_schema_field(PostSerializer(many=True))
+    def get_children(self, obj) -> list:
+        children = self.context.get("_children", {}).get(obj.pk, [])
+        return PostSerializer(children, many=True, context=self.context).data

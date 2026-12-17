@@ -49,21 +49,18 @@ class UserClubMembershipSerializer(serializers.ModelSerializer):
             return request.build_absolute_uri(f'/api/v1/clubs/{obj.club.id}/')
         return None
 
-    def get_avatar(self, obj: Membership) -> str | None:
-        request = self._get_request()
+    def get_avatar(self, obj: Membership):
         if obj.club.avatar:
-            if request:
-                return request.build_absolute_uri(obj.club.avatar)
-        else:
-            return None
+            return obj.club.avatar
 
-    def get_banner(self, obj: Membership) -> str | None:
-        request = self._get_request()
-        if obj.club.banner:
-            if request:
-                return request.build_absolute_uri(obj.club.banner)
-        else:
-            return None
+        from apps.media.models import MediaRole
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj.club, MediaRole.AVATAR)
+
+    def get_banner(self, obj: Membership):
+        from apps.media.models import MediaRole
+        from apps.media.selectors import current_media_url
+        return current_media_url(obj.club, MediaRole.BANNER)
 
     def get_is_owner(self, obj: Membership) -> bool:
         request = self._get_request()

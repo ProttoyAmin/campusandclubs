@@ -1,6 +1,6 @@
 import type { AxiosInstance } from "axios";
 import type {
-  ClubJoinWritable,
+  ClubJoin,
 } from "@campus/api";
 import { BaseClient, endpoints } from "@/settings/api";
 import type { MemberDetailResponse } from "../types/member-detail";
@@ -27,6 +27,8 @@ export interface RoleDetails {
   is_default: boolean;
   color: string;
   user_count: number;
+  /** Position among the club's roles (1 = top). */
+  rank?: { top: number; total: number };
 }
 
 export interface Member {
@@ -75,7 +77,7 @@ export type ClubMembershipResponse = {
 
 export class MembershipClient extends BaseClient<
   ClubMembershipResponse,
-  ClubJoinWritable,
+  ClubJoin,
   unknown
 > {
   constructor(client?: AxiosInstance) {

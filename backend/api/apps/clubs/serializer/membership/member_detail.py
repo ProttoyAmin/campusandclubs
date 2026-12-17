@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.serializers.user.profile import UserMinimalSerializer
-from apps.clubs.models import ClubPermission, Membership, MembershipDepartment, Role
+from apps.clubs.models import ClubPermission, Membership, UnitMembership, Role
 from apps.clubs.ranking import Rank
 from apps.institutes.models import AcademicProfile, Department, Institute, InstituteAffiliate
 
@@ -31,18 +31,23 @@ class MemberRoleSerializer(serializers.ModelSerializer):
         return _rank(obj.rank)
 
 
-class MemberDepartmentSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(source="department.id")
-    name = serializers.CharField(source="department.name")
-    description = serializers.CharField(source="department.description")
+class MemberUnitSerializer(serializers.ModelSerializer):
+    id = serializers.IntegerField(source="unit.id")
+    name = serializers.CharField(source="unit.name")
+    description = serializers.CharField(source="unit.description")
     is_head = serializers.SerializerMethodField()
 
     class Meta:
-        model = MembershipDepartment
+        model = UnitMembership
         fields = ["id", "name", "description", "is_head", "joined_at"]
 
-    def get_is_head(self, obj: MembershipDepartment) -> bool:
-        return obj.department.head_id == obj.membership_id
+    def get_is_head(self, obj: UnitMembership) -> bool:
+        """True when they hold the unit's lead role there (`unit.lead`)."""
+        from apps.clubs.models import RoleAssignment
+        from apps.clubs.permission_registry import PermissionCodename as P
+        return RoleAssignment.objects.filter(
+            membership_id=obj.membership_id, unit_id=obj.unit_id,
+            role__permissions__codename=P.UNIT_LEAD).exists()
 
 
 class InstituteDepartmentSerializer(serializers.ModelSerializer):
@@ -107,7 +112,7 @@ class MemberDetailSerializer(serializers.ModelSerializer):
     roles = MemberRoleSerializer(many=True, read_only=True)
     everyone_role = serializers.SerializerMethodField()
     permissions = serializers.SerializerMethodField()
-    departments = MemberDepartmentSerializer(source="department_memberships", many=True, read_only=True)
+    units = MemberUnitSerializer(source="unit_memberships", many=True, read_only=True)
     affiliations = serializers.SerializerMethodField()
     # Every stint in this club, newest first (roles snapshotted when each ended)
     periods = serializers.SerializerMethodField()
@@ -117,7 +122,7 @@ class MemberDetailSerializer(serializers.ModelSerializer):
         fields = [
             "id", "joined_at", "joined_method", "is_owner", "rank",
             "user", "primary_role", "roles", "everyone_role", "permissions",
-            "departments", "affiliations", "periods",
+            "units", "affiliations", "periods",
         ]
 
     def get_periods(self, obj: Membership):

@@ -10,6 +10,8 @@ from apps.clubs.viewss.membership import (
     MA_ApproveAPIView,
     MA_BulkApproveAPIView,
     MA_BulkRejectAPIView,
+    MA_InterviewAPIView,
+    MA_ReviewAPIView,
     MA_ListCreateAPIView,
     MA_RejectAPIView,
     MA_RetreiveAPIView,
@@ -32,6 +34,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
          name='applications'),      # ---- checked
     path('<int:pk>/apply/', ApplyForMembershipAPIView.as_view(),
          name='apply_for_club'),      # ---- checked
+    path('<int:pk>/applications/review/', MA_ReviewAPIView.as_view(),
+         name='application_review'),
     path('<int:pk>/applications/bulk-approve/', MA_BulkApproveAPIView.as_view(),
          name='application_bulk_approve'),      # ---- checked
     path('<int:pk>/applications/bulk-reject/', MA_BulkRejectAPIView.as_view(),
@@ -42,6 +46,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
          name='application_form_detail'),      # ---- checked
     path('<int:pk>/applications/<int:application_pk>/approve/',
          MA_ApproveAPIView.as_view(), name='application_approve'),
+    path('<int:pk>/applications/<int:application_pk>/interview/',
+         MA_InterviewAPIView.as_view(), name='application_interview'),
     path('<int:pk>/applications/<int:application_pk>/reject/',
          MA_RejectAPIView.as_view(), name='application_reject'),
     path('<int:pk>/applications/<int:application_pk>/withdraw/',

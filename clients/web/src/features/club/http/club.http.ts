@@ -1,197 +1,64 @@
 import { BaseClient, endpoints } from "@/settings/api";
 import type {
-  ClubDetail,
   ClubCreateRequestWritable,
-  PatchedClubDetailRequest,
-  ClubsUpdate2Response,
-  MembershipApplicationCreateRequest,
-  ClubJoinRequest,
+  PatchedClubUpdateRequest,
+  ClubJoin,
+  MembershipApplication,
   PaginatedClubList,
   DepartmentTemplate,
-  Post,
-  Institute,
-  UserMinimal,
 } from "@campus/api";
 import type { AxiosResponse, AxiosInstance } from "axios";
-import type { Scope } from "validation/club";
+import type {
+  ApplicationCreateRequest,
+  ClubCreatePayload,
+  ClubDetailExtended,
+  ClubPermissionsResponse,
+  ClubRoleAssignResponse,
+  ClubRoleCreateResponse,
+  ClubRoleRetreiveResponse,
+  ClubRolesResponse,
+  ClubRoleUnassignResponse,
+  ClubRoleUpdatePayload,
+  ClubSettingsUpdate,
+  ClubSettingsUpdated,
+  InvitationResponse,
+  InviteResponse,
+  PaginatedClubPostsResponse,
+  PaginatedInvitesResponse,
+} from "../types";
 
-export type PaginaatedClubPostsResponse = {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: Post[];
-};
-
-
-export type AnswerCreateRequest = {
-  question_id: string | number;
-  answer: string;
-}
-
-export type ApplicationCreateRequest = {
-  message: string;
-  answers: AnswerCreateRequest[];
-}
-
-export type ClubAccess = "instant" | "application" | "invite_only";
-export type ClubPrivacy = "public" | "private" | "secret";
-
-export interface ClubDetailExtended extends Omit<ClubDetail, 'origin'> {
-  origin: Institute;
-  me_permissions: string[];
-  /** How people join. Replaces `join_mode` (kept in sync by the backend for now). */
-  access: ClubAccess;
-  active_since: string | null;
-  archived_at: string | null;
-  suspended_at: string | null;
-}
-
-/** PATCH /clubs/:id/settings/privacy-join-mode/ (request and response). */
-export type ClubPrivacyUpdate = { privacy: ClubPrivacy; access: ClubAccess };
-
-
-export type InviteResponse = {
-  id: string
-  invite_type: string
-  link: string
-  club: {
-    id: string
-    name: string
-    origin: any
-    avatar: any
-    banner: any
-    url: string
-    slug: string
+/**
+ * JSON can't carry files, so a create with an avatar or banner goes out as
+ * multipart. Arrays become repeated keys (`department_templates=1&...=2`),
+ * which DRF reads as a list. Empty values are left out.
+ */
+function toCreateBody(data: ClubCreatePayload): ClubCreatePayload | FormData {
+  const hasFile = data.avatar instanceof Blob || data.banner instanceof Blob;
+  if (!hasFile) {
+    const { avatar: _avatar, banner: _banner, ...rest } = data;
+    return rest;
   }
-  created_by: UserMinimal
-  /**
-   * Club invite lists only: whether you may pause or remove it (invites.manage
-   * and its creator ranks below you, or it's yours). Absent elsewhere.
-   */
-  can_manage?: boolean
-}
-
-export type InvitationResponse = {
-  detail: string
-  action: string
-  data: InviteResponse
-}
-
-export type PaginaatedInvitesResponse = {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: InviteResponse[];
-};
-
-/** One permission inside a tier group (permission_registry.grouped()). */
-export type ClubPermissionsType = {
-  codename: string;
-  label: string;
-  description: string;
-  resource: string;
-  action: string;
-  weight: number;
-  implies: Array<string>
-}
-
-export type ClubPermissionsResponse = {
-  club_id: string;
-  club_name: string;
-  total_permissions: number;
-  permissions: string[];
-  details: {
-    id: number;
-    name: string;
-    weight: number;
-    codename: string
-  }[]
-  groups: ClubPermissionGroup[]
-}
-
-export type ClubPermissionTier = "content" | "people" | "governance";
-
-/** A tier of permissions, lightest first. */
-export type ClubPermissionGroup = {
-  tier: ClubPermissionTier;
-  label: string;
-  permissions: ClubPermissionsType[];
-};
-
-/** A permission as it appears on a role (RoleDetailSerializer.get_permissions). */
-export type RolePermission = {
-  id: number;
-  codename: string;
-  name: string;
-  weight: number;
-};
-
-export type Role = {
-  id: string
-  name: string
-  permissions: Array<RolePermission>
-  is_default: boolean
-  color: string
-  user_count: number
-  readonly rank?: {
-    top: number
-    total: number
+  const form = new FormData();
+  for (const [key, value] of Object.entries(data)) {
+    if (value === null || value === undefined || value === "") continue;
+    if (Array.isArray(value)) value.forEach((item) => form.append(key, String(item)));
+    else if (value instanceof Blob) form.append(key, value);
+    else form.append(key, String(value));
   }
-  memberships: {
-    id: number
-    member: UserMinimal
-  }[]
+  return form;
 }
-
-export type ClubRolesResponse = {
-  club_id: string
-  club_name: string
-  total_roles: number
-  roles: Array<Role>
-}
-
-export type ClubRoleRetreiveResponse = {
-  success: boolean
-  message: string
-  data: Role
-}
-
-/** POST /clubs/:id/roles/ -> 201. The role comes back without memberships. */
-export type ClubRoleCreateResponse = {
-  club_id: string;
-  club_name: string;
-  role: Omit<Role, "memberships" | "permissions"> & {
-    permissions: number[];
-    is_everyone: boolean;
-    rank: { top: number; total: number };
-  };
-};
-
-export type ClubRoleAssignResponse = {
-  success: boolean;
-  message: string;
-  data: { assigned: string[]; already_had: string[] };
-};
-
-export type ClubRoleUpdatePayload = {
-  name: string;
-  color: string | null;
-  permissions: number[];
-};
-
-
 
 export class ClubClient extends BaseClient<
   ClubDetailExtended,
   ClubCreateRequestWritable,
-  PatchedClubDetailRequest
+  PatchedClubUpdateRequest
 > {
   constructor(client?: AxiosInstance) {
     super(endpoints.v1.clubs.base, client);
   }
 
-  async createClub(data: ClubCreateRequestWritable) {
-    const response = await this.client.post<ClubDetail>(this.endpoint, data);
+  async createClub(data: ClubCreatePayload) {
+    const response = await this.client.post<ClubDetailExtended>(this.endpoint, toCreateBody(data));
     return response;
   }
 
@@ -217,8 +84,8 @@ export class ClubClient extends BaseClient<
   async fetchClubPosts(
     clubId: string,
     media?: "True" | "False",
-  ): Promise<AxiosResponse<PaginaatedClubPostsResponse>> {
-    const response = await this.client.get<PaginaatedClubPostsResponse>(
+  ): Promise<AxiosResponse<PaginatedClubPostsResponse>> {
+    const response = await this.client.get<PaginatedClubPostsResponse>(
       `${this.endpoint}${clubId}/posts/`,
       { params: { media: media } },
     );
@@ -227,26 +94,10 @@ export class ClubClient extends BaseClient<
 
   async updateClub(
     clubId: string,
-    data: PatchedClubDetailRequest,
-  ): Promise<AxiosResponse<ClubsUpdate2Response>> {
-    const response = await this.client.patch<ClubsUpdate2Response>(
+    data: ClubSettingsUpdate,
+  ): Promise<AxiosResponse<ClubSettingsUpdated>> {
+    const response = await this.client.patch<ClubSettingsUpdated>(
       `${this.endpoint}${clubId}/`,
-      data,
-    );
-    return response;
-  }
-
-  async updateClubPrivacy(clubId: string, data: ClubPrivacyUpdate) {
-    const response = await this.client.patch<ClubPrivacyUpdate>(
-      `${this.endpoint}${clubId}/settings/privacy-join-mode/`,
-      data,
-    );
-    return response;
-  }
-
-  async updateClubScope(clubId: string, data: { scope: Scope }) {
-    const response = await this.client.patch<ClubsUpdate2Response>(
-      `${this.endpoint}${clubId}/settings/scope/`,
       data,
     );
     return response;
@@ -254,8 +105,8 @@ export class ClubClient extends BaseClient<
 
   async joinClub(
     clubId: string | number,
-  ): Promise<AxiosResponse<ClubJoinRequest>> {
-    const response = await this.client.post<ClubJoinRequest>(
+  ): Promise<AxiosResponse<ClubJoin>> {
+    const response = await this.client.post<ClubJoin>(
       `${this.endpoint}${clubId}/join/`,
     );
     return response;
@@ -272,7 +123,7 @@ export class ClubClient extends BaseClient<
     clubId: string | number,
     data: ApplicationCreateRequest,
   ): Promise<AxiosResponse> {
-    const response = await this.client.post<MembershipApplicationCreateRequest>(
+    const response = await this.client.post<MembershipApplication>(
       `${this.endpoint}${clubId}/apply/`,
       data,
     );
@@ -283,14 +134,14 @@ export class ClubClient extends BaseClient<
     clubId: string | number,
     applicationId: string | number,
   ): Promise<AxiosResponse> {
-    const response = await this.client.post<MembershipApplicationCreateRequest>(
+    const response = await this.client.post<MembershipApplication>(
       `${this.endpoint}${clubId}/applications/${applicationId}/withdraw/`,
     );
     return response;
   }
 
-  async getInvites(clubId: string): Promise<AxiosResponse<PaginaatedInvitesResponse>> {
-    const response = await this.client.get<PaginaatedInvitesResponse>(
+  async getInvites(clubId: string): Promise<AxiosResponse<PaginatedInvitesResponse>> {
+    const response = await this.client.get<PaginatedInvitesResponse>(
       `${this.endpoint}${clubId}/invites/`,
     );
     return response;
@@ -378,6 +229,18 @@ export class ClubClient extends BaseClient<
     return this.client.post<ClubRoleAssignResponse>(
       `${this.endpoint}${clubId}/roles/${roleId}/assign/`,
       { member_ids: userIds },
+    );
+  }
+
+  /** DELETE .../assign/: take the role away. `userIds` are user ids. */
+  async unassignRoleMembers(
+    clubId: string,
+    roleId: string,
+    userIds: string[],
+  ): Promise<AxiosResponse<ClubRoleUnassignResponse>> {
+    return this.client.delete<ClubRoleUnassignResponse>(
+      `${this.endpoint}${clubId}/roles/${roleId}/assign/`,
+      { data: { member_ids: userIds } },
     );
   }
 }

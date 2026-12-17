@@ -1,7 +1,7 @@
 import { routes } from "@/settings/routes";
 import { extendMeta, loadForMeta, metaDescription, pageTitle } from "../meta";
 import type { MetaDescriptor, NodeLoader, RouteNode } from "../types";
-import type { ClubDetailExtended } from "@/features/club/http/club.http";
+import type { ClubDetailExtended } from "@/features/club/types";
 
 const clubTitle =
     (suffix?: string): MetaDescriptor =>
@@ -103,16 +103,11 @@ export const clubBranch: RouteNode[] = [
                 meta: clubTitle("Roles"),
             },
             {
-                id: "club-role-details-layout",
-                path: config.roleDetails,
+                // Pathless: the roles sidebar around /config/roles/:roleId/...
+                id: "club-roles-layout",
                 page: () => import("@/layouts/club/club-config/roles-layout"),
                 meta: clubTitle("Roles"),
                 children: [
-                    {
-                        id: "club-role-details",
-                        index: true,
-                        page: () => import("@/features/club/pages/private/config-club/roles-permissions/role-details"),
-                    },
                     {
                         id: "club-role-detail-layout",
                         path: config.roleId,
@@ -126,11 +121,15 @@ export const clubBranch: RouteNode[] = [
                             {
                                 id: "club-role-permissions",
                                 path: config.rolePermissions,
+                                // Tabs of the role page: back goes to the roles list.
+                                handle: { parent: config.roles },
                                 page: () => import("@/features/club/pages/private/config-club/roles-permissions/role-detail"),
                             },
                             {
                                 id: "club-role-members",
                                 path: config.roleMembers,
+                                // Tabs of the role page: back goes to the roles list.
+                                handle: { parent: config.roles },
                                 page: () => import("@/features/club/pages/private/config-club/roles-permissions/role-detail"),
                             },
                         ],
@@ -154,6 +153,12 @@ export const clubBranch: RouteNode[] = [
                 path: config.emails,
                 page: () => import("@/features/club/pages/private/config-club/emails/emails-page"),
                 meta: configPage("Emails", "Emails sent to club members and how each delivery went."),
+            },
+            {
+                id: "club-units",
+                path: config.units,
+                page: () => import("@/features/club/pages/private/config-club/units/units-page"),
+                meta: configPage("Units", "The club's departments or teams, their leads, members and roles."),
             },
             {
                 id: "club-submissions",
@@ -208,28 +213,28 @@ export const clubBranch: RouteNode[] = [
                 meta: clubTitle("Settings"),
             },
             {
-                id: "club-settings-privacy",
-                path: config.settings.privacy,
-                page: () => import("@/features/club/pages/private/config-club/c-settings/privacy"),
-                meta: clubTitle("Privacy"),
-            },
-            {
-                id: "club-settings-scope",
-                path: config.settings.scope,
-                page: () => import("@/features/club/pages/private/config-club/c-settings/scope"),
-                meta: clubTitle("Scope"),
+                id: "club-settings-joining",
+                path: config.settings.joining,
+                page: () => import("@/features/club/pages/private/config-club/c-settings/joining"),
+                meta: configPage("Joining", "Who can see the club, who can join, how they join and how they leave."),
             },
             {
                 id: "club-settings-preferences",
                 path: config.settings.preferences,
                 page: () => import("@/features/club/pages/private/config-club/c-settings/preferences"),
-                meta: configPage("Preferences", "How applications are decided and what members can do in the club."),
+                meta: configPage("Notifications", "What the club tells you about."),
+            },
+            {
+                id: "club-settings-modules",
+                path: config.settings.modules,
+                page: () => import("@/features/club/pages/private/config-club/c-settings/modules"),
+                meta: configPage("Modules", "Features you add to the club, such as units."),
             },
             {
                 id: "club-settings-profile",
                 path: config.settings.profile,
                 page: () => import("@/features/club/pages/private/config-club/c-settings/profile"),
-                meta: configPage("Profile", "The club's name, about and rules."),
+                meta: configPage("Profile", "The club's name, about, rules and public posts."),
             },
             {
                 id: "club-settings-media",

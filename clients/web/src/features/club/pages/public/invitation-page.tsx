@@ -190,7 +190,7 @@ const AcceptInvitationPage = () => {
     const { invite_code } = useParams();
     const navigate = useNavigate();
     const { getInvite, acceptInvite } = useInvite(invite_code!);
-    const accept = acceptInvite(getInvite.data?.data.club.id);
+    const accept = acceptInvite(getInvite.data?.data.club.id ?? "");
 
     React.useEffect(() => {
         document.title = `Invitation to join ${getInvite.data?.data.club?.name} club | campusandclubs`;
@@ -214,7 +214,7 @@ const AcceptInvitationPage = () => {
 
         accept.mutate(invite_code!, {
             onSuccess: () => {
-                navigate(paths.public.club.slug(getInvite.data?.data.club.slug));
+                navigate(paths.public.club.slug(getInvite.data?.data.club.slug ?? ""));
             },
         });
     };

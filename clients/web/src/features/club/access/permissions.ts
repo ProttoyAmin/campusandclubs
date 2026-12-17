@@ -7,6 +7,8 @@
  * sends `invites.create`) and gives the owner every codename, so the
  * frontend only ever needs to ask "is this codename in the list?".
  */
+import type { ClubModule } from "@/features/club/types";
+
 export const CLUB_PERMISSIONS = [
     // content
     "posts.create",
@@ -25,12 +27,28 @@ export const CLUB_PERMISSIONS = [
     "members.manage",
     // governance
     "roles.assign",
+    "units.assign",
     "roles.manage",
+    "unit.lead",
     "club.settings",
+    "units.manage",
     "club.admin",
 ] as const;
 
 export type ClubPermission = (typeof CLUB_PERMISSIONS)[number];
+
+/**
+ * Permissions that belong to a module (registry `module=`). While that module
+ * is off they grant nothing, even to the owner and administrators.
+ */
+export const PERMISSION_MODULE: Partial<Record<ClubPermission, ClubModule>> = {
+    "forms.manage": "applications",
+    "applications.review": "applications",
+    "leaves.review": "leave_requests",
+    "units.assign": "units",
+    "units.manage": "units",
+    "unit.lead": "units",
+};
 
 /** Holding this permission (or owning the club) passes every check. */
 export const CLUB_ADMIN_PERMISSION: ClubPermission = "club.admin";

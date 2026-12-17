@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import type { Club, MediaList, Post, UserProfile } from "@campus/api";
 import {
   Card,
   CardContent,
@@ -15,7 +14,7 @@ import {
 } from "design/components/ui/avatar";
 import { Button } from "design/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { MessageCircleIcon, MenuTwoLineIcon } from "@hugeicons/core-free-icons";
+import { MessageCircleIcon, MenuTwoLineIcon, Refresh03Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { Link, useNavigate } from "react-router-dom";
 import { getTimeAgo } from "@/utils/format-date";
 import { paths } from "@/settings/routes";
@@ -39,25 +38,92 @@ import { useRemoveClubPostMutation } from "@/features/club/mutations";
 import { apiErrorMessage } from "@/features/club/components/forms/settings-save-bar";
 import UserLink from "@/shared/components/user-link";
 import { userInitial, userLabel, userSlug } from "@/utils/unavailable-user";
+import type { Post, PostCardData, PostEmbed, PostMedia } from "../types";
+import { postUnit } from "../types";
+import type { PostViewSource } from "@/realtime";
+import { usePostView } from "../views/use-post-view";
 
-export type MediaListExtended = MediaList & {
-  id: string;
-  target: {
-    id: string;
-    model: string;
-  };
-  original_file_name: string;
-  bytes: number;
-  mime_type: string;
-  format: string;
-  secure_url: string;
-  playback_url: string;
-  role: string;
-  position: number;
-  public_id: string;
-  resource_type: string;
-  version: number;
-};
+/** @deprecated Use `Post` from "@/features/posts/types" (the generated SDK type). */
+export type PostExtended = Post;
+
+/** Media in display order (copied: never sort the cached array in place). */
+const ordered = (media: PostMedia[]) =>
+  [...media].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+
+const detailPath = (post: Pick<Post, "id" | "author">) =>
+  paths.private.user.posts.detail(userSlug(post.author), post.id);
+
+function MediaStrip({ media, alt }: { media: PostMedia[]; alt: string }) {
+  if (!media.length) return null;
+  return (
+    <div className="flex flex-row gap-4 p-0 min-h-fit overflow-x-scroll scrollbar-none">
+      {ordered(media).map((item) => {
+        switch (item.resource_type) {
+          case "image":
+            return (
+              <img
+                key={item.id}
+                className="h-90 w-90 object-cover"
+                src={item.secure_url ?? undefined}
+                alt={`${alt}-${item.role}-${item.resource_type}`}
+              />
+            );
+          case "video":
+            return (
+              <VideoPlayer
+                key={item.id}
+                // A plain <video> plays the file URL (local /storage/ in dev,
+                // Cloudinary in prod); playback_url is HLS and needs a player.
+                src={item.secure_url ?? ""}
+                className="h-90 w-90 object-cover"
+              />
+            );
+          default:
+            return null;
+        }
+      })}
+    </div>
+  );
+}
+
+/** The quoted post inside a quote card. */
+function QuotedPost({ quote }: { quote: PostEmbed }) {
+  const navigate = useNavigate();
+  if (quote.unavailable) {
+    return (
+      <div className="mt-2 rounded-xl border p-3 text-sm text-muted-foreground">
+        This post is unavailable.
+      </div>
+    );
+  }
+  return (
+    <div
+      className="mt-2 rounded-xl border p-3 cursor-pointer hover:bg-accent/30"
+      onClick={(e: React.MouseEvent) => {
+        e.stopPropagation();
+        navigate(detailPath(quote));
+      }}
+    >
+      <div className="flex items-center gap-2 text-sm">
+        <Avatar className="size-5">
+          <AvatarImage src={quote.author.avatar || undefined} />
+          <AvatarFallback>{userInitial(quote.author)}</AvatarFallback>
+        </Avatar>
+        <span className="font-semibold">{userLabel(quote.author)}</span>
+        {quote.club && <span className="text-blue-400">@{quote.club.name}</span>}
+        {quote.created_at && (
+          <span className="text-xs text-muted-foreground">{getTimeAgo(quote.created_at)}</span>
+        )}
+      </div>
+      {quote.content && <div className="whitespace-pre-wrap text-sm mt-1">{quote.content}</div>}
+      {quote.media.length > 0 && (
+        <div className="mt-2">
+          <MediaStrip media={quote.media} alt={userLabel(quote.author)} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export const PostCardSkeleton = () => {
   return (
@@ -85,36 +151,94 @@ export const PostCardSkeleton = () => {
   );
 };
 
-export type PostExtended = Post & {
-  readonly author: Pick<UserProfile, "id" | "username" | "avatar">;
-  readonly media: MediaListExtended[];
-  readonly club: Pick<Club, "id" | "name" | "slug">;
-  readonly club_roles: {
-    name: string;
-    color: string;
-  }[];
-  /** The viewer may take this post down (author, or posts.manage in its club). */
-  readonly can_remove?: boolean;
-  /** True when the viewer removes it as a moderator: a reason is required. */
-  readonly removal_needs_reason?: boolean;
-};
-
 type PostCardProps = {
-  post: PostExtended;
+  /** Any card: a post, reply, quote or repost (a repost draws the post it re-shares). */
+  post: PostCardData;
   enableNavigate?: boolean;
   reduceContent?: boolean;
+  /** Inside a club's page: show the author's club roles instead of the club name. */
   showMembership?: boolean;
+  /** Show "Replying to @x" on replies (off inside a thread, where the line shows it). */
+  showReplyingTo?: boolean;
+  className?: string;
+  /** Where the card is shown, for view counting (feed, profile, club, thread...). */
+  viewSource?: PostViewSource;
 };
 
-const PostCard = ({
+const compact = new Intl.NumberFormat(undefined, { notation: "compact" });
+
+/** View count; tapping it explains what a view is. */
+function Views({ count }: { count: number }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="lg"
+        className="flex flex-row items-center gap-1 rounded-full hover:bg-accent/50"
+        onClick={(e: React.MouseEvent) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
+      >
+        <HugeiconsIcon icon={ViewIcon} className="size-5" />
+        <span className="text-xs text-muted-foreground">{compact.format(count)}</span>
+      </Button>
+      <ResponsiveDialog open={open} onOpenChange={setOpen} title="Views">
+        <div className="space-y-3 p-2 text-sm text-muted-foreground">
+          <p>
+            Views are how many times this post was seen. A view counts when at least half of
+            the post stays on screen for about a second, or when someone opens it.
+          </p>
+          <p>
+            Everyone's views count, the author's too. The same person seeing it again within
+            10 minutes counts once.
+          </p>
+        </div>
+      </ResponsiveDialog>
+    </>
+  );
+}
+
+/**
+ * One card for every kind of post, personal or in a club:
+ * - repost: "@x reposted" above the re-shared post's card (actions act on that post)
+ * - quote: the text, then the quoted post in a box
+ * - reply: "Replying to @x" (in lists)
+ * - club post: "@club" next to the author, or the author's roles in the club's own page
+ * - deleted reply kept in a thread: a short placeholder
+ */
+const PostCard = (props: PostCardProps) => {
+  const { post } = props;
+  if (post.kind === "repost") {
+    if (!post.repost_of) return null;
+    return (
+      <div className={props.className}>
+        <div className="flex items-center gap-2 pl-12 pt-2 text-xs text-muted-foreground">
+          <HugeiconsIcon icon={Refresh03Icon} className="size-4" />
+          <UserLink user={post.author} className="hover:underline font-semibold" />
+          <span>reposted</span>
+        </div>
+        <PostCardBody {...props} post={post.repost_of} />
+      </div>
+    );
+  }
+  return <PostCardBody {...props} />;
+};
+
+const PostCardBody = ({
   post,
   enableNavigate = true,
   reduceContent = true,
   showMembership = false,
+  showReplyingTo = true,
+  className,
+  viewSource = "feed",
 }: PostCardProps) => {
   const navigate = useNavigate();
   const { data: session } = useSession();
   const [open, setOpen] = useState<boolean>(false);
+  const viewRef = usePostView<HTMLDivElement>(post.is_deleted ? undefined : post.id, viewSource);
   const [attemptRemove, setAttemptRemove] = useState<boolean>(false);
   const [moderating, setModerating] = useState<boolean>(false);
   const [removalReason, setRemovalReason] = useState<string>("");
@@ -125,19 +249,28 @@ const PostCard = ({
   // Moderators (posts.manage) remove someone else's club post with a reason.
   const canModerate = !isAuthor && Boolean(post.club && post.can_remove);
   const deletePost = useDeletePostMutation(post.author?.username);
-  const removeClubPost = useRemoveClubPostMutation(post.club?.id ?? "", post.club?.slug);
+  const removeClubPost = useRemoveClubPostMutation(String(post.club?.id ?? ""), post.club?.slug);
   const onRemoved = {
     onSuccess: () => toast.add({ title: "Post removed", type: "success" }),
     onError: (e: unknown) => toast.add({ title: apiErrorMessage(e), type: "error" }),
   };
 
-  const media: MediaListExtended[] = post.media.sort(
-    (a, b) => a.position - b.position,
-  );
+  if (post.is_deleted) {
+    return (
+      <div className={`px-4 py-3 text-sm text-muted-foreground ${className ?? ""}`}>
+        This post was deleted.
+      </div>
+    );
+  }
+
+  const roles = post.club_roles ?? [];
+  const unit = postUnit(post);
+  const words = post.content.split(/\s+/);
   return (
     <>
       {/* <pre>{JSON.stringify(post, null, 2)}</pre> */}
-      <Card className="bg-background rounded-none h-fit flex flex-row gap-2 px-1 py-1 md:px-2 md:py-2 ring-0">
+      <div ref={viewRef}>
+      <Card className={`bg-background rounded-none h-fit flex flex-row gap-2 px-1 py-1 md:px-2 md:py-2 ring-0 ${className ?? ""}`}>
         <CardHeader className="flex flex-col items-center py-2">
           <UserLink user={post.author}>
             <Avatar>
@@ -164,15 +297,18 @@ const PostCard = ({
               <span className="text-xs text-muted-foreground">
                 {getTimeAgo(post.created_at)}
               </span>
+              {post.is_edited && (
+                <span className="text-xs text-muted-foreground">· edited</span>
+              )}
               {post.club && (
                 <>
                   {showMembership ? (
                     <>
-                      {post.club_roles.map((role) => (
+                      {roles.map((role) => (
                         <Badge
                           key={role.name}
-                          className={`bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300`}
-                          //   className={`!bg-[${role.color}]`}
+                          className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
+                          style={role.color ? { backgroundColor: `${role.color}22`, color: role.color } : undefined}
                         >
                           {role.name}
                         </Badge>
@@ -186,6 +322,14 @@ const PostCard = ({
                         @{post.club?.name}
                       </span>
                     </Link>
+                  )}
+                  {unit && (
+                    <Badge
+                      variant="outline"
+                      style={unit.color ? { borderColor: unit.color, color: unit.color } : undefined}
+                    >
+                      {unit.name}
+                    </Badge>
                   )}
                 </>
               )}
@@ -206,6 +350,12 @@ const PostCard = ({
               }
             >
               <DropdownMenuGroup className={""}>
+                <DropdownMenuItem
+                  className={"p-4 cursor-pointer"}
+                  onClick={() => navigate(paths.private.user.posts.activity(userSlug(post.author), post.id))}
+                >
+                  Post activity
+                </DropdownMenuItem>
                 <DropdownMenuItem className={"p-4 cursor-pointer"}>
                   Copy link
                 </DropdownMenuItem>
@@ -216,26 +366,26 @@ const PostCard = ({
                   Not interested
                 </DropdownMenuItem>
                 {isAuthor && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      className={"p-4 cursor-pointer"}
-                      onClick={() => setAttemptRemove(true)}
-                    >
-                      Remove
-                    </DropdownMenuItem>
-                  )}
+                  <DropdownMenuItem
+                    variant="destructive"
+                    className={"p-4 cursor-pointer"}
+                    onClick={() => setAttemptRemove(true)}
+                  >
+                    Remove
+                  </DropdownMenuItem>
+                )}
                 {canModerate && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      className={"p-4 cursor-pointer"}
-                      onClick={() => {
-                        setRemovalReason("");
-                        setModerating(true);
-                      }}
-                    >
-                      Remove as moderator
-                    </DropdownMenuItem>
-                  )}
+                  <DropdownMenuItem
+                    variant="destructive"
+                    className={"p-4 cursor-pointer"}
+                    onClick={() => {
+                      setRemovalReason("");
+                      setModerating(true);
+                    }}
+                  >
+                    Remove as moderator
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuGroup>
             </ResponsiveDropDownMenu>
           </CardDescription>
@@ -243,55 +393,30 @@ const PostCard = ({
             className={`p-0 ${enableNavigate ? "cursor-pointer" : ""}`}
             onClick={(e: React.MouseEvent) => {
               e.stopPropagation();
-              if (enableNavigate) {
-                navigate(
-                  paths.private.user.posts.detail(
-                    userSlug(post.author),
-                    post.id,
-                  ),
-                );
-              }
+              if (enableNavigate) navigate(detailPath(post));
             }}
           >
+            {showReplyingTo && post.kind === "reply" && post.reply_to_username && (
+              <div className="text-xs text-muted-foreground mb-1">
+                Replying to{" "}
+                <Link
+                  to={paths.private.user.profile(post.reply_to_username)}
+                  className="text-blue-400 hover:underline"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  @{post.reply_to_username}
+                </Link>
+              </div>
+            )}
             {post.content && (
               <div className="whitespace-pre-wrap mb-4">
-                {reduceContent
-                  ? post.content?.split(/\s+/).slice(0, 25).join(" ") +
-                    (post.content?.split(/\s+/).length > 25 ? "..." : "")
+                {reduceContent && words.length > 25
+                  ? words.slice(0, 25).join(" ") + "..."
                   : post.content}
               </div>
             )}
-            {media?.length ? (
-              <div className="flex flex-row gap-4 p-0 min-h-fit overflow-x-scroll scrollbar-none">
-                {media?.map((media) => {
-                  switch (media.resource_type) {
-                    case "image":
-                      return (
-                        <img
-                          key={media.id}
-                          className="h-90 w-90 object-cover"
-                          src={media.secure_url}
-                          alt={`${post.author?.username}-${media.role}-${media.resource_type}`}
-                        />
-                      );
-                    case "video":
-                      return (
-                        <VideoPlayer
-                          key={media.id}
-                          // A plain <video> plays the file URL (local /storage/ in dev,
-                          // Cloudinary in prod); playback_url is HLS and needs a player.
-                          src={media.secure_url}
-                          className="h-90 w-90 object-cover"
-                        />
-                      );
-                    default:
-                      return null;
-                  }
-                })}
-                {/* <img className="h-90 w-90 object-cover" src={'https://www.superherotoystore.com/cdn/shop/articles/e33c2fa94c03efa06678116f80d62d0d_1c4bccf2-0e38-4f4c-8dcd-f51830857d15_708x.jpg?v=1757494254'} alt={''} />
-                                <img className="h-90 w-90 object-cover" src={'https://images.immediate.co.uk/production/volatile/sites/3/2023/03/goku-dragon-ball-guru-824x490-11b2006-e1697471244240.jpg?quality=90&resize=600,400'} alt={''} /> */}
-              </div>
-            ) : null}
+            <MediaStrip media={post.media} alt={userLabel(post.author)} />
+            {post.quote_of && <QuotedPost quote={post.quote_of} />}
           </CardContent>
           <CardFooter className="p-0 mt-2">
             <div className="flex items-center">
@@ -300,10 +425,7 @@ const PostCard = ({
               </CardAction>
               <CardAction>
                 <Link
-                  to={paths.private.user.posts.detail(
-                    userSlug(post.author),
-                    post.id,
-                  )}
+                  to={detailPath(post)}
                   state={{
                     focusReply: true,
                   }}
@@ -318,7 +440,7 @@ const PostCard = ({
                       className="size-5"
                     />
                     <span className="text-xs text-muted-foreground">
-                      {post.comment_count}
+                      {post.reply_count}
                     </span>
                   </Button>
                 </Link>
@@ -329,10 +451,14 @@ const PostCard = ({
               <CardAction>
                 <SendDirectPost post={post} />
               </CardAction>
+              <CardAction>
+                <Views count={post.view_count} />
+              </CardAction>
             </div>
           </CardFooter>
         </div>
       </Card>
+      </div>
       <AppAlertDialog
         open={attemptRemove}
         onOpenChange={setAttemptRemove}

@@ -1,4 +1,4 @@
-from ..serializer.club import ClubDetailSerializer, ClubUpdateSerializer, ClubPrivacyJoinModeUpdateSerializer
+from ..serializer.club import ClubDetailSerializer, ClubUpdateSerializer
 from .membership.form.application import MembershipApplicationCreateSerializer
 from .club.club import (
     ClubJoinSerializer,
@@ -18,6 +18,5 @@ __all__ = [
     'ClubSerializer',
     'ClubAvatarUploadSerializer',
     'ClubBannerUploadSerializer',
-    'ClubPrivacyJoinModeUpdateSerializer',
     'MembershipApplicationCreateSerializer',
 ]

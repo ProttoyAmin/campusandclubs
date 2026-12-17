@@ -11,6 +11,7 @@ import type { ChatFolder } from "../http/chat.http";
  *   ["chats", chatId]                chat detail       AxiosResponse<ChatResponse>
  *   ["chats", chatId, "messages"]    history           InfiniteData (pages[0] = newest)
  *   ["chats", chatId, "pinned"]      pinned messages   Message[]
+ *   ["chats", chatId, "media"]       media page        InfiniteData (messages with attachments)
  *   ["chats", chatId, "outbox"]      client-only       Message[] with _local "sending" | "failed"
  *   ["chats", "seen-by", messageId]  seen-by dialog    SeenByEntry[]
  */
@@ -27,6 +28,7 @@ export const chatKeys = {
     detail: (chatId: string) => ["chats", chatId] as const,
     messages: (chatId: string) => ["chats", chatId, "messages"] as const,
     pinned: (chatId: string) => ["chats", chatId, "pinned"] as const,
+    media: (chatId: string) => ["chats", chatId, "media"] as const,
     /** client-only: my messages that are sending or failed (survives refetches) */
     outbox: (chatId: string) => ["chats", chatId, "outbox"] as const,
     seenBy: (messageId: string) => ["chats", "seen-by", messageId] as const,

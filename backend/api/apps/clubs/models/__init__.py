@@ -1,6 +1,7 @@
-from .club import Club, Category, ClubDepartment, DepartmentTemplate, ClubPreference
-from .membership import Membership, MembershipDepartment, MembershipPeriod, LeaveApplication, MemberSanction
+from .club import Club, Category, ClubUnit, DepartmentTemplate, ClubPreference
+from .membership import Membership, UnitMembership, MembershipPeriod, LeaveApplication, MemberSanction
 from .role import Role
+from .role_assignment import RoleAssignment, RoleScope
 from .invite import Invite, InviteUsage
 from .event import Event
 from .permission import ClubPermission
@@ -14,24 +15,27 @@ from .enums import (
     ClubStatus,
     AffiliateStatus,
     MembershipScope,
-    JoinMode,
     ClubAccess,
+    ClubPreset,
 )
 
 __all__ = [
     'Club',
     'ClubPreference',
+    'ClubPreset',
     'ClubPermission',
 
 
     'Membership',
-    'MembershipDepartment',
+    'UnitMembership',
     'MembershipPeriod',
     'LeaveApplication',
     'MemberSanction',
-    'ClubDepartment',
+    'ClubUnit',
     'DepartmentTemplate',
     'Role',
+    'RoleAssignment',
+    'RoleScope',
     'Invite',
     'InviteUsage',
     'Event',
@@ -41,6 +45,5 @@ __all__ = [
     'ClubStatus',
     'AffiliateStatus',
     'MembershipScope',
-    'ClubAccess',
-    'JoinMode'
+    'ClubAccess'
 ]

@@ -37,6 +37,7 @@ class MessageService(RealtimeService[Message, MessageRepository]):
             cursor=dto.cursor,
             before=dto.before,
             limit=dto.limit,
+            kind=dto.kind,
         )
 
     def pinned(self, chat_id: uuid.UUID) -> list[Message]:
@@ -79,7 +80,9 @@ class MessageService(RealtimeService[Message, MessageRepository]):
                     chat_id=chat.id,
                     sender_id=actor.id,
                     content=dto.content or "",
-                    kind=MessageKind.MEDIA if has_media else MessageKind.TEXT,
+                    kind=(MessageKind.POST if dto.shared_post
+                          else MessageKind.MEDIA if has_media else MessageKind.TEXT),
+                    shared_post_id=dto.shared_post,
                     reply_to_id=dto.reply_to,
                     client_msg_id=dto.client_msg_id,
                     is_encrypted=dto.is_encrypted,

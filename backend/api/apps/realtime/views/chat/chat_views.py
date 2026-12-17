@@ -63,14 +63,32 @@ class ChatUnreadView(ChatAPIView):
 
 
 class ChatDetailView(ChatAPIView):
-    """``GET /chats/<id>/`` and ``DELETE /chats/<id>/`` (delete chat for me)."""
+    """``GET /chats/<id>/``; ``PATCH {name}`` renames it for everyone;
+    ``DELETE`` deletes it for me, ``DELETE ?everyone=true`` deletes a group
+    for every member (group admins)."""
 
     def get(self, request: Request, chat_id) -> Response:
         return self.chat_response(request, self.svc(request).get_chat(chat_id))
 
+    def patch(self, request: Request, chat_id) -> Response:
+        name = request.data.get("name")
+        if name is not None and not isinstance(name, str):
+            return Response({"detail": "name must be text."}, status=status.HTTP_400_BAD_REQUEST)
+        return self.chat_response(request, self.svc(request).rename(chat_id, name))
+
     def delete(self, request: Request, chat_id) -> Response:
-        self.svc(request).delete_for_me(chat_id)
+        if str(request.query_params.get("everyone", "")).lower() in ("1", "true", "yes"):
+            self.svc(request).delete_for_everyone(chat_id)
+        else:
+            self.svc(request).delete_for_me(chat_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ChatClearView(ChatAPIView):
+    """``POST /chats/<id>/clear/``: clear the history for me (the chat stays)."""
+
+    def post(self, request: Request, chat_id) -> Response:
+        return self.chat_response(request, self.svc(request).clear_history(chat_id))
 
 
 class ChatStartView(ChatAPIView):

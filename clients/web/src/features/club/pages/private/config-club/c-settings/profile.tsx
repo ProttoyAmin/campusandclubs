@@ -1,8 +1,8 @@
-/** /config/settings/profile/: name, about, rules (club.settings). Plain HTML for now. */
+/** /config/settings/profile/: name, about, rules and public posts (club.settings). */
 import JsonDump, { dump } from "@/features/club/components/debug/json-dump";
 import React from "react";
 import { toast } from "design/components/ui/toast";
-import { useClubOutlet } from "@/features/club/context/club-layout-context";
+import { useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubSettings } from "@/features/club/hooks/admin.hooks";
 import { useUpdateProfileMutation } from "@/features/club/mutations";
 import { useUnsavedChanges } from "@/shared/hooks/use-unsaved-changes";
@@ -10,19 +10,26 @@ import SettingsSaveBar, { apiErrorMessage, useDraft } from "@/features/club/comp
 import { Input } from "design/components/ui/input";
 import { Label } from "design/components/ui/label";
 import { Textarea } from "design/components/ui/textarea";
+import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldTitle } from "design/components/ui/field";
+import { Switch } from "design/components/ui/switch";
 import ClubMediaSettings from "./media";
 
-type Profile = { name: string; about: string; rules: string };
+type Profile = { name: string; about: string; rules: string; allow_public_posts: boolean };
 
 const ClubProfileSettings = () => {
-    const { club } = useClubOutlet();
+    const { club } = useClubConfigOutlet();
     const clubId = club?.id ?? "";
     const clubSlug = club?.slug ?? "";
     const settingsQuery = useClubSettings(clubId);
     const { data: settings, isLoading } = settingsQuery;
     const update = useUpdateProfileMutation(clubId, clubSlug);
     const saved = React.useMemo<Profile | undefined>(
-        () => settings && { name: settings.name, about: settings.about ?? "", rules: settings.rules ?? "" },
+        () => settings && {
+            name: settings.name,
+            about: settings.about ?? "",
+            rules: settings.rules ?? "",
+            allow_public_posts: settings.allow_public_posts,
+        },
         [settings],
     );
     const draft = useDraft<Profile>(saved);
@@ -59,6 +66,23 @@ const ClubProfileSettings = () => {
                     <Label htmlFor="club-rules">Rules</Label>
                     <Textarea id="club-rules" rows={6} value={draft.values.rules} onChange={(e) => draft.set("rules", e.target.value)} />
                 </div>
+                <FieldGroup className="w-full border rounded-md">
+                    <Field orientation="horizontal">
+                        <FieldLabel htmlFor="club-public-posts" className="p-3 rounded-md">
+                            <FieldContent>
+                                <FieldTitle>Allow public posts</FieldTitle>
+                                <FieldDescription className="text-sm text-muted-foreground">
+                                    Club posts can be shown outside the club.
+                                </FieldDescription>
+                            </FieldContent>
+                            <Switch
+                                id="club-public-posts"
+                                checked={draft.values.allow_public_posts}
+                                onCheckedChange={(on) => draft.set("allow_public_posts", on)}
+                            />
+                        </FieldLabel>
+                    </Field>
+                </FieldGroup>
                 <ClubMediaSettings />
                 {/* TODO: category picker (PATCH accepts `category` as an id). */}
 

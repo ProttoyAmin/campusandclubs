@@ -19,6 +19,16 @@ export const paths = {
             username,
             postId,
           }),
+        activity: (
+          username: string,
+          postId: string,
+          tab: "likes" | "reposts" | "quotes" = "likes",
+        ) =>
+          generateRouteFromPath(routes.user.private.profile.posts.activity, {
+            username,
+            postId,
+            tab,
+          }),
       },
       reels: (username: string) =>
         generateRouteFromPath(routes.user.private.profile.reels, {
@@ -123,10 +133,6 @@ export const paths = {
         generateRouteFromPath(routes.club.private.config.roles, {
           slug,
         }),
-      roleDetails: (slug: string) =>
-        generateRouteFromPath(routes.club.private.config.roleDetails, {
-          slug
-        }),
       roleDetail: (roleId: string, slug: string) =>
         generateRouteFromPath(routes.club.private.config.roleId, {
           roleId: roleId,
@@ -152,6 +158,10 @@ export const paths = {
         }),
       emails: (slug: string) =>
         generateRouteFromPath(routes.club.private.config.emails, {
+          slug,
+        }),
+      units: (slug: string) =>
+        generateRouteFromPath(routes.club.private.config.units, {
           slug,
         }),
 
@@ -193,16 +203,16 @@ export const paths = {
           generateRouteFromPath(routes.club.private.config.settings.base, {
             slug,
           }),
-        privacy: (slug: string) =>
-          generateRouteFromPath(routes.club.private.config.settings.privacy, {
-            slug,
-          }),
-        scope: (slug: string) =>
-          generateRouteFromPath(routes.club.private.config.settings.scope, {
+        joining: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.settings.joining, {
             slug,
           }),
         preferences: (slug: string) =>
           generateRouteFromPath(routes.club.private.config.settings.preferences, {
+            slug,
+          }),
+        modules: (slug: string) =>
+          generateRouteFromPath(routes.club.private.config.settings.modules, {
             slug,
           }),
         profile: (slug: string) =>
@@ -255,6 +265,11 @@ export const paths = {
 
       media: (id: string) =>
         generateRouteFromPath(routes.chat.media, {
+          id,
+        }),
+
+      members: (id: string) =>
+        generateRouteFromPath(routes.chat.members, {
           id,
         }),
 

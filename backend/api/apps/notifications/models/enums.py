@@ -12,6 +12,7 @@ class NotificationVerb(models.TextChoices):
     SHARE = 'share', 'Share'
     REPLY = 'reply', 'Reply'
     REPOST = 'repost', 'Repost'
+    QUOTE = 'quote', 'Quote'
     POST_LIKE = 'post_like', 'Post Like'
     CLUB_JOIN_REQUEST = 'club_join_request', 'Club Join Request'
     CLUB_JOIN_ACCEPT = 'club_join_accept', 'Club Join Accept'
@@ -62,4 +63,4 @@ class NotificationChannel(models.TextChoices):
     SMS = 'sms', 'SMS'
     IN_APP = 'in_app', 'In-App'
     WEBSOCKET = 'websocket', 'WebSocket'
-    
+    

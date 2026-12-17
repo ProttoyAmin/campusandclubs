@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useRoleLayoutOutlet } from "@/features/club/context/club-layout-context";
 import { useClubPermissions } from "@/features/club/hooks/club.hooks";
 import { useClubAccess, type ClubPermission } from "@/features/club/access";
-import type { ClubPermissionGroup, ClubPermissionTier } from "@/features/club/http/club.http";
+import type { ClubPermissionGroup, ClubPermissionTier } from "@/features/club/types";
 import { Checkbox } from "design/components/ui/checkbox";
 import { Spinner } from "design/components/ui/spinner";
 import { cn } from "design/lib/utils";
@@ -17,7 +17,7 @@ const TIER_DESCRIPTIONS: Record<ClubPermissionTier, string> = {
 };
 
 const Permissions = () => {
-    const { club, editPermissions, setPermissions } = useRoleLayoutOutlet();
+    const { club, role, editedRole, editPermissions, setPermissions } = useRoleLayoutOutlet();
     const { can } = useClubAccess();
     const { data, isLoading, isError } = useClubPermissions(club.id);
     const canEditRoles = can("roles.manage");
@@ -28,12 +28,23 @@ const Permissions = () => {
         [data?.details],
     );
 
+    // Only permissions that can be granted where this role applies: a
+    // club-wide role can't hold unit-only ones (unit.lead), a unit role can't
+    // hold club-only ones (kick, ban, settings). A new role uses the scope
+    // picked on its Display tab.
+    const scope = editedRole?.scope ?? role?.scope ?? "club";
     const groups = useMemo<ClubPermissionGroup[]>(
         () =>
-            [...(data?.groups ?? [])].sort(
-                (a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier),
-            ),
-        [data?.groups],
+            [...(data?.groups ?? [])]
+                .sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier))
+                .map((group) => ({
+                    ...group,
+                    permissions: group.permissions.filter(
+                        (p) => scope === "any" || !p.scopes || p.scopes.includes(scope),
+                    ),
+                }))
+                .filter((group) => group.permissions.length > 0),
+        [data?.groups, scope],
     );
 
     const selectedIds = useMemo(() => new Set(editPermissions.permissions), [editPermissions.permissions]);

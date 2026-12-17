@@ -9,7 +9,7 @@ import React, { useState } from "react";
 import type {
   ApplicationCreateRequest,
   ClubDetailExtended,
-} from "../../http/club.http";
+} from "@/features/club/types";
 import { useMe } from "@/features/user/hooks/user.hooks";
 
 export const useCacheAffiliations = () => {
@@ -25,7 +25,7 @@ type DialogProps = {
   title?: string;
   description?: string;
   clubId?: string;
-  club: Pick<ClubDetailExtended, "name" | "origin" | "scope" | "join_mode">;
+  club: Pick<ClubDetailExtended, "name" | "origin" | "scope" | "access"> | undefined;
 };
 
 export function ClubApplicationDialog({
@@ -42,7 +42,7 @@ export function ClubApplicationDialog({
   >([]);
   const { slug } = useParams();
   const { mutateAsync: applyToClub } = useApplyToClub(clubId || "", slug || "");
-  const { applicationForms } = useApplication(clubId);
+  const { applicationForms } = useApplication(clubId ?? "");
   const affiliations = useCacheAffiliations();
   let isAffiliated = false;
 
@@ -93,7 +93,7 @@ export function ClubApplicationDialog({
       );
     }
 
-    if (club?.scope === "cross_institute" && affiliations.length === 0) {
+    if (club?.scope === "intra" && affiliations.length === 0) {
       return (
         <p className="text-orange-400">
           This is an Intra-affiliation club. You can apply for a membership once
@@ -124,9 +124,9 @@ export function ClubApplicationDialog({
   };
 
   const onSubmit = (data: ApplicationCreateRequest) => {
-    const payload = {
+    const payload: ApplicationCreateRequest = {
       message: data.message,
-      answers: answers,
+      answers: answers.map((a) => ({ question_id: Number(a.question_id), answer: a.answer })),
     };
     applyToClub(payload, {
       onSuccess: (id) => {
@@ -146,8 +146,7 @@ export function ClubApplicationDialog({
         onOpenChange(false);
         toast.add({
           title: "Failed",
-          // @ts-ignore: Types not matching
-          description: error?.response?.data?.detail || "Something went wrong",
+          description: error?.response?.data?.errors?.[0]?.message || "Something went wrong",
         });
       },
     });

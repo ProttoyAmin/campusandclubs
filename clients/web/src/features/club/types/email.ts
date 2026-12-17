@@ -7,6 +7,9 @@ export type ClubEmailSendPayload = {
     /** Membership ids (Member.id). Leave out to email every active member. */
     member_ids?: string[];
     role_ids?: string[];
+    /** Only members of these units (and the units under them). A unit lead
+     * must send with their units. */
+    unit_ids?: number[];
     cc?: string[];
     bcc?: string[];
 };

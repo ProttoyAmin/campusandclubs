@@ -17,7 +17,8 @@ class ClubEmailSendSerializer(serializers.Serializer):
     """An admin's email to club members. The sender is whoever is signed in.
 
     To:  `member_ids` (membership ids) for chosen members; leave it out to
-         email every active member (optionally only holders of `role_ids`).
+         email every active member (optionally only holders of `role_ids`
+         and / or members of `unit_ids`). A unit lead must pick their units.
     cc / bcc: extra addresses that get a copy.
     """
     subject = serializers.CharField(max_length=200)
@@ -25,6 +26,8 @@ class ClubEmailSendSerializer(serializers.Serializer):
     member_ids = serializers.ListField(child=serializers.CharField(max_length=64), required=False, allow_empty=False,
                                        max_length=5_000)
     role_ids = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=True)
+    #: members of these units and the units under them (Units module on)
+    unit_ids = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=True)
     cc = serializers.ListField(child=serializers.EmailField(), required=False, default=list,
                                max_length=MAX_COPIES)
     bcc = serializers.ListField(child=serializers.EmailField(), required=False, default=list,

@@ -1,51 +1,62 @@
 import { postsClient } from "../http/post.http";
-import type { PostCreateInput } from "validation/post";
+import type { PostCreatePayload, PostWritePayload } from "../types";
 
 export class PostService {
-  constructor() { }
-
-  async create(data: PostCreateInput) {
-    return await postsClient.create(data);
+  create(data: PostCreatePayload) {
+    return postsClient.createPost(data);
   }
 
-  async feed() {
-    return await postsClient.getFeed();
+  feed(page = 1) {
+    return postsClient.feed(page);
   }
 
-  async list(params: Record<string, unknown>) {
-    return await postsClient.getAll(params);
+  list(params: Record<string, unknown> = {}) {
+    return postsClient.list(params);
   }
 
-  async list_with_media() {
-    return await postsClient.getPostsWithMedia();
+  list_with_media() {
+    return postsClient.list({ media: "True" });
   }
 
-  async list_without_media() {
-    return await postsClient.getPostsWithoutMedia();
+  list_without_media() {
+    return postsClient.list({ media: "False" });
   }
 
-  async get(id: string) {
-    return await postsClient.getById(id);
+  /** The post as a thread ({ancestors, post, replies}). */
+  thread(id: string, page = 1) {
+    return postsClient.thread(id, page);
   }
 
-  async comments(post_id: string) {
-    return await postsClient.comments(post_id);
+  reply(post_id: string, data: PostWritePayload) {
+    return postsClient.reply(post_id, data);
   }
 
-  async comment_replies(comment_id: string) {
-    return await postsClient.commentReplies(comment_id);
+  quote(post_id: string, data: PostWritePayload & { clubs?: number[] }) {
+    return postsClient.quote(post_id, data);
   }
 
-  async soft_delete(post_id: string) {
-    return await postsClient.delete(post_id);
+  soft_delete(post_id: string, reason?: string) {
+    return postsClient.remove(post_id, reason);
   }
 
-  async toggleLike(post_id: string) {
-    return await postsClient.toggleLike(post_id);
+  likers(post_id: string, page = 1) {
+    return postsClient.likers(post_id, page);
   }
 
-  async postComment(post_id: string, data: any) {
-    return await postsClient.postComment(post_id, data);
+  reposters(post_id: string, page = 1) {
+    return postsClient.reposters(post_id, page);
+  }
+
+  quotes(post_id: string, page = 1) {
+    return postsClient.quotes(post_id, page);
+  }
+
+  toggleLike(post_id: string) {
+    return postsClient.toggleLike(post_id);
+  }
+
+  setReposted(post_id: string, reposted: boolean) {
+    return reposted ? postsClient.repost(post_id) : postsClient.unrepost(post_id);
   }
 }
 

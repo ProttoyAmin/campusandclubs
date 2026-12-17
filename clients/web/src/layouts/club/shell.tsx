@@ -25,25 +25,37 @@ import ClubLayoutHeader from "@/features/club/components/layout/layout-header";
 import { toast } from "design/components/ui/toast";
 import React, { useRef } from "react";
 import { Outlet, useLocation, useParams } from "react-router-dom";
-import type { ClubDetailExtended } from "@/features/club/http/club.http";
+import { hasPendingApplication } from "@/features/club/types";
+import type { ClubOutletContext } from "@/features/club/context/club-layout-context";
 import { ClubAccessProvider } from "@/features/club/access";
-import { useMySanctions } from "@/features/club/hooks/admin.hooks";
+import { useClubSettings, useMySanctions } from "@/features/club/hooks/admin.hooks";
 import { useSession } from "@/features/auth/hooks";
+import { SanctionsBanner } from "@/features/club/components/club/sanctions-banner";
 
 const ClubShellLayout: React.FC = () => {
     const { slug } = useParams();
     const pageHeader = usePageHeader();
-    const { data: club, isLoading: isClubLoading, isPending: isClubPending, isError: isClubError } = useClub(slug);
-    const { mutate: joinClub, isPending: isJoinPending } = useJoin(club?.id, slug);
+    const {
+        data: club,
+        isLoading: isClubLoading,
+        isError: isClubError,
+        error: clubError,
+    } = useClub(slug);
+    const { data: settings } = useClubSettings(club?.id)
+    const { mutate: joinClub, isPending: isJoinPending } = useJoin(
+        club?.id ?? "",
+        slug ?? "",
+    );
     const [joinDialogData, setJoinDialogData] = React.useState<{
         detail: string;
         application_url: string;
     } | null>(null);
     const [isWithdrawing, setIsWithdrawing] = React.useState(false);
     const { data: session } = useSession();
-    // The viewer's own ban / timeout here, shown as a notice above the page.
-    const { data: mySanctions } = useMySanctions(club?.id, Boolean(session?.data?.authenticated));
-
+    const { data: mySanctions } = useMySanctions(
+        club?.id,
+        Boolean(session?.data?.authenticated),
+    );
     const scrollRef = useRef<HTMLDivElement>(null);
     const location = useLocation();
     useScrollRestoration(scrollRef, location.key);
@@ -52,17 +64,16 @@ const ClubShellLayout: React.FC = () => {
 
     const handleJoin = () => {
         if (club?.is_member) return;
-        if (!requireAuth(club?.join_mode === "application" ? "apply" : "join")) return;
-        // @ts-ignore TODO: tighten application type
-        if (club?.application && club?.application?.status === "pending") {
+        if (!requireAuth(club?.access === "application" ? "apply" : "join")) return;
+        if (hasPendingApplication(club)) {
             setIsWithdrawing(true);
             return;
         }
-        if (club?.join_mode === "application") {
+        if (club?.access === "application") {
             setJoinDialogData({ detail: "Join this club", application_url: "" });
             return;
         }
-        if (club?.join_mode === "invite_only") {
+        if (club?.access === "invite_only") {
             toast.add({
                 title: "Club invite only",
                 description: "You need to be invited to join this club",
@@ -75,30 +86,23 @@ const ClubShellLayout: React.FC = () => {
                 toast.add({ description: "Joined", type: "success" });
             },
             onError: (error) => {
-                toast.add({ description: error.response?.data?.detail, type: "error" });
+                toast.add({ description: error.response?.data?.errors?.[0]?.message, type: "error" });
             },
         });
     };
-
-    // React.useEffect(() => {
-    //     document.title = `${slug ? slug + " - Clubs" : "Clubs"}`;
-    // }, [slug]);
-
     const sectionId = useSectionId();
 
     return (
         <ClubAccessProvider club={club}>
-            <section
-                id={sectionId}
-                className="flex flex-col gap-4"
-            >
+            {/* <pre>{JSON.stringify(club, null, 3)}</pre> */}
+            <section id={sectionId} className="flex flex-col gap-4">
                 <div className="flex max-w-5xl self-center w-full xl:w-5xl justify-between items-center sticky top-0 z-50">
                     {pageHeader.actions ?? (
                         <>
                             <ClubLayoutHeader
                                 isLoading={isClubLoading}
                                 club={club}
-                                slug={slug}
+                                slug={slug ?? ""}
                                 handleJoin={handleJoin}
                                 isJoinPending={isJoinPending}
                             />
@@ -107,7 +111,7 @@ const ClubShellLayout: React.FC = () => {
                                 onOpenChange={(open) => !open && setJoinDialogData(null)}
                                 title={`${club?.name}`}
                                 clubId={club?.id}
-                                club={club as Pick<ClubDetailExtended, "id" | "name" | "origin" | "scope" | "join_mode">}
+                                club={club}
                             />
                             <ClubApplicationWithdrawDialog
                                 open={isWithdrawing}
@@ -115,8 +119,11 @@ const ClubShellLayout: React.FC = () => {
                                 title={`${club?.name}`}
                                 description="Are you sure you want to withdraw your application?"
                                 clubId={club?.id}
-                                // @ts-ignore
-                                applicationId={club?.application?.id}
+                                applicationId={
+                                    hasPendingApplication(club)
+                                        ? String(club.application.id)
+                                        : undefined
+                                }
                             />
                         </>
                     )}
@@ -128,24 +135,22 @@ const ClubShellLayout: React.FC = () => {
                 // className="mx-auto min-w-full md:min-w-3xl grid grid-cols-[200px_1fr] gap-2.5"
                 >
                     <div className="min-h-[calc(100vh-8rem)]">
-                        {mySanctions?.is_banned && (
-                            <div role="alert" className="p-4 border-b">
-                                You are banned from this club.
-                                {mySanctions.ban_reason ? ` Reason: ${mySanctions.ban_reason}` : ""}
+                        {mySanctions ? (
+                            <div className="mb-2">
+                                <SanctionsBanner sanctions={mySanctions} />
                             </div>
-                        )}
-                        {mySanctions?.is_timed_out && mySanctions.timeout_until && (
-                            <div role="alert" className="p-4 border-b">
-                                You are timed out until {new Date(mySanctions.timeout_until).toLocaleString()}.
-                                You can't post, comment or join events until then.
-                                {mySanctions.timeout_reason ? ` Reason: ${mySanctions.timeout_reason}` : ""}
-                            </div>
-                        )}
-                        <Outlet context={{ club, isClubLoading, isClubError }} />
+                        ) : null}
+                        <Outlet
+                            context={
+                                {
+                                    club,
+                                    isLoading: isClubLoading,
+                                    isError: isClubError,
+                                    clubError,
+                                } satisfies ClubOutletContext
+                            }
+                        />
                     </div>
-                    {/* <div className="md:hidden fixed bottom-0 w-full z-50 h-12 bg-background">
-                    <BottomBar />
-                </div> */}
                 </div>
             </section>
         </ClubAccessProvider>

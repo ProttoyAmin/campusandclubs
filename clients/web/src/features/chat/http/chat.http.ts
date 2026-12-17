@@ -31,6 +31,7 @@ export type ChatParticipant = {
 export type ChatMe = {
     status: ChatParticipant["status"];
     is_admin?: boolean;
+    is_owner?: boolean;
     is_pinned: boolean;
     is_muted: boolean;
     muted_until: string | null;
@@ -197,15 +198,34 @@ class ChatHttp extends BaseClient<ChatResponse, any, any> {
         return this.client.delete<ChatResponse>(`${this.endpoint}chats/${chatId}/mute/`);
     }
 
-    /** Delete the conversation for me */
-    async deleteChat(chatId: string) {
-        return this.client.delete(`${this.endpoint}chats/${chatId}/`);
+    /** Delete the conversation for me, or (group admins, everyone=true) for every member. */
+    async deleteChat(chatId: string, everyone = false) {
+        return this.client.delete(`${this.endpoint}chats/${chatId}/`, {
+            params: everyone ? { everyone: true } : undefined,
+        });
+    }
+
+    /** Rename for everyone; an empty name goes back to the member names. */
+    async renameChat(chatId: string, name: string) {
+        return this.client.patch<ChatResponse>(`${this.endpoint}chats/${chatId}/`, { name });
+    }
+
+    /** Clear the history for me; the chat stays in the inbox. */
+    async clearChat(chatId: string) {
+        return this.client.post<ChatResponse>(`${this.endpoint}chats/${chatId}/clear/`);
     }
 
     // ---- messages ------------------------------------------------------
     async getChatInbox(chatId: string, cursor?: string | null, limit = MESSAGES_PAGE_SIZE) {
         return this.client.get<MessageListResponse>(`${this.endpoint}chats/${chatId}/messages/`, {
             params: { limit, ...(cursor ? { cursor } : {}) },
+        });
+    }
+
+    /** Messages with attachments only (the chat's media page), newest first. */
+    async getChatMedia(chatId: string, cursor?: string | null, limit = MESSAGES_PAGE_SIZE) {
+        return this.client.get<MessageListResponse>(`${this.endpoint}chats/${chatId}/messages/`, {
+            params: { limit, kind: "media", ...(cursor ? { cursor } : {}) },
         });
     }
 

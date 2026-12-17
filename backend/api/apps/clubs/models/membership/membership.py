@@ -36,9 +36,9 @@ class Membership(models.Model):
         help_text="User's roles in the club"
     )
 
-    departments = models.ManyToManyField(
-        "clubs.ClubDepartment",
-        through="clubs.MembershipDepartment",
+    units = models.ManyToManyField(
+        "clubs.ClubUnit",
+        through="clubs.UnitMembership",
         related_name="members",
         blank=True,
     )
@@ -122,8 +122,10 @@ class Membership(models.Model):
         return self.club.owner_id == self.user_id
 
     def permission_queryset(self, *, include_everyone: bool = True) -> QuerySet[ClubPermission]:
-        """Permissions granted to this member by their roles (owner bypass not applied)."""
-        grants = Q(roles__memberships=self)
+        """Permissions granted club-wide to this member by their roles (owner
+        bypass not applied). Unit-scoped roles only count inside their unit."""
+        from apps.clubs.models.role_assignment import RoleScope
+        grants = Q(roles__memberships=self, roles__scope__in=(RoleScope.CLUB, RoleScope.ANY))
         if include_everyone:
             grants |= Q(roles__club_id=self.club_id, roles__is_everyone=True)
         return ClubPermission.objects.filter(grants).distinct()
@@ -136,13 +138,21 @@ class Membership(models.Model):
         if cached is not None:
             return cached
 
+        from apps.clubs.modules import enabled_modules
+        from apps.clubs.permission_registry import club_level, expand, is_available
+
         if not self.is_active:
             codenames: frozenset[str] = frozenset()
         elif self.is_owner:
-            codenames = frozenset(PermissionCodename.values)
+            modules = enabled_modules(self.club)
+            codenames = frozenset(c for c in PermissionCodename.values if is_available(c, modules))
         else:
-            from apps.clubs.permission_registry import expand
-            codenames = expand(self.permission_queryset().values_list("codename", flat=True))
+            # Club-wide permissions only: a module that is off grants nothing,
+            # and unit-only permissions (unit.lead) never count club-wide.
+            codenames = club_level(
+                expand(self.permission_queryset().values_list("codename", flat=True)),
+                enabled_modules(self.club),
+            )
 
         self._permission_codenames = codenames
         return codenames

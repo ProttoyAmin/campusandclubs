@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect } from "react";
 
 export function useScrollRestoration(
-  ref: React.RefObject<HTMLElement>,
+  ref: React.RefObject<HTMLElement | null>,
   key: string,
 ) {
   // restore before paint, so user never sees the top flash

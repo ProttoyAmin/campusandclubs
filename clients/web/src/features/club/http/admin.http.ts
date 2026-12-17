@@ -4,8 +4,12 @@ import type { AxiosInstance } from "axios";
  * the settings pages and creating invites with details.
  */
 import { BaseClient, endpoints } from "@/settings/api";
-import type { InviteResponse } from "./club.http";
+import type { InviteResponse } from "../types";
 import type {
+    ClubJoining,
+    ClubJoiningUpdate,
+    ClubModules,
+    ClubModulesUpdate,
     ClubPreferences,
     ClubPreferencesUpdate,
     ClubProfileUpdate,
@@ -89,6 +93,23 @@ export class ClubAdminClient extends BaseClient<unknown, unknown, unknown> {
 
     updatePreferences(clubId: string, data: ClubPreferencesUpdate) {
         return this.client.patch<ClubPreferences>(`${this.endpoint}${clubId}/settings/preferences/`, data);
+    }
+
+    joining(clubId: string) {
+        return this.client.get<ClubJoining>(`${this.endpoint}${clubId}/settings/joining/`);
+    }
+
+    updateJoining(clubId: string, data: ClubJoiningUpdate) {
+        return this.client.patch<ClubJoining>(`${this.endpoint}${clubId}/settings/joining/`, data);
+    }
+
+    /** Any member can read the modules; changing them needs club.settings. */
+    modules(clubId: string) {
+        return this.client.get<ClubModules>(`${this.endpoint}${clubId}/settings/modules/`);
+    }
+
+    updateModules(clubId: string, data: ClubModulesUpdate) {
+        return this.client.patch<ClubModules>(`${this.endpoint}${clubId}/settings/modules/`, data);
     }
 
     updateProfile(clubId: string, data: ClubProfileUpdate) {

@@ -7,7 +7,7 @@ import {
   TableHeader,
   TableRow,
 } from "design/components/ui/table";
-import { DRAFT_ROLE_ID, useClubOutlet } from "@/features/club/context/club-layout-context";
+import { DRAFT_ROLE_ID, useClubConfigOutlet } from "@/features/club/context/club-layout-context";
 import { useClubInfo } from "@/features/club/hooks/club.hooks";
 import { Button } from "design/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -34,7 +34,7 @@ import { useClubAccess } from "@/features/club/access";
 const ClubPermissionsPage = () => {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const { club } = useClubOutlet();
+  const { club } = useClubConfigOutlet();
   const { can } = useClubAccess();
   const { getRoles } = useClubInfo(club.slug);
   const roleData = getRoles(club.id, true);
@@ -75,13 +75,13 @@ const ClubPermissionsPage = () => {
       <>
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold mb-6">
-            Roles - {roleData.data.total_roles}
+            Roles - {roleData.data?.total_roles ?? 0}
           </h1>
           {/* <pre>{JSON.stringify(roleData.data, null, 3)}</pre> */}
           {renderCreateRoleButton()}
         </div>
         <div className="rounded-md border divide-y divide-border">
-          {roleData.data.roles?.toSorted((a, b) => b.rank.top - a.rank.top).map((role, index) => (
+          {roleData.data?.roles?.toSorted((a, b) => (b.rank?.top ?? 0) - (a.rank?.top ?? 0)).map((role, index) => (
             <React.Suspense
               fallback={
                 <div className="size-8 rounded-full bg-muted animate-pulse"></div>
@@ -92,7 +92,7 @@ const ClubPermissionsPage = () => {
                 onClick={() => {
                   navigate(paths.private.club.roleDetail(role.id, club.slug));
                 }}
-                className={`w-full flex justify-between items-center p-4 ${index !== roleData.data.roles.length - 1 ? "border-border/50 border-b" : ""}`}
+                className={`w-full flex justify-between items-center p-4 ${index !== (roleData.data?.roles.length ?? 0) - 1 ? "border-border/50 border-b" : ""}`}
               >
                 <div className="flex items-center gap-2.5">
                   <div
@@ -127,7 +127,7 @@ const ClubPermissionsPage = () => {
           <TableHead colSpan={2}>Members</TableHead>
         </TableHeader>
         <TableBody>
-          {roleData.data?.roles?.toSorted((a, b) => b.rank.top - a.rank.top).map((role) => (
+          {roleData.data?.roles?.toSorted((a, b) => (b.rank?.top ?? 0) - (a.rank?.top ?? 0)).map((role) => (
             <TableRow key={role.id}>
               <TableCell>
                 <div className="flex items-center gap-2">

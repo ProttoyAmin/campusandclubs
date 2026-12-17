@@ -22,6 +22,7 @@ class MessageKind(models.TextChoices):
     TEXT = "text", "Text"
     MEDIA = "media", "Media"          # attachments, optional caption in `content`
     SYSTEM = "system", "System"       # "X accepted the request", "Y left", call logs later
+    POST = "post", "Shared post"      # `shared_post` set; optional note in `content`
 
 
 class Message(models.Model):
@@ -38,6 +39,12 @@ class Message(models.Model):
 
     reply_to = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="replies"
+    )
+
+    # A post shared into the chat (kind POST). Shown as a post card; who may
+    # see it is checked again when the card is read.
+    shared_post = models.ForeignKey(
+        "posts.Post", on_delete=models.SET_NULL, null=True, blank=True, related_name="chat_shares"
     )
 
     # Client-generated idempotency key: a retry with the same key returns the

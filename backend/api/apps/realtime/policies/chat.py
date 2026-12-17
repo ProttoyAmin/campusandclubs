@@ -107,6 +107,24 @@ class ChatPolicy(Policy[User, Optional[Chat]]):
             return Decision.deny("You cannot block this chat.")
         return Decision.allow()
 
+    def can_rename(self) -> Decision:
+        """Any accepted member of a direct or group chat (a club chat is named
+        after its club)."""
+        if self.chat is None or self.chat.type == ChatType.CLUB:
+            return Decision.deny("This chat can't be renamed.")
+        if self.me is None or self.me.status != ChatParticipant.Status.ACCEPTED:
+            return Decision.deny("You are not a member of this chat.")
+        return Decision.allow()
+
+    def can_delete_for_everyone(self) -> Decision:
+        """Group chats only, by an admin or the owner."""
+        if self.chat is None or self.chat.type != ChatType.GROUP:
+            return Decision.deny("Only group chats can be deleted for everyone.")
+        me = self.me
+        if me is None or me.status != ChatParticipant.Status.ACCEPTED or not (me.is_admin or me.is_owner):
+            return Decision.deny("Only a group admin can delete this chat.")
+        return Decision.allow()
+
     def can_manage_own_state(self) -> Decision:
         """Pin / mute / archive / mark read-unread / delete-for-me: any member
         that can see the chat."""

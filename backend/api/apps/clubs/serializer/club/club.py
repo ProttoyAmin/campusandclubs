@@ -4,7 +4,7 @@ from django.urls import reverse
 from rest_framework import serializers
 from rest_framework.request import Request
 
-from apps.clubs.models import Club, Visibility, MembershipScope, Membership, JoinMode
+from apps.clubs.models import Club, Visibility, MembershipScope, Membership, ClubAccess, ClubPreset
 from apps.institutes.models import Institute
 from apps.clubs.models.club import DepartmentTemplate
 from apps.clubs.dtos.club_create import ClubCreateAttrs, ClubCreateDTO
@@ -38,7 +38,7 @@ class ClubMinimalSerializer(serializers.ModelSerializer):
                   'avatar', 'banner', 'url', 'slug']
         read_only_fields = ['id']
 
-    def get_url(self, obj: Club):
+    def get_url(self, obj: Club) -> str | None:
         request = self._get_request()
         # type: ignore
         return request.build_absolute_uri(reverse('clubs:club_info', kwargs={'pk': obj.pk})) if request else None
@@ -46,12 +46,12 @@ class ClubMinimalSerializer(serializers.ModelSerializer):
     def _get_request(self) -> Request | None:
         return self.context.get('request')
 
-    def get_avatar(self, obj: Club):
+    def get_avatar(self, obj: Club) -> str | None:
         from apps.media.models import MediaRole
         from apps.media.selectors import current_media_url
         return current_media_url(obj, MediaRole.AVATAR)
 
-    def get_banner(self, obj: Club):
+    def get_banner(self, obj: Club) -> str | None:
         from apps.media.models import MediaRole
         from apps.media.selectors import current_media_url
         return current_media_url(obj, MediaRole.BANNER)
@@ -68,8 +68,8 @@ class ClubCreateSerializer(serializers.ModelSerializer):
     scope = serializers.ChoiceField(choices=MembershipScope.choices)
     origin = serializers.PrimaryKeyRelatedField[Institute](
         queryset=Institute.objects.all(), required=False, allow_null=True)
-    join_mode = serializers.ChoiceField(
-        choices=JoinMode.choices, required=False, default=JoinMode.INSTANT)
+    access = serializers.ChoiceField(
+        choices=ClubAccess.choices, required=False, default=ClubAccess.INSTANT)
     department_templates = serializers.PrimaryKeyRelatedField(
         queryset=DepartmentTemplate.objects.all(),
         many=True,
@@ -78,11 +78,19 @@ class ClubCreateSerializer(serializers.ModelSerializer):
     )
     avatar = serializers.FileField(required=False, allow_null=True)
     banner = serializers.FileField(required=False, allow_null=True)
+    # Starting modules and roles (see apps/clubs/modules.py)
+    preset = serializers.ChoiceField(
+        choices=ClubPreset.choices,
+        required=False,
+        default=ClubPreset.SIMPLE,
+        write_only=True,
+    )
 
     class Meta:
         model = Club
         fields = ['id', 'name', 'about', 'privacy',
-                  'scope', 'join_mode', 'origin', 'department_templates', 'slug', 'avatar', 'banner']
+                  'scope', 'access', 'origin', 'department_templates', 'slug', 'avatar', 'banner',
+                  'preset']
         read_only_fields = ['id', 'slug']
 
     def _get_request(self) -> Request:
@@ -117,15 +125,15 @@ class ClubCreateSerializer(serializers.ModelSerializer):
     def validate(self, attrs: ClubCreateAttrs):
         """Check for duplicate club name + origin combination (robust)"""
         from apps.clubs.dtos.club_create import ClubDuplicateCheckDTO
-        from apps.clubs.utils.club import allowed_join_modes
+        from apps.clubs.utils.club import allowed_access
 
         name = attrs.get('name')
         origin = attrs.get('origin')
         privacy = attrs.get('privacy')
         scope = attrs.get('scope')
-        join_mode = attrs.get('join_mode')
+        access = attrs.get('access')
 
-        allowed_join_modes(privacy, join_mode)
+        allowed_access(privacy, access)
 
         user = current_user(self._get_request())
         user_affiliation = user.affiliations.filter(
@@ -206,8 +214,10 @@ class ClubSerializer(serializers.ModelSerializer):
                   ]
         read_only_fields = ['id']
 
-    def _get_request(self) -> Request:
-        return self.context.get('request')
+    def _get_request(self) -> Request | None:
+        if 'request' in self.context:
+            return self.context.get('request')
+        return None
 
     def get_total_members(self, obj: Club) -> int:
         return obj.members.count()
@@ -219,6 +229,9 @@ class ClubSerializer(serializers.ModelSerializer):
         return obj.posts.count()
 
     def get_avatar(self, obj: Club):
+        if obj.avatar:
+            return obj.avatar
+
         from apps.media.models import MediaRole
         from apps.media.selectors import current_media_url
         return current_media_url(obj, MediaRole.AVATAR)
@@ -297,11 +310,15 @@ class ClubPrivateSerializer(serializers.ModelSerializer):
     is_member = serializers.SerializerMethodField()
     owner_details = serializers.SerializerMethodField()
     origin = serializers.SerializerMethodField()
+    has_applied = serializers.SerializerMethodField()
+    has_withdrawn = serializers.SerializerMethodField()
+    is_rejected = serializers.SerializerMethodField()
 
     class Meta:
         model = Club
-        fields = ['id', 'name', 'origin', 'about', 'join_mode', 'owner_details', 'scope',
-                  'avatar', 'banner', 'privacy', 'is_member', 'allow_public_posts', 'total_members', 'application', 'created_at'
+        fields = ['id', 'name', 'origin', 'about', 'access', 'owner_details', 'scope',
+                  'avatar', 'banner', 'privacy', 'is_member', 'allow_public_posts', 'total_members', 'application', 'has_applied', 'has_withdrawn',
+                  'is_rejected', 'created_at'
                   ]
         read_only_fields = ['id']
 
@@ -361,6 +378,46 @@ class ClubPrivateSerializer(serializers.ModelSerializer):
                 'status': None
             }
         return MembershipApplicationSerializer(application).data
+
+    def get_has_applied(self, obj: Club) -> bool:
+        from core.policies.utils import current_user
+        from apps.clubs.repositories import MembershipApplicationRepository
+        from apps.clubs.serializer.membership import MembershipApplicationSerializer
+        request = self._get_request()
+        if not (request and request.user.is_authenticated):
+            return False
+
+        application = MembershipApplicationRepository().get_membership_application_for_user(
+            club=obj, applicant=current_user(request)
+        )
+
+        return application is not None and application.status == 'pending'
+
+    def get_has_withdrawn(self, obj: Club) -> bool:
+        from core.policies.utils import current_user
+        from apps.clubs.repositories import MembershipApplicationRepository
+        request = self._get_request()
+        if not (request and request.user.is_authenticated):
+            return False
+
+        has_withdrawn = MembershipApplicationRepository().has_application_withdrawn_by_user(
+            club=obj, applicant=current_user(request)
+        )
+
+        return has_withdrawn
+
+    def get_is_rejected(self, obj: Club) -> bool:
+        from core.policies.utils import current_user
+        from apps.clubs.repositories import MembershipApplicationRepository
+        request = self._get_request()
+        if not (request and request.user.is_authenticated):
+            return False
+
+        is_rejected = MembershipApplicationRepository().is_application_rejected_for_user(
+            club=obj, applicant=current_user(request)
+        )
+
+        return is_rejected
 
 
 class ClubJoinSerializer(serializers.ModelSerializer):

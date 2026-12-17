@@ -39,6 +39,8 @@ ENV/
 
 # Django
 storage/
+# ...but not the web client's storage helpers (cookies, localStorage)
+!clients/web/src/settings/storage/
 staticfiles/
 
 # Node.js

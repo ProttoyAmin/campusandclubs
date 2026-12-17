@@ -40,7 +40,7 @@ class MembershipPeriod(models.Model):
     # [{"id", "name", "color", "is_primary", "permissions": [codename, ...]}]
     roles_snapshot = models.JSONField(default=list, blank=True)
     # [{"id", "name"}]
-    departments_snapshot = models.JSONField(default=list, blank=True)
+    units_snapshot = models.JSONField(default=list, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

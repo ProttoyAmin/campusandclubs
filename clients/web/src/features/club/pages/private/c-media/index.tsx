@@ -1,4 +1,5 @@
-import PostCard, { type PostExtended } from "@/features/posts/components/post-card";
+import PostCard from "@/features/posts/components/post-card";
+import type { Post } from "@/features/posts/types";
 import { useOutletContext } from "react-router-dom";
 import type { ClubDetail } from "@campus/api";
 import EmptyState from "@/shared/components/empty-state";
@@ -12,8 +13,8 @@ const ClubMedia = () => {
     return <div className="grid grid-cols-1 p-0 min-h-fit">
         {postsWithMedia.data?.results?.length ? (
             <>
-                {postsWithMedia.data?.results?.map((post: PostExtended) => (
-                    <PostCard key={post.id} post={post} />
+                {postsWithMedia.data?.results?.map((post: Post) => (
+                    <PostCard key={post.id} post={post} viewSource="club" showMembership/>
                 ))}
             </>
         ) : (

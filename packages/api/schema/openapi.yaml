@@ -4972,6 +4972,7 @@ paths:
           - share
           - reply
           - repost
+          - quote
           - post_like
           - club_join_request
           - club_join_accept
@@ -5002,6 +5003,7 @@ paths:
           * `share` - Share
           * `reply` - Reply
           * `repost` - Repost
+          * `quote` - Quote
           * `post_like` - Post Like
           * `club_join_request` - Club Join Request
           * `club_join_accept` - Club Join Accept
@@ -5214,8 +5216,8 @@ paths:
     get:
       operationId: posts_list
       description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
+        GET: all visible top-level posts (?media=True/False). POST (multipart):
+        content, clubs, media files, media_ids, reply_policy -> one post per club.
       parameters:
       - name: page
         required: false
@@ -5243,8 +5245,8 @@ paths:
     post:
       operationId: posts_create
       description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
+        GET: all visible top-level posts (?media=True/False). POST (multipart):
+        content, clubs, media files, media_ids, reply_policy -> one post per club.
       tags:
       - posts
       requestBody:
@@ -5253,6 +5255,9 @@ paths:
             schema:
               $ref: '#/components/schemas/PostCreateRequest'
           application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PostCreateRequest'
+          application/json:
             schema:
               $ref: '#/components/schemas/PostCreateRequest'
       security:
@@ -5266,11 +5271,21 @@ paths:
           description: ''
   /api/v1/posts/{post_id}/:
     get:
-      operationId: posts_retrieve
+      operationId: posts_detail
       description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
+        GET: the post as a thread: {ancestors, post, replies} (replies paged
+        with ?page=, each with its first two replies inline). PATCH its text /
+        reply policy (author). DELETE it (author, or a club moderator with
+        {"reason": ...}).
       parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
       - in: path
         name: post_id
         schema:
@@ -5286,48 +5301,15 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Post'
-          description: ''
-    put:
-      operationId: posts_update
-      description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
-      parameters:
-      - in: path
-        name: post_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - posts
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PostRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/PostRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/PostRequest'
-        required: true
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Post'
+                $ref: '#/components/schemas/PostThreadResponse'
           description: ''
     patch:
-      operationId: posts_partial_update
+      operationId: posts_update
       description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
+        GET: the post as a thread: {ancestors, post, replies} (replies paged
+        with ?page=, each with its first two replies inline). PATCH its text /
+        reply policy (author). DELETE it (author, or a club moderator with
+        {"reason": ...}).
       parameters:
       - in: path
         name: post_id
@@ -5341,13 +5323,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/PatchedPostRequest'
+              $ref: '#/components/schemas/PatchedPostUpdateRequest'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/PatchedPostRequest'
+              $ref: '#/components/schemas/PatchedPostUpdateRequest'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/PatchedPostRequest'
+              $ref: '#/components/schemas/PatchedPostUpdateRequest'
       security:
       - cookieAuth: []
       responses:
@@ -5355,13 +5337,221 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Post'
+                $ref: '#/components/schemas/PostItemResponse'
           description: ''
     delete:
-      operationId: posts_destroy
+      operationId: posts_delete
       description: |-
-        Gives a view `get_service()`: a `service_class` instance bound to the
-        current request (and, through it, the current user as `service.actor`).
+        GET: the post as a thread: {ancestors, post, replies} (replies paged
+        with ?page=, each with its first two replies inline). PATCH its text /
+        reply policy (author). DELETE it (author, or a club moderator with
+        {"reason": ...}).
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: reason
+        schema:
+          type: string
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/posts/{post_id}/activity/likes/:
+    get:
+      operationId: posts_activity_likes
+      description: |-
+        GET /posts/<id>/activity/likes/ or .../activity/reposts/: who liked or
+        reposted the post, newest first, as a page of UserMinimal (with the
+        viewer's follow state). Quotes are posts: see GET /posts/<id>/quotes/.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPeoplePageResponse'
+          description: ''
+  /api/v1/posts/{post_id}/activity/reposts/:
+    get:
+      operationId: posts_activity_reposts
+      description: |-
+        GET /posts/<id>/activity/likes/ or .../activity/reposts/: who liked or
+        reposted the post, newest first, as a page of UserMinimal (with the
+        viewer's follow state). Quotes are posts: see GET /posts/<id>/quotes/.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPeoplePageResponse'
+          description: ''
+  /api/v1/posts/{post_id}/analytics/:
+    get:
+      operationId: posts_analytics
+      description: 'GET: views, unique viewers, followers vs others, sources, last
+        30 days.'
+      parameters:
+      - in: query
+        name: days
+        schema:
+          type: integer
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostAnalyticsResponse'
+          description: ''
+  /api/v1/posts/{post_id}/comments/:
+    get:
+      operationId: posts_comments_list
+      description: |-
+        Old comments endpoint, now answered from reply posts.
+        GET: direct replies (paginated, unwrapped). POST {content}: reply.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPage'
+          description: ''
+    post:
+      operationId: posts_comments_create
+      description: |-
+        Old comments endpoint, now answered from reply posts.
+        GET: direct replies (paginated, unwrapped). POST {content}: reply.
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReplyCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReplyCreateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+          description: ''
+  /api/v1/posts/{post_id}/like/:
+    post:
+      operationId: posts_like_toggle
+      description: |-
+        POST: toggle like (old behaviour, old body). DELETE: unlike.
+        Flipping one post on and off is capped (PostToggleThrottle).
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostLikeStateResponse'
+          description: ''
+    delete:
+      operationId: posts_unlike
+      description: |-
+        POST: toggle like (old behaviour, old body). DELETE: unlike.
+        Flipping one post on and off is capped (PostToggleThrottle).
       parameters:
       - in: path
         name: post_id
@@ -5376,63 +5566,10 @@ paths:
       responses:
         '204':
           description: No response body
-  /api/v1/posts/{post_id}/comments/:
-    get:
-      operationId: posts_comments_retrieve
-      description: 'GET: comments (anyone who can see the post). POST: comment (login).'
-      parameters:
-      - in: path
-        name: post_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - posts
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-    post:
-      operationId: posts_comments_create
-      description: 'GET: comments (anyone who can see the post). POST: comment (login).'
-      parameters:
-      - in: path
-        name: post_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - posts
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
-  /api/v1/posts/{post_id}/like/:
-    post:
-      operationId: posts_like_create
-      description: Like or unlike a post (toggle)
-      parameters:
-      - in: path
-        name: post_id
-        schema:
-          type: string
-          format: uuid
-        required: true
-      tags:
-      - posts
-      security:
-      - cookieAuth: []
-      responses:
-        '200':
-          description: No response body
   /api/v1/posts/{post_id}/likes/:
     get:
-      operationId: posts_likes_retrieve
-      description: Get all likes on a post (anyone who can see the post).
+      operationId: posts_likers
+      description: 'GET: who liked the post (old shape: {post_id, like_count, likes}).'
       parameters:
       - in: path
         name: post_id
@@ -5446,33 +5583,245 @@ paths:
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
-  /api/v1/posts/feed/:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostLikers'
+          description: ''
+  /api/v1/posts/{post_id}/quote/:
+    post:
+      operationId: posts_quote_create
+      description: 'POST: quote the post (personal, or into a club you can post in).'
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/QuoteCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/QuoteCreateRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteCreateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostItemResponse'
+          description: ''
+  /api/v1/posts/{post_id}/quotes/:
     get:
-      operationId: posts_feed_retrieve
-      description: |-
-        Get personalized feed for the current user
-
-        Feed includes:
-        1. Posts from users the current user follows (with accepted status)
-        2. Public posts from public profiles (users with is_private=False)
-        3. Excludes posts from blocked users (in both directions)
-
-        Privacy rules:
-        - From followed users: Show all their public posts
-        - From public profiles: Only show public posts (is_public=True)
-        - Never show posts from blocked users
+      operationId: posts_quotes_list
+      description: 'GET: quotes of this post (personal ones; club quotes stay in clubs).'
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
       tags:
       - posts
       security:
       - cookieAuth: []
       responses:
         '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPageResponse'
+          description: ''
+  /api/v1/posts/{post_id}/replies/:
+    get:
+      operationId: posts_replies_list
+      description: 'GET: direct replies, oldest first. POST: reply (text and/or media).'
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPageResponse'
+          description: ''
+    post:
+      operationId: posts_replies_create
+      description: 'GET: direct replies, oldest first. POST: reply (text and/or media).'
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReplyCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReplyCreateRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyCreateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostItemResponse'
+          description: ''
+  /api/v1/posts/{post_id}/repost/:
+    post:
+      operationId: posts_repost
+      description: 'POST: repost. DELETE: undo your repost.'
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostRepostStateResponse'
+          description: ''
+    delete:
+      operationId: posts_unrepost
+      description: 'POST: repost. DELETE: undo your repost.'
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
           description: No response body
+  /api/v1/posts/{post_id}/share/:
+    post:
+      operationId: posts_share
+      description: |-
+        POST {channel: "chat", chat_ids, message} sends the post into chats;
+        {channel: "link"} records a copied link.
+      parameters:
+      - in: path
+        name: post_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - posts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShareCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShareCreateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostShareResultResponse'
+          description: ''
+  /api/v1/posts/feed/:
+    get:
+      operationId: posts_feed
+      description: |-
+        GET /posts/feed/?search= : my posts, people I follow, public profiles,
+        and my clubs. Replies are not in the feed.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      tags:
+      - posts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPage'
+          description: ''
   /api/v1/posts/trending/:
     get:
-      operationId: posts_trending_retrieve
-      description: Get trending posts (posts with most likes/comments in last 24 hours)
+      operationId: posts_trending
+      description: 'GET /posts/trending/ : public posts from the last 24 hours by
+        engagement.'
       tags:
       - posts
       security:
@@ -5480,7 +5829,11 @@ paths:
       - {}
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrendingPosts'
+          description: ''
   /api/v1/realtime/chats/:
     get:
       operationId: realtime_chats_retrieve
@@ -6170,6 +6523,20 @@ components:
       - login_by_code_enabled
       - login_methods
       - password_reset_by_code_enabled
+    AnalyticsDay:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        views:
+          type: integer
+        unique_viewers:
+          type: integer
+      required:
+      - day
+      - unique_viewers
+      - views
     AnswerPayload:
       type: object
       description: '{ question_id, answer }'
@@ -6373,6 +6740,16 @@ components:
       required:
       - new_password1
       - new_password2
+    ChannelEnum:
+      enum:
+      - chat
+      - link
+      - external
+      type: string
+      description: |-
+        * `chat` - Sent in a chat
+        * `link` - Link copied
+        * `external` - Shared outside the app
     ClaimAffiliateRequest:
       type: object
       description: Serializer for assigning a role to a user in a club
@@ -7195,12 +7572,15 @@ components:
           type: string
         avatar:
           type: string
+          nullable: true
           readOnly: true
         banner:
           type: string
+          nullable: true
           readOnly: true
         url:
           type: string
+          nullable: true
           readOnly: true
         slug:
           type: string
@@ -7300,6 +7680,17 @@ components:
         category:
           type: integer
           nullable: true
+    ClubRoleBadge:
+      type: object
+      properties:
+        name:
+          type: string
+        color:
+          type: string
+          nullable: true
+      required:
+      - color
+      - name
     ClubScopeUpdate:
       type: object
       properties:
@@ -8520,14 +8911,18 @@ components:
         * `instant` - Instant
         * `application` - Application Required
         * `invite_only` - Invite Only
-    KindEnum:
+    KindBdaEnum:
       enum:
-      - web
-      - app
+      - post
+      - reply
+      - quote
+      - repost
       type: string
       description: |-
-        * `web` - Web (session cookie)
-        * `app` - App (JWT refresh token)
+        * `post` - Post
+        * `reply` - Reply
+        * `quote` - Quote
+        * `repost` - Repost
     LeaveApplication:
       type: object
       properties:
@@ -8615,6 +9010,16 @@ components:
         reason:
           type: string
           maxLength: 2000
+    LikeState:
+      type: object
+      properties:
+        is_liked:
+          type: boolean
+        like_count:
+          type: integer
+      required:
+      - is_liked
+      - like_count
     LoginCodeResentResponse:
       type: object
       properties:
@@ -8752,7 +9157,7 @@ components:
           oneOf:
           - type: string
             format: uri
-            maxLength: 200
+            maxLength: 1000
           - type: string
             maxLength: 0
         secure_url:
@@ -8760,7 +9165,7 @@ components:
           oneOf:
           - type: string
             format: uri
-            maxLength: 200
+            maxLength: 1000
           - type: string
             maxLength: 0
         playback_url:
@@ -8768,11 +9173,11 @@ components:
           oneOf:
           - type: string
             format: uri
-            maxLength: 200
+            maxLength: 1000
           - type: string
             maxLength: 0
         status:
-          $ref: '#/components/schemas/MediaListStatusEnum'
+          $ref: '#/components/schemas/StatusDc1Enum'
         staged_file:
           type: string
           format: uri
@@ -8811,133 +9216,16 @@ components:
       - role
       - target
       - uploaded_at
-    MediaListRequest:
+    MediaTarget:
       type: object
       properties:
-        object_id:
+        id:
           type: string
-          minLength: 1
-          maxLength: 64
-        file:
+        model:
           type: string
-          format: binary
-        original_file_name:
-          type: string
-          maxLength: 255
-        mime_type:
-          type: string
-          maxLength: 100
-        bytes:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-          nullable: true
-        role:
-          $ref: '#/components/schemas/Role2cdEnum'
-        position:
-          type: integer
-          maximum: 2147483647
-          minimum: 0
-        public_id:
-          type: string
-          nullable: true
-          maxLength: 255
-        resource_type:
-          type: string
-          maxLength: 20
-        format:
-          type: string
-          maxLength: 20
-        version:
-          type: integer
-          maximum: 9223372036854775807
-          minimum: 0
-          format: int64
-          nullable: true
-        width:
-          type: integer
-          maximum: 2147483647
-          minimum: 0
-          nullable: true
-        height:
-          type: integer
-          maximum: 2147483647
-          minimum: 0
-          nullable: true
-        duration:
-          type: number
-          format: double
-          nullable: true
-        url:
-          nullable: true
-          oneOf:
-          - type: string
-            format: uri
-            maxLength: 200
-          - type: string
-            maxLength: 0
-        secure_url:
-          nullable: true
-          oneOf:
-          - type: string
-            format: uri
-            maxLength: 200
-          - type: string
-            maxLength: 0
-        playback_url:
-          nullable: true
-          oneOf:
-          - type: string
-            format: uri
-            maxLength: 200
-          - type: string
-            maxLength: 0
-        status:
-          $ref: '#/components/schemas/MediaListStatusEnum'
-        staged_file:
-          type: string
-          format: binary
-          nullable: true
-        attempts:
-          type: integer
-          maximum: 32767
-          minimum: 0
-        last_error:
-          type: string
-        removed_at:
-          type: string
-          format: date-time
-          nullable: true
-        _raw:
-          nullable: true
-          title: ' raw'
-        extra_metadata:
-          nullable: true
-        content_type:
-          type: integer
-        uploaded_by:
-          type: string
-          format: uuid
-          nullable: true
-          description: Who uploaded the file; lets people reuse their own uploads.
       required:
-      - content_type
-      - file
-      - object_id
-      - role
-    MediaListStatusEnum:
-      enum:
-      - pending
-      - uploading
-      - ready
-      - failed
-      type: string
-      description: |-
-        * `pending` - Pending
-        * `uploading` - Uploading
-        * `ready` - Ready
-        * `failed` - Failed
+      - id
+      - model
     MediaUploadRequest:
       type: object
       properties:
@@ -9352,6 +9640,9 @@ components:
         post_id:
           type: string
           nullable: true
+        kind:
+          type: string
+          nullable: true
         slug:
           type: string
           nullable: true
@@ -9385,6 +9676,24 @@ components:
     NullEnum:
       enum:
       - null
+    OriginalPostData:
+      type: object
+      properties:
+        id:
+          type: string
+        author_username:
+          type: string
+          nullable: true
+        content:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - author_username
+      - content
+      - created_at
+      - id
     PaginatedClubEmailListList:
       type: object
       required:
@@ -9868,30 +10177,15 @@ components:
         social_links:
           nullable: true
           description: Dictionary of social media links
-    PatchedPostRequest:
+    PatchedPostUpdateRequest:
       type: object
-      description: Detailed serializer for user posts with interaction data
+      description: 'PATCH /posts/<id>/ : text and who can reply. Edits show an "edited"
+        mark.'
       properties:
-        id:
-          type: string
-          minLength: 1
-        title:
-          type: string
-          nullable: true
-          description: Optional title (commonly used for club posts)
-          maxLength: 255
-        is_pinned:
-          type: boolean
-          description: 'For club posts: whether the post is pinned in the club'
         content:
           type: string
-          nullable: true
-        original_post:
-          type: string
-          format: uuid
-          nullable: true
-        is_public:
-          type: boolean
+        reply_policy:
+          $ref: '#/components/schemas/ReplyPolicyEnum'
     PatchedPrivacySettingsRequest:
       type: object
       description: GET/PATCH accounts/me/privacy/. PATCH takes any subset.
@@ -10011,12 +10305,17 @@ components:
       - success
     Post:
       type: object
-      description: Detailed serializer for user posts with interaction data
+      description: A post card (post, reply, quote or repost).
       properties:
         id:
           type: string
         url:
           type: string
+          nullable: true
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindBdaEnum'
           readOnly: true
         author:
           allOf:
@@ -10027,57 +10326,102 @@ components:
           nullable: true
           readOnly: true
         club:
-          type: string
+          allOf:
+          - $ref: '#/components/schemas/ClubMinimal'
+          nullable: true
           readOnly: true
         club_url:
           type: string
+          nullable: true
           readOnly: true
         club_roles:
-          type: string
-          readOnly: true
-        title:
-          type: string
+          type: array
+          items:
+            $ref: '#/components/schemas/ClubRoleBadge'
           nullable: true
-          description: Optional title (commonly used for club posts)
-          maxLength: 255
-        is_pinned:
-          type: boolean
-          description: 'For club posts: whether the post is pinned in the club'
+          readOnly: true
         content:
           type: string
-          nullable: true
+          readOnly: true
         media:
           type: array
           items:
-            $ref: '#/components/schemas/MediaList'
+            $ref: '#/components/schemas/PostMedia'
+          readOnly: true
+        is_pinned:
+          type: boolean
+          readOnly: true
+          description: 'Club root posts: pinned in the club.'
+        reply_policy:
+          allOf:
+          - $ref: '#/components/schemas/ReplyPolicyEnum'
+          readOnly: true
+        reply_to:
+          type: string
+          readOnly: true
+          nullable: true
+        root:
+          type: string
+          readOnly: true
+          nullable: true
+        depth:
+          type: integer
+          readOnly: true
+        reply_to_username:
+          type: string
+          nullable: true
+          readOnly: true
+        quote_of:
+          allOf:
+          - $ref: '#/components/schemas/PostEmbed'
+          nullable: true
+          readOnly: true
+        repost_of:
+          allOf:
+          - $ref: '#/components/schemas/Post'
+          nullable: true
           readOnly: true
         original_post:
           type: string
-          format: uuid
           nullable: true
+          readOnly: true
         original_post_data:
-          type: string
+          allOf:
+          - $ref: '#/components/schemas/OriginalPostData'
+          nullable: true
           readOnly: true
         like_count:
-          type: string
+          type: integer
+          readOnly: true
+        reply_count:
+          type: integer
           readOnly: true
         comment_count:
-          type: string
+          type: integer
           readOnly: true
-        share_count:
-          type: string
+        quote_count:
+          type: integer
           readOnly: true
         repost_count:
           type: integer
           readOnly: true
+        share_count:
+          type: integer
+          readOnly: true
+        view_count:
+          type: integer
+          readOnly: true
         is_liked:
-          type: string
+          type: boolean
+          readOnly: true
+        is_reposted:
+          type: boolean
           readOnly: true
         is_shared:
-          type: string
+          type: boolean
           readOnly: true
         can_edit:
-          type: string
+          type: boolean
           readOnly: true
         can_remove:
           type: boolean
@@ -10085,26 +10429,20 @@ components:
         removal_needs_reason:
           type: boolean
           readOnly: true
-        likes_url:
-          type: string
-          readOnly: true
-        comments_url:
-          type: string
-          readOnly: true
-        shares_url:
-          type: string
-          readOnly: true
-        like_toggle_url:
-          type: string
-          readOnly: true
-        share_toggle_url:
-          type: string
-          readOnly: true
-        repost_url:
-          type: string
-          readOnly: true
         is_public:
           type: boolean
+          readOnly: true
+        is_edited:
+          type: boolean
+          readOnly: true
+        edited_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_deleted:
+          type: boolean
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -10122,24 +10460,91 @@ components:
       - club_roles
       - club_url
       - comment_count
-      - comments_url
+      - content
       - created_at
+      - depth
+      - edited_at
       - id
+      - is_deleted
+      - is_edited
       - is_liked
+      - is_pinned
+      - is_public
+      - is_reposted
       - is_shared
+      - kind
       - like_count
-      - like_toggle_url
-      - likes_url
       - media
+      - original_post
       - original_post_data
+      - quote_count
+      - quote_of
       - removal_needs_reason
+      - reply_count
+      - reply_policy
+      - reply_to
+      - reply_to_username
       - repost_count
-      - repost_url
+      - repost_of
+      - root
       - share_count
-      - share_toggle_url
-      - shares_url
       - updated_at
       - url
+      - view_count
+    PostAnalytics:
+      type: object
+      properties:
+        views:
+          type: integer
+        unique_viewers:
+          type: integer
+        follower_views:
+          type: integer
+        non_follower_views:
+          type: integer
+        by_source:
+          type: object
+          additionalProperties:
+            type: integer
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnalyticsDay'
+        likes:
+          type: integer
+        replies:
+          type: integer
+        quotes:
+          type: integer
+        reposts:
+          type: integer
+        shares:
+          type: integer
+      required:
+      - by_source
+      - days
+      - follower_views
+      - likes
+      - non_follower_views
+      - quotes
+      - replies
+      - reposts
+      - shares
+      - unique_viewers
+      - views
+    PostAnalyticsResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PostAnalytics'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
     PostCreate:
       type: object
       properties:
@@ -10162,13 +10567,14 @@ components:
           items:
             type: integer
             nullable: true
+        reply_policy:
+          $ref: '#/components/schemas/ReplyPolicyEnum'
     PostCreateRequest:
       type: object
       properties:
         content:
           type: string
           nullable: true
-          minLength: 1
         media:
           type: array
           items:
@@ -10186,32 +10592,336 @@ components:
           items:
             type: integer
             nullable: true
-    PostRequest:
+        reply_policy:
+          $ref: '#/components/schemas/ReplyPolicyEnum'
+    PostEmbed:
       type: object
-      description: Detailed serializer for user posts with interaction data
+      description: A quoted post inside a card, or a post shared into a chat.
       properties:
         id:
           type: string
-          minLength: 1
-        title:
-          type: string
+        kind:
+          $ref: '#/components/schemas/KindBdaEnum'
+        author:
+          allOf:
+          - $ref: '#/components/schemas/UserMinimal'
+          readOnly: true
+        club:
+          allOf:
+          - $ref: '#/components/schemas/ClubMinimal'
           nullable: true
-          description: Optional title (commonly used for club posts)
-          maxLength: 255
-        is_pinned:
-          type: boolean
-          description: 'For club posts: whether the post is pinned in the club'
+          readOnly: true
         content:
           type: string
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostMedia'
+          readOnly: true
+        is_edited:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        unavailable:
+          type: boolean
+          readOnly: true
+      required:
+      - author
+      - club
+      - id
+      - media
+      - unavailable
+    PostItemResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Post'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    PostLikeStateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/LikeState'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    PostLiker:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+        avatar:
+          type: string
           nullable: true
-        original_post:
+      required:
+      - avatar
+      - id
+      - username
+    PostLikers:
+      type: object
+      properties:
+        post_id:
+          type: string
+        like_count:
+          type: integer
+        likes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostLiker'
+      required:
+      - like_count
+      - likes
+      - post_id
+    PostMedia:
+      type: object
+      description: Media on a post card; `target` without loading the post again.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        target:
+          allOf:
+          - $ref: '#/components/schemas/MediaTarget'
+          readOnly: true
+        object_id:
+          type: string
+          maxLength: 64
+        file:
+          type: string
+          format: uri
+        original_file_name:
+          type: string
+          maxLength: 255
+        mime_type:
+          type: string
+          maxLength: 100
+        bytes:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        role:
+          $ref: '#/components/schemas/Role2cdEnum'
+        position:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        public_id:
+          type: string
+          nullable: true
+          maxLength: 255
+        resource_type:
+          type: string
+          maxLength: 20
+        format:
+          type: string
+          maxLength: 20
+        version:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        width:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        height:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+          nullable: true
+        duration:
+          type: number
+          format: double
+          nullable: true
+        url:
+          nullable: true
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 1000
+          - type: string
+            maxLength: 0
+        secure_url:
+          nullable: true
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 1000
+          - type: string
+            maxLength: 0
+        playback_url:
+          nullable: true
+          oneOf:
+          - type: string
+            format: uri
+            maxLength: 1000
+          - type: string
+            maxLength: 0
+        status:
+          $ref: '#/components/schemas/StatusDc1Enum'
+        staged_file:
+          type: string
+          format: uri
+          nullable: true
+        attempts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        last_error:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+          readOnly: true
+        removed_at:
+          type: string
+          format: date-time
+          nullable: true
+        _raw:
+          nullable: true
+          title: ' raw'
+        extra_metadata:
+          nullable: true
+        content_type:
+          type: integer
+        uploaded_by:
           type: string
           format: uuid
           nullable: true
-        is_public:
-          type: boolean
+          description: Who uploaded the file; lets people reuse their own uploads.
       required:
+      - content_type
+      - file
       - id
+      - object_id
+      - role
+      - target
+      - uploaded_at
+    PostPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    PostPageResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PostPage'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    PostPeoplePage:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserMinimal'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    PostPeoplePageResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/PostPeoplePage'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    PostRepostStateResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/RepostState'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    PostShareResultResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/ShareResult'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
+    PostThreadResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Thread'
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+      - data
+      - message
+      - success
     PreferencesResponse:
       type: object
       properties:
@@ -10476,6 +11186,29 @@ components:
       - id
       - question
       - type
+    QuoteCreateRequest:
+      type: object
+      description: POST /posts/<id>/quote/ ; `club` posts the quote in one of your
+        clubs.
+      properties:
+        content:
+          type: string
+          nullable: true
+        media:
+          type: array
+          items:
+            type: string
+            format: binary
+          maxItems: 10
+        media_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 10
+        club:
+          type: integer
+          nullable: true
     ReauthenticateRequest:
       type: object
       properties:
@@ -10592,6 +11325,47 @@ components:
       - html
       - subject
       - text
+    ReplyCreateRequest:
+      type: object
+      description: POST /posts/<id>/replies/
+      properties:
+        content:
+          type: string
+          nullable: true
+        media:
+          type: array
+          items:
+            type: string
+            format: binary
+          maxItems: 10
+        media_ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 10
+    ReplyPolicyEnum:
+      enum:
+      - everyone
+      - following
+      - mentioned
+      - members
+      type: string
+      description: |-
+        * `everyone` - Everyone
+        * `following` - People the author follows
+        * `mentioned` - Only people mentioned
+        * `members` - Club members
+    RepostState:
+      type: object
+      properties:
+        is_reposted:
+          type: boolean
+        repost_count:
+          type: integer
+      required:
+      - is_reposted
+      - repost_count
     RequestLoginCodeRequest:
       type: object
       properties:
@@ -10859,6 +11633,37 @@ components:
       - data
       - message
       - success
+    ShareCreateRequest:
+      type: object
+      description: 'POST /posts/<id>/share/ : {channel: "chat", chat_ids, message}
+        or {channel: "link"}.'
+      properties:
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/ChannelEnum'
+          default: chat
+        chat_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 20
+        message:
+          type: string
+          default: ''
+          maxLength: 4000
+    ShareResult:
+      type: object
+      properties:
+        share_count:
+          type: integer
+        message_ids:
+          type: array
+          items:
+            type: string
+      required:
+      - message_ids
+      - share_count
     SignupCodeResentResponse:
       type: object
       properties:
@@ -10946,6 +11751,18 @@ components:
         * `pending` - Pending Verification
         * `verified` - Verified
         * `rejected` - Rejected
+    StatusDc1Enum:
+      enum:
+      - pending
+      - uploading
+      - ready
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `uploading` - Uploading
+        * `ready` - Ready
+        * `failed` - Failed
     StatusEe3Enum:
       enum:
       - pending
@@ -10972,6 +11789,235 @@ components:
         * `club` - club
         * `user` - user
         * `post` - post
+    Thread:
+      type: object
+      properties:
+        ancestors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+        post:
+          $ref: '#/components/schemas/Post'
+        replies:
+          $ref: '#/components/schemas/ThreadReplyPage'
+      required:
+      - ancestors
+      - post
+      - replies
+    ThreadReply:
+      type: object
+      description: A direct reply with its first replies inline.
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          nullable: true
+          readOnly: true
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/KindBdaEnum'
+          readOnly: true
+        author:
+          allOf:
+          - $ref: '#/components/schemas/UserMinimal'
+          readOnly: true
+        author_url:
+          type: string
+          nullable: true
+          readOnly: true
+        club:
+          allOf:
+          - $ref: '#/components/schemas/ClubMinimal'
+          nullable: true
+          readOnly: true
+        club_url:
+          type: string
+          nullable: true
+          readOnly: true
+        club_roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClubRoleBadge'
+          nullable: true
+          readOnly: true
+        content:
+          type: string
+          readOnly: true
+        media:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostMedia'
+          readOnly: true
+        is_pinned:
+          type: boolean
+          readOnly: true
+          description: 'Club root posts: pinned in the club.'
+        reply_policy:
+          allOf:
+          - $ref: '#/components/schemas/ReplyPolicyEnum'
+          readOnly: true
+        reply_to:
+          type: string
+          readOnly: true
+          nullable: true
+        root:
+          type: string
+          readOnly: true
+          nullable: true
+        depth:
+          type: integer
+          readOnly: true
+        reply_to_username:
+          type: string
+          nullable: true
+          readOnly: true
+        quote_of:
+          allOf:
+          - $ref: '#/components/schemas/PostEmbed'
+          nullable: true
+          readOnly: true
+        repost_of:
+          allOf:
+          - $ref: '#/components/schemas/Post'
+          nullable: true
+          readOnly: true
+        original_post:
+          type: string
+          nullable: true
+          readOnly: true
+        original_post_data:
+          allOf:
+          - $ref: '#/components/schemas/OriginalPostData'
+          nullable: true
+          readOnly: true
+        like_count:
+          type: integer
+          readOnly: true
+        reply_count:
+          type: integer
+          readOnly: true
+        comment_count:
+          type: integer
+          readOnly: true
+        quote_count:
+          type: integer
+          readOnly: true
+        repost_count:
+          type: integer
+          readOnly: true
+        share_count:
+          type: integer
+          readOnly: true
+        view_count:
+          type: integer
+          readOnly: true
+        is_liked:
+          type: boolean
+          readOnly: true
+        is_reposted:
+          type: boolean
+          readOnly: true
+        is_shared:
+          type: boolean
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+        can_remove:
+          type: boolean
+          readOnly: true
+        removal_needs_reason:
+          type: boolean
+          readOnly: true
+        is_public:
+          type: boolean
+          readOnly: true
+        is_edited:
+          type: boolean
+          readOnly: true
+        edited_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        is_deleted:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+          readOnly: true
+      required:
+      - author
+      - author_url
+      - can_edit
+      - can_remove
+      - children
+      - club
+      - club_roles
+      - club_url
+      - comment_count
+      - content
+      - created_at
+      - depth
+      - edited_at
+      - id
+      - is_deleted
+      - is_edited
+      - is_liked
+      - is_pinned
+      - is_public
+      - is_reposted
+      - is_shared
+      - kind
+      - like_count
+      - media
+      - original_post
+      - original_post_data
+      - quote_count
+      - quote_of
+      - removal_needs_reason
+      - reply_count
+      - reply_policy
+      - reply_to
+      - reply_to_username
+      - repost_count
+      - repost_of
+      - root
+      - share_count
+      - updated_at
+      - url
+      - view_count
+    ThreadReplyPage:
+      type: object
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          nullable: true
+        previous:
+          type: string
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThreadReply'
+      required:
+      - count
+      - next
+      - previous
+      - results
     Timeout:
       type: object
       description: 'Body for a timeout: how long, in minutes (1 minute to 28 days).'
@@ -11000,6 +12046,18 @@ components:
           minimum: 1
       required:
       - duration_minutes
+    TrendingPosts:
+      type: object
+      properties:
+        trending_posts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+        time_range:
+          type: string
+      required:
+      - time_range
+      - trending_posts
     TwoFactorCodeRequest:
       type: object
       properties:
@@ -11175,7 +12233,6 @@ components:
           type: boolean
         verified:
           type: boolean
-          default: false
       required:
       - email
       - id
@@ -11537,7 +12594,7 @@ components:
           readOnly: true
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/UserSessionsKindEnum'
           readOnly: true
         is_active:
           type: boolean
@@ -11573,6 +12630,14 @@ components:
       - kind
       - last_seen_at
       - os
+    UserSessionsKindEnum:
+      enum:
+      - web
+      - app
+      type: string
+      description: |-
+        * `web` - Web (session cookie)
+        * `app` - App (JWT refresh token)
     VerbEnum:
       enum:
       - post
@@ -11585,6 +12650,7 @@ components:
       - share
       - reply
       - repost
+      - quote
       - post_like
       - club_join_request
       - club_join_accept
@@ -11614,6 +12680,7 @@ components:
         * `share` - Share
         * `reply` - Reply
         * `repost` - Repost
+        * `quote` - Quote
         * `post_like` - Post Like
         * `club_join_request` - Club Join Request
         * `club_join_accept` - Club Join Accept

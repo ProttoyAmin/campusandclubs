@@ -16,6 +16,8 @@ interface NavTabsProps {
   avatar?: string;
   id?: string;
   showToolTip?: boolean;
+  /** Replace the history entry instead of pushing one. */
+  replace?: boolean;
 }
 
 const NavTabs = ({
@@ -27,6 +29,7 @@ const NavTabs = ({
   variant = "default",
   onlyIcon = false,
   showToolTip = false,
+  replace = false,
 }: NavTabsProps) => {
   const { pathname } = useLocation();
 
@@ -60,13 +63,13 @@ const NavTabs = ({
       return `flex items-center rounded-full p-2 transition-all duration-300 ${active ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:bg-secondary active:not-aria-[haspopup]:scale-95"}`;
     }
     return `border-b-2 border-transparent flex items-center p-2 transition-all duration-300 ${active
-      ? "border-b-2 border-b-accent-foreground/70 text-secondary-foreground/50"
+      ? "border-b-2 border-b-accent-foreground/70 text-foreground"
       : "text-muted-foreground active:not-aria-[haspopup]:scale-95"
       }`;
   };
 
   return (
-    <nav className={`${className}`}>
+    <nav className={`${className}`} aria-label="Main Navigation">
       {menu.map((item) => {
         const link =
           typeof item.link === "function" ? item.link(id || "") : item.link;
@@ -79,17 +82,9 @@ const NavTabs = ({
               key={item.id}
               id={`sidebar-nav-${item.id}`}
               to={link}
+              replace={replace}
               end
               aria-label={item.label}
-              // className={`flex items-center rounded-full p-2 transition-all duration-300 ${
-              //   active
-              //     ? "bg-secondary text-secondary-foreground"
-              //     : "text-muted-foreground hover:bg-secondary active:not-aria-[haspopup]:scale-95"
-              // } ${itemsClassName ?? ""}`}
-              // className={`border-b-2 border-transparent flex items-center p-2 transition-all duration-300 ${active
-              //     ? "border-b-2 border-b-accent-foreground/70 text-secondary-foreground/50"
-              //     : "text-muted-foreground active:not-aria-[haspopup]:scale-95"
-              //   } ${itemsClassName ?? ""}`}
               className={`${getTabClasses(variant, active)} ${itemsClassName ?? ""}`}
             >
               {item.icon && (
@@ -112,7 +107,7 @@ const NavTabs = ({
         }
 
         return (
-          <NavLink key={item.id} id={`sidebar-nav-${item.id}`} to={link} end>
+          <NavLink key={item.id} id={`sidebar-nav-${item.id}`} to={link} replace={replace} end>
             <SidebarMenu>
               <SidebarMenuItem
                 key={unLink(item.link)}

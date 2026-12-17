@@ -376,28 +376,48 @@ import type {
   PendingProviderSignupData,
   PendingProviderSignupErrors,
   PendingProviderSignupResponses,
+  PostsActivityLikesData,
+  PostsActivityLikesResponses,
+  PostsActivityRepostsData,
+  PostsActivityRepostsResponses,
+  PostsAnalyticsData,
+  PostsAnalyticsResponses,
   PostsCommentsCreateData,
   PostsCommentsCreateResponses,
-  PostsCommentsRetrieveData,
-  PostsCommentsRetrieveResponses,
+  PostsCommentsListData,
+  PostsCommentsListResponses,
   PostsCreateData,
   PostsCreateResponses,
-  PostsDestroyData,
-  PostsDestroyResponses,
-  PostsFeedRetrieveData,
-  PostsFeedRetrieveResponses,
-  PostsLikeCreateData,
-  PostsLikeCreateResponses,
-  PostsLikesRetrieveData,
-  PostsLikesRetrieveResponses,
+  PostsDeleteData,
+  PostsDeleteResponses,
+  PostsDetailData,
+  PostsDetailResponses,
+  PostsFeedData,
+  PostsFeedResponses,
+  PostsLikersData,
+  PostsLikersResponses,
+  PostsLikeToggleData,
+  PostsLikeToggleResponses,
   PostsListData,
   PostsListResponses,
-  PostsPartialUpdateData,
-  PostsPartialUpdateResponses,
-  PostsRetrieveData,
-  PostsRetrieveResponses,
-  PostsTrendingRetrieveData,
-  PostsTrendingRetrieveResponses,
+  PostsQuoteCreateData,
+  PostsQuoteCreateResponses,
+  PostsQuotesListData,
+  PostsQuotesListResponses,
+  PostsRepliesCreateData,
+  PostsRepliesCreateResponses,
+  PostsRepliesListData,
+  PostsRepliesListResponses,
+  PostsRepostData,
+  PostsRepostResponses,
+  PostsShareData,
+  PostsShareResponses,
+  PostsTrendingData,
+  PostsTrendingResponses,
+  PostsUnlikeData,
+  PostsUnlikeResponses,
+  PostsUnrepostData,
+  PostsUnrepostResponses,
   PostsUpdateData,
   PostsUpdateResponses,
   ProviderLoginData,
@@ -5857,8 +5877,8 @@ export const notificationsSeenAll = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
+ * GET: all visible top-level posts (?media=True/False). POST (multipart):
+ * content, clubs, media files, media_ids, reply_policy -> one post per club.
  */
 export const postsList = <ThrowOnError extends boolean = false>(
   options?: Options<PostsListData, ThrowOnError>,
@@ -5877,15 +5897,14 @@ export const postsList = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
+ * GET: all visible top-level posts (?media=True/False). POST (multipart):
+ * content, clubs, media files, media_ids, reply_policy -> one post per club.
  */
 export const postsCreate = <ThrowOnError extends boolean = false>(
   options?: Options<PostsCreateData, ThrowOnError>,
 ): RequestResult<PostsCreateResponses, unknown, ThrowOnError> =>
   (options?.client ?? client).post<PostsCreateResponses, unknown, ThrowOnError>(
     {
-      ...formDataBodySerializer,
       responseType: "json",
       security: [
         {
@@ -5897,21 +5916,23 @@ export const postsCreate = <ThrowOnError extends boolean = false>(
       url: "/api/v1/posts/",
       ...options,
       headers: {
-        "Content-Type": null,
+        "Content-Type": "application/json",
         ...options?.headers,
       },
     },
   );
 
 /**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
+ * GET: the post as a thread: {ancestors, post, replies} (replies paged
+ * with ?page=, each with its first two replies inline). PATCH its text /
+ * reply policy (author). DELETE it (author, or a club moderator with
+ * {"reason": ...}).
  */
-export const postsDestroy = <ThrowOnError extends boolean = false>(
-  options: Options<PostsDestroyData, ThrowOnError>,
-): RequestResult<PostsDestroyResponses, unknown, ThrowOnError> =>
+export const postsDelete = <ThrowOnError extends boolean = false>(
+  options: Options<PostsDeleteData, ThrowOnError>,
+): RequestResult<PostsDeleteResponses, unknown, ThrowOnError> =>
   (options.client ?? client).delete<
-    PostsDestroyResponses,
+    PostsDeleteResponses,
     unknown,
     ThrowOnError
   >({
@@ -5927,13 +5948,37 @@ export const postsDestroy = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
+ * GET: the post as a thread: {ancestors, post, replies} (replies paged
+ * with ?page=, each with its first two replies inline). PATCH its text /
+ * reply policy (author). DELETE it (author, or a club moderator with
+ * {"reason": ...}).
  */
-export const postsRetrieve = <ThrowOnError extends boolean = false>(
-  options: Options<PostsRetrieveData, ThrowOnError>,
-): RequestResult<PostsRetrieveResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).get<PostsRetrieveResponses, unknown, ThrowOnError>(
+export const postsDetail = <ThrowOnError extends boolean = false>(
+  options: Options<PostsDetailData, ThrowOnError>,
+): RequestResult<PostsDetailResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<PostsDetailResponses, unknown, ThrowOnError>({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/",
+    ...options,
+  });
+
+/**
+ * GET: the post as a thread: {ancestors, post, replies} (replies paged
+ * with ?page=, each with its first two replies inline). PATCH its text /
+ * reply policy (author). DELETE it (author, or a club moderator with
+ * {"reason": ...}).
+ */
+export const postsUpdate = <ThrowOnError extends boolean = false>(
+  options: Options<PostsUpdateData, ThrowOnError>,
+): RequestResult<PostsUpdateResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).patch<PostsUpdateResponses, unknown, ThrowOnError>(
     {
       responseType: "json",
       security: [
@@ -5945,72 +5990,99 @@ export const postsRetrieve = <ThrowOnError extends boolean = false>(
       ],
       url: "/api/v1/posts/{post_id}/",
       ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
     },
   );
 
 /**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
+ * GET /posts/<id>/activity/likes/ or .../activity/reposts/: who liked or
+ * reposted the post, newest first, as a page of UserMinimal (with the
+ * viewer's follow state). Quotes are posts: see GET /posts/<id>/quotes/.
  */
-export const postsPartialUpdate = <ThrowOnError extends boolean = false>(
-  options: Options<PostsPartialUpdateData, ThrowOnError>,
-): RequestResult<PostsPartialUpdateResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).patch<
-    PostsPartialUpdateResponses,
-    unknown,
-    ThrowOnError
-  >({
-    responseType: "json",
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/posts/{post_id}/",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * Gives a view `get_service()`: a `service_class` instance bound to the
- * current request (and, through it, the current user as `service.actor`).
- */
-export const postsUpdate = <ThrowOnError extends boolean = false>(
-  options: Options<PostsUpdateData, ThrowOnError>,
-): RequestResult<PostsUpdateResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).put<PostsUpdateResponses, unknown, ThrowOnError>({
-    responseType: "json",
-    security: [
-      {
-        in: "cookie",
-        name: "sessionid",
-        type: "apiKey",
-      },
-    ],
-    url: "/api/v1/posts/{post_id}/",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
- * GET: comments (anyone who can see the post). POST: comment (login).
- */
-export const postsCommentsRetrieve = <ThrowOnError extends boolean = false>(
-  options: Options<PostsCommentsRetrieveData, ThrowOnError>,
-): RequestResult<PostsCommentsRetrieveResponses, unknown, ThrowOnError> =>
+export const postsActivityLikes = <ThrowOnError extends boolean = false>(
+  options: Options<PostsActivityLikesData, ThrowOnError>,
+): RequestResult<PostsActivityLikesResponses, unknown, ThrowOnError> =>
   (options.client ?? client).get<
-    PostsCommentsRetrieveResponses,
+    PostsActivityLikesResponses,
     unknown,
     ThrowOnError
   >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/activity/likes/",
+    ...options,
+  });
+
+/**
+ * GET /posts/<id>/activity/likes/ or .../activity/reposts/: who liked or
+ * reposted the post, newest first, as a page of UserMinimal (with the
+ * viewer's follow state). Quotes are posts: see GET /posts/<id>/quotes/.
+ */
+export const postsActivityReposts = <ThrowOnError extends boolean = false>(
+  options: Options<PostsActivityRepostsData, ThrowOnError>,
+): RequestResult<PostsActivityRepostsResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<
+    PostsActivityRepostsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/activity/reposts/",
+    ...options,
+  });
+
+/**
+ * GET: views, unique viewers, followers vs others, sources, last 30 days.
+ */
+export const postsAnalytics = <ThrowOnError extends boolean = false>(
+  options: Options<PostsAnalyticsData, ThrowOnError>,
+): RequestResult<PostsAnalyticsResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<
+    PostsAnalyticsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/analytics/",
+    ...options,
+  });
+
+/**
+ * Old comments endpoint, now answered from reply posts.
+ * GET: direct replies (paginated, unwrapped). POST {content}: reply.
+ */
+export const postsCommentsList = <ThrowOnError extends boolean = false>(
+  options: Options<PostsCommentsListData, ThrowOnError>,
+): RequestResult<PostsCommentsListResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<
+    PostsCommentsListResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -6023,7 +6095,8 @@ export const postsCommentsRetrieve = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * GET: comments (anyone who can see the post). POST: comment (login).
+ * Old comments endpoint, now answered from reply posts.
+ * GET: direct replies (paginated, unwrapped). POST {content}: reply.
  */
 export const postsCommentsCreate = <ThrowOnError extends boolean = false>(
   options: Options<PostsCommentsCreateData, ThrowOnError>,
@@ -6033,6 +6106,7 @@ export const postsCommentsCreate = <ThrowOnError extends boolean = false>(
     unknown,
     ThrowOnError
   >({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -6042,16 +6116,21 @@ export const postsCommentsCreate = <ThrowOnError extends boolean = false>(
     ],
     url: "/api/v1/posts/{post_id}/comments/",
     ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**
- * Like or unlike a post (toggle)
+ * POST: toggle like (old behaviour, old body). DELETE: unlike.
+ * Flipping one post on and off is capped (PostToggleThrottle).
  */
-export const postsLikeCreate = <ThrowOnError extends boolean = false>(
-  options: Options<PostsLikeCreateData, ThrowOnError>,
-): RequestResult<PostsLikeCreateResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).post<
-    PostsLikeCreateResponses,
+export const postsUnlike = <ThrowOnError extends boolean = false>(
+  options: Options<PostsUnlikeData, ThrowOnError>,
+): RequestResult<PostsUnlikeResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).delete<
+    PostsUnlikeResponses,
     unknown,
     ThrowOnError
   >({
@@ -6067,16 +6146,37 @@ export const postsLikeCreate = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Get all likes on a post (anyone who can see the post).
+ * POST: toggle like (old behaviour, old body). DELETE: unlike.
+ * Flipping one post on and off is capped (PostToggleThrottle).
  */
-export const postsLikesRetrieve = <ThrowOnError extends boolean = false>(
-  options: Options<PostsLikesRetrieveData, ThrowOnError>,
-): RequestResult<PostsLikesRetrieveResponses, unknown, ThrowOnError> =>
-  (options.client ?? client).get<
-    PostsLikesRetrieveResponses,
+export const postsLikeToggle = <ThrowOnError extends boolean = false>(
+  options: Options<PostsLikeToggleData, ThrowOnError>,
+): RequestResult<PostsLikeToggleResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<
+    PostsLikeToggleResponses,
     unknown,
     ThrowOnError
   >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/like/",
+    ...options,
+  });
+
+/**
+ * GET: who liked the post (old shape: {post_id, like_count, likes}).
+ */
+export const postsLikers = <ThrowOnError extends boolean = false>(
+  options: Options<PostsLikersData, ThrowOnError>,
+): RequestResult<PostsLikersResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<PostsLikersResponses, unknown, ThrowOnError>({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -6089,26 +6189,179 @@ export const postsLikesRetrieve = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Get personalized feed for the current user
- *
- * Feed includes:
- * 1. Posts from users the current user follows (with accepted status)
- * 2. Public posts from public profiles (users with is_private=False)
- * 3. Excludes posts from blocked users (in both directions)
- *
- * Privacy rules:
- * - From followed users: Show all their public posts
- * - From public profiles: Only show public posts (is_public=True)
- * - Never show posts from blocked users
+ * POST: quote the post (personal, or into a club you can post in).
  */
-export const postsFeedRetrieve = <ThrowOnError extends boolean = false>(
-  options?: Options<PostsFeedRetrieveData, ThrowOnError>,
-): RequestResult<PostsFeedRetrieveResponses, unknown, ThrowOnError> =>
-  (options?.client ?? client).get<
-    PostsFeedRetrieveResponses,
+export const postsQuoteCreate = <ThrowOnError extends boolean = false>(
+  options: Options<PostsQuoteCreateData, ThrowOnError>,
+): RequestResult<PostsQuoteCreateResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<
+    PostsQuoteCreateResponses,
     unknown,
     ThrowOnError
   >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/quote/",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * GET: quotes of this post (personal ones; club quotes stay in clubs).
+ */
+export const postsQuotesList = <ThrowOnError extends boolean = false>(
+  options: Options<PostsQuotesListData, ThrowOnError>,
+): RequestResult<PostsQuotesListResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<
+    PostsQuotesListResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/quotes/",
+    ...options,
+  });
+
+/**
+ * GET: direct replies, oldest first. POST: reply (text and/or media).
+ */
+export const postsRepliesList = <ThrowOnError extends boolean = false>(
+  options: Options<PostsRepliesListData, ThrowOnError>,
+): RequestResult<PostsRepliesListResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).get<
+    PostsRepliesListResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/replies/",
+    ...options,
+  });
+
+/**
+ * GET: direct replies, oldest first. POST: reply (text and/or media).
+ */
+export const postsRepliesCreate = <ThrowOnError extends boolean = false>(
+  options: Options<PostsRepliesCreateData, ThrowOnError>,
+): RequestResult<PostsRepliesCreateResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<
+    PostsRepliesCreateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/replies/",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * POST: repost. DELETE: undo your repost.
+ */
+export const postsUnrepost = <ThrowOnError extends boolean = false>(
+  options: Options<PostsUnrepostData, ThrowOnError>,
+): RequestResult<PostsUnrepostResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).delete<
+    PostsUnrepostResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/repost/",
+    ...options,
+  });
+
+/**
+ * POST: repost. DELETE: undo your repost.
+ */
+export const postsRepost = <ThrowOnError extends boolean = false>(
+  options: Options<PostsRepostData, ThrowOnError>,
+): RequestResult<PostsRepostResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<PostsRepostResponses, unknown, ThrowOnError>({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/repost/",
+    ...options,
+  });
+
+/**
+ * POST {channel: "chat", chat_ids, message} sends the post into chats;
+ * {channel: "link"} records a copied link.
+ */
+export const postsShare = <ThrowOnError extends boolean = false>(
+  options: Options<PostsShareData, ThrowOnError>,
+): RequestResult<PostsShareResponses, unknown, ThrowOnError> =>
+  (options.client ?? client).post<PostsShareResponses, unknown, ThrowOnError>({
+    responseType: "json",
+    security: [
+      {
+        in: "cookie",
+        name: "sessionid",
+        type: "apiKey",
+      },
+    ],
+    url: "/api/v1/posts/{post_id}/share/",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * GET /posts/feed/?search= : my posts, people I follow, public profiles,
+ * and my clubs. Replies are not in the feed.
+ */
+export const postsFeed = <ThrowOnError extends boolean = false>(
+  options?: Options<PostsFeedData, ThrowOnError>,
+): RequestResult<PostsFeedResponses, unknown, ThrowOnError> =>
+  (options?.client ?? client).get<PostsFeedResponses, unknown, ThrowOnError>({
+    responseType: "json",
     security: [
       {
         in: "cookie",
@@ -6121,16 +6374,17 @@ export const postsFeedRetrieve = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Get trending posts (posts with most likes/comments in last 24 hours)
+ * GET /posts/trending/ : public posts from the last 24 hours by engagement.
  */
-export const postsTrendingRetrieve = <ThrowOnError extends boolean = false>(
-  options?: Options<PostsTrendingRetrieveData, ThrowOnError>,
-): RequestResult<PostsTrendingRetrieveResponses, unknown, ThrowOnError> =>
+export const postsTrending = <ThrowOnError extends boolean = false>(
+  options?: Options<PostsTrendingData, ThrowOnError>,
+): RequestResult<PostsTrendingResponses, unknown, ThrowOnError> =>
   (options?.client ?? client).get<
-    PostsTrendingRetrieveResponses,
+    PostsTrendingResponses,
     unknown,
     ThrowOnError
   >({
+    responseType: "json",
     security: [
       {
         in: "cookie",
